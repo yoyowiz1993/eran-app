@@ -757,13 +757,14 @@ function burned(c){
 }
 const nf=n=>Math.round(n).toLocaleString('he-IL');
 function dayCard(c){
- const tg=c.targets,e=eaten(c),b=burned(c),bal=e.kcal-b.total;
+ const tg=c.targets,e=eaten(c),b=burned(c),bal=e.kcal-b.total,goalDef=tg&&tg.tdee?tg.tdee-tg.kcal:0;
  const bar=(k,l,v,t)=>`<div class="mrow"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span><span class="meter mm"><i style="width:${t?Math.min(100,100*v/t):0}%;background:var(--${k})"></i></span><span class="num">${v}${t?`<small> / ${t}</small>`:''} ג׳</span></div>`;
  return `<div class="card day"><div class="row"><h3 class="grow">היום שלי</h3><span class="mut tiny0">הערכה</span></div>
- <div class="dgrid"><div><span class="mut">אכלתי</span><b class="num">${nf(e.kcal)}</b><small class="mut">${tg?`מתוך ${nf(tg.kcal)} קק״ל`:'קק״ל'}</small></div><div><span class="mut">שרפתי עד עכשיו</span><b class="num">${nf(b.total)}</b><small class="mut">קק״ל</small></div></div>
+ <div class="dgrid"><div><span class="mut">אכלתי</span><b class="num">${nf(e.kcal)}</b><small class="mut">${tg?`מתוך ${nf(tg.kcal)} קק״ל`:'קק״ל'}</small></div><div><span class="mut">שרפתי</span><b class="num">${nf(b.total)}</b><small class="mut">קק״ל עד עכשיו</small></div>
+ <div class="dfc ${bal>0?'sur':'def'}"><span class="mut">${bal>0?'עודף קלורי':'גירעון קלורי'}</span><b class="num">${nf(Math.abs(bal))}</b><small class="mut">${goalDef>0?`יעד גירעון: ${nf(goalDef)}`:goalDef<0?`יעד עודף: ${nf(-goalDef)}`:'יעד: איזון'}</small></div></div>
  ${tg?`<span class="meter"><i style="width:${Math.min(100,100*e.kcal/tg.kcal)}%"></i></span><p class="mut" style="margin:6px 0 10px">${e.kcal>tg.kcal?`${nf(e.kcal-tg.kcal)} קק״ל מעל היעד`:`נשארו ${nf(tg.kcal-e.kcal)} קק״ל ליעד`} · ${e.n} מתוך ${c.nutrition.length} ארוחות</p>`:''}
  ${bar('protein','חלבון',e.p,tg&&tg.p)}${bar('carb','פחמימה',e.c,tg&&tg.c)}${bar('fat','שומן',e.f,tg&&tg.fat)}
- <p class="mut brk">שריפה: מנוחה ${nf(b.rest)} · צעדים ${nf(b.steps)} · פעילות ${nf(b.act)}<br>מאזן עד עכשיו: <b class="${bal>0?'pos':'neg'}"><bdi dir="ltr">${bal>0?'+':''}${nf(bal)}</bdi> קק״ל</b></p></div>`;
+ <p class="mut brk">שריפה: מנוחה ${nf(b.rest)} · צעדים ${nf(b.steps)} · פעילות ${nf(b.act)}<br>הגירעון מחושב עד עכשיו. השריפה במנוחה ממשיכה עד סוף היום, אז הוא יגדל אם לא תאכלו עוד.</p></div>`;
 }
 function actCard(c){
  const b=burned(c);

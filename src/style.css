@@ -262,3 +262,5 @@ body::before{opacity:.045}
 .row.ac{align-items:flex-end;gap:8px}.row.ac label{margin:0}
 .tiny0{font-size:12px}
 .chip.mc{border-radius:16px;padding:8px 14px}
+.day .dgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.day .dgrid div{padding:10px}.day .dgrid b{font-size:24px}.day .dgrid small{font-size:11.5px;line-height:1.3}
+.dfc.def b{color:var(--ok)}.dfc.sur b{color:var(--carb)}
