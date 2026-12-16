@@ -442,21 +442,58 @@ function draftView(c){
  <h2 style="margin-top:26px">תפריט</h2>${cNutEdit(d)}
  <div class="appr"><button class="btn grow" data-a="approve">${ic('check',18)} אישור ושליחה ל${esc(first(c.name))}</button><button class="btn g" data-a="regen">יצירה מחדש</button></div>`;
 }
+function glance(c){
+ const la=lastAct(c.id)||0,u=unread(c.id),active=!!(c.approved&&c.plans.some(p=>p.items.length));
+ const g={la,u,active,flags:[],score:0};
+ if(c.draft){g.score=100;return g}
+ if(!active){g.score=-1;return g}
+ const ad=activeDays(c),last=[...ad].sort().pop(),idle=last?daysSince(last):daysSince(today(c.approved));
+ const ks=cks(c.id),lk=ks[ks.length-1],wdays=lk?daysSince(lk.date):null;
+ const wd=weekDef(c),wg=weekGoals(c,weekStart()),meals=c.nutrition.length;
+ const mealsToday=new Set(S.mlogs.filter(l=>l.cid===c.id&&l.date===today()).map(l=>l.meal)).size;
+ Object.assign(g,{idle,wdays,wd,wg,meals,mealsToday,streak:streak(c)});
+ if(idle>=3){g.flags.push(`לא תיעד ${idle} ימים`);g.score+=30+idle}
+ if(wdays==null?daysSince(today(c.approved))>=7:wdays>=8){g.flags.push(wdays==null?'עוד לא נשקל':'השקילה באיחור');g.score+=15}
+ if(wd.logged.length>=2&&wd.tot<0&&wd.goal>0){g.flags.push('עודף קלורי השבוע');g.score+=12}
+ if(u)g.score+=5;
+ return g;
+}
+function glanceRow(c,g){
+ const head=`<span class="av">${esc(first(c.name)[0]||'?')}</span><span class="grow"><b>${esc(c.name)}</b>${c.draft?'<span class="pend">ממתין לאישור</span>':''}`;
+ if(!g.active)return `<button class="card row" data-a="openClient" data-id="${c.id}">${head}<span class="mut" style="display:block">${esc(c.q.goal||'')} · ${c.draft?'תוכנית אוטומטית מחכה לאישור שלך':'עדיין אין תוכנית מאושרת'}</span></span>${g.u?`<i class="badge">${g.u}</i>`:''}</button>`;
+ const wd=g.wd,pct=wd.wGoal>0?Math.max(0,Math.min(100,100*wd.tot/wd.wGoal)):0;
+ const chip=(t,cls='')=>`<span class="gc ${cls}">${t}</span>`;
+ return `<button class="card glance ${g.flags.length?'warn':''}" data-a="openClient" data-id="${c.id}"><div class="row">${head}<span class="mut tiny0" style="display:block">${g.la?'פעילות אחרונה '+fmt(g.la):'עדיין אין פעילות'}</span></span>${g.u?`<i class="badge">${g.u}</i>`:''}</div>
+ ${g.flags.length?`<div class="gflags">${g.flags.map(f=>`<span>${f}</span>`).join('')}</div>`:''}
+ <div class="gchips">${g.streak?chip('🔥 '+g.streak):''}${chip(`אימונים ${g.wg.wo}/${g.wg.woT}`,g.wg.wo>=g.wg.woT?'ok':'')}${g.meals?chip(`ארוחות היום ${g.mealsToday}/${g.meals}`,g.mealsToday>=g.meals?'ok':''):''}${chip(g.wdays==null?'אין שקילה':g.wdays===0?'נשקל היום':`נשקל לפני ${g.wdays} ימים`,g.wdays!=null&&g.wdays<7?'ok':'')}</div>
+ ${wd.goal&&wd.logged.length?`<div class="gdef"><span class="mut tiny0">${wd.tot<0?'עודף':'גירעון'} שבועי</span><span class="meter mm"><i class="${wd.tot<0?'sur':''}" style="width:${wd.tot<0?100:pct}%"></i></span><b class="num ${wd.tot<0?'sur':''}">${nf(Math.abs(wd.tot))}<small> / ${nf(wd.wGoal)}</small></b></div>`:''}</button>`;
+}
+function tToday(c){
+ if(!(c.approved&&c.plans.length))return '<p class="empty">התוכנית של המתאמן עדיין לא אושרה.</p>';
+ const b=burned(c),wk=weekDays(c);
+ return `${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${goalsCard(c,wk,wk.filter(d=>d.w).length)}
+ <div class="card"><h3>פעילות היום</h3>${b.stepN?`<div class="ln"><span>${nf(b.stepN)} צעדים</span><span class="num">≈ ${nf(b.steps)}</span></div>`:'<p class="mut" style="margin:4px 0 0">לא הוזנו צעדים היום.</p>'}
+ ${b.wk.map(x=>`<div class="ln"><span>${esc(x.name)} · ${x.min} דק׳ <span class="mut">(מהאפליקציה)</span></span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}
+ ${b.items.map(x=>`<div class="ln"><span>${esc((ACTS[x.k]||['פעילות'])[0])} · ${x.min} דק׳</span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}</div>
+ <p class="tiny">הנתונים לפי מה שהמתאמן שלח. ארוחות שסומנו ועוד לא נשלחו מופיעות רק אצלו.</p>`;
+}
 function tClients(){
  const pend=S.invites.filter(i=>!i.used);
  const pd=S.clients.filter(c=>c.draft);
  return `${pushCard(false)}<div class="hd"><h2>המתאמנים שלי</h2><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></div>
  ${pd.length?`<button class="card row alert" data-a="openClient" data-id="${pd[0].id}">${ic('bell',22)}<b class="grow">${pd.length===1?'תוכנית אחת ממתינה':pd.length+' תוכניות ממתינות'} לאישור</b><span aria-hidden="true">←</span></button>`:''}
- ${S.clients.map(c=>{const u=unread(c.id),la=lastAct(c.id);return `<button class="card row" data-a="openClient" data-id="${c.id}"><span class="av">${esc(first(c.name)[0]||'?')}</span><span class="grow"><b>${esc(c.name)}</b>${c.draft?'<span class="pend">ממתין לאישור</span>':''}<span class="mut" style="display:block">${esc(c.q.goal||'')} · ${la?'פעילות אחרונה '+fmt(la):'עדיין אין פעילות'}</span></span>${u?`<i class="badge">${u}</i>`:''}</button>`}).join('')||'<p class="empty">אין עדיין מתאמנים. שלחו קישור הזמנה.</p>'}
+ ${(()=>{const rows=S.clients.map(c=>({c,g:glance(c)})).sort((a,b)=>b.g.score-a.g.score||b.g.la-a.g.la);
+  const off=rows.filter(r=>r.g.flags.length&&r.g.active).length;
+  return (off?`<p class="mut tiny0" style="margin:0 0 6px">${off===1?'מתאמן אחד צריך':off+' מתאמנים צריכים'} תשומת לב. הם מופיעים ראשונים.</p>`:'')+rows.map(({c,g})=>glanceRow(c,g)).join('');})()||'<p class="empty">אין עדיין מתאמנים. שלחו קישור הזמנה.</p>'}
  ${pend.length?`<h3 style="margin-top:20px">הזמנות שעדיין לא מומשו</h3>${pend.map(i=>`<div class="card row"><span class="grow"><b>${esc(i.name||'מתאמן חדש')}</b><span class="mut" style="display:block">נשלח ${fmt(i.t)}</span></span><button class="btn s g" data-a="showInvite" data-code="${i.code}">לקישור</button></div>`).join('')}`:''}`;
 }
 function clientDetail(){
  const c=cl(V.cid),u=unread(c.id);
- const T=[['draft','תוכנית אוטומטית'+(c.draft?' <i class="badge">!</i>':'')],['profile','פרופיל'],['progress','התקדמות'],['workout','תוכנית אימון'],['nutrition','תוכנית תזונה'],['log','מעקב'+(u?` <i class="badge">${u}</i>`:'')]];
+ const T=[...(c.approved&&!c.draft?[['today','היום']]:[]),['draft','תוכנית אוטומטית'+(c.draft?' <i class="badge">!</i>':'')],['profile','פרופיל'],['progress','התקדמות'],['workout','תוכנית אימון'],['nutrition','תוכנית תזונה'],['log','מעקב'+(u?` <i class="badge">${u}</i>`:'')]];
  const mu=unreadMsgs(c.id);return `<button class="back" data-a="back">→ כל המתאמנים</button>
  <div class="hero"><span class="av lg">${esc(first(c.name)[0]||'?')}</span><div class="grow"><h2>${esc(c.name)}</h2><div class="mut">${esc(c.q.goal||'')} · הצטרפות ${new Date(c.joined).toLocaleDateString('he-IL')}</div></div><button class="btn s g" data-a="openChat" data-id="${c.id}">${ic('chat',18)} צ׳אט${mu?` <i class="badge">${mu}</i>`:''}</button></div>
  <div class="seg">${T.map(([k,l])=>`<button data-a="ctab" data-t="${k}" class="${V.ctab===k?'on':''}">${l}</button>`).join('')}</div>
- ${({draft:draftView,profile:profileBlock,progress:x=>progressBody(x,V.fresh||[]),workout:cWorkoutEdit,nutrition:cNutEdit,log:cLog})[V.ctab](c)}`;
+ ${({today:tToday,draft:draftView,profile:profileBlock,progress:x=>progressBody(x,V.fresh||[]),workout:cWorkoutEdit,nutrition:cNutEdit,log:cLog})[V.ctab](c)}`;
 }
 function cWorkoutEdit(c){
  return `<div class="hd"><h3>תוכניות אימון</h3><button class="btn s" data-a="addPlan">+ תוכנית</button></div>
@@ -983,10 +1020,14 @@ function eatenOn(c,d){
 }
 // week runs Thursday → Wednesday (next Thursday starts a new week)
 const thuStart=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()-4+7)%7));return d.getTime()};
-function weekDefCard(c){
+function weekDef(c){
  const tg=c.targets,goal=tg&&tg.tdee?tg.tdee-tg.kcal:0,st=thuStart(),td=today();
  const days=[...Array(7)].map((_,i)=>{const d=dayStr(st,i);if(d>td)return {d,future:true};const e=eatenOn(c,d),b=burned(c,d);return {d,e:e.kcal,n:e.n,b:b.total,def:e.n?b.total-e.kcal:null}});
  const logged=days.filter(x=>x.def!=null),tot=logged.reduce((a,x)=>a+x.def,0);
+ return {goal,days,logged,tot,wGoal:goal*7,td};
+}
+function weekDefCard(c){
+ const {goal,days,logged,tot,td}=weekDef(c);
  const nm=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],mx=Math.max(1,...logged.map(x=>Math.abs(x.def)),Math.abs(goal));
  return `<div class="card wdef"><div class="row"><h3 class="grow">גירעון שבועי</h3><span class="mut tiny0">חמישי עד חמישי</span></div>
  ${(()=>{const wGoal=goal*7,pct=wGoal>0?Math.max(0,100*tot/wGoal):0;
@@ -1088,7 +1129,7 @@ const A={
   if(miss.length)ask(`לשלוח בלי תמונה של: ${miss.join(', ')}?`,doit,'כן, לשלוח');else doit();
  },
  tab:d=>{if(V.scr==='t')V.cid=null;V.edit=null;if(REC)recStop(false);if(d.t==='chat'){if(V.scr==='t'&&V.tab==='chat')V.chat=null;V.tab='chat';V.scrollEnd=true;return render()}go({tab:d.t})},
- openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':'profile'})},
+ openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':c&&c.approved?'today':'profile'})},
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  covAll:()=>{V.covAll=true;render()},

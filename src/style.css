@@ -330,3 +330,11 @@ body::before{opacity:.045}
 .wbox b{font-size:30px;font-weight:800;line-height:1.1;color:var(--ok)}.wbox b small{font-size:17px;color:var(--mut);font-weight:700}
 .wbox.sur b{color:var(--carb)}.wbox .meter i{background:var(--ok)}
 .wbox .meter{background:color-mix(in srgb,var(--ink) 12%,transparent)}
+/* trainer at-a-glance */
+.card.glance{display:block;width:100%;text-align:start;border:0;color:inherit;font:inherit;cursor:pointer}
+.card.glance.warn{box-shadow:inset 3px 0 0 var(--carb)}
+.gflags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gflags span{font-size:12.5px;font-weight:700;color:var(--carb);background:color-mix(in srgb,var(--carb) 14%,transparent);padding:3px 9px;border-radius:99px}
+.gchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gc{font-size:12.5px;background:var(--card2);padding:4px 9px;border-radius:99px;font-weight:600}.gc.ok{color:var(--ok)}
+.gdef{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-top:10px}
+.gdef .meter{background:color-mix(in srgb,var(--ink) 12%,transparent)}.gdef .meter i{background:var(--ok)}.gdef .meter i.sur{background:var(--carb)}
+.gdef b{font-size:15px;color:var(--ok)}.gdef b.sur{color:var(--carb)}.gdef b small{color:var(--mut);font-weight:600}
