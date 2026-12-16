@@ -723,6 +723,19 @@ function render(){app.innerHTML=views[V.scr]()+modal();hydrate()}
 const go=(o)=>{Object.assign(V,o);render();window.scrollTo(0,0)};
 const curC=()=>cl(V.cid);
 const tgt=()=>{const c=curC();return V.scr==='t'&&V.ctab==='draft'&&c.draft?c.draft:c};
+/* ---------- celebration after sending something to Eran ---------- */
+const burst=(n,r1,r2)=>Array.from({length:n*2},(_,i)=>{const a=Math.PI*i/n-Math.PI/2,r=i%2?r2:r1;return `${(100+r*Math.cos(a)).toFixed(1)},${(100+r*Math.sin(a)).toFixed(1)}`}).join(' ');
+const SMILE=`<svg class="ch-smile" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#ffd53d" stroke="#000" stroke-width="6"/><ellipse cx="42" cy="46" rx="7" ry="10" fill="#000"/><ellipse cx="78" cy="46" rx="7" ry="10" fill="#000"/><circle cx="28" cy="70" r="8" fill="#ff8a3d" opacity=".7"/><circle cx="92" cy="70" r="8" fill="#ff8a3d" opacity=".7"/><path d="M30 68 Q60 108 90 68 Z" fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"/><path d="M44 86 Q60 100 76 86 Q60 92 44 86Z" fill="#ff5a3d"/></svg>`;
+let cheerT;
+function cheer(sub){
+ const old=document.getElementById('cheer');if(old)old.remove();
+ const el=document.createElement('div');el.id='cheer';el.setAttribute('role','alert');
+ el.innerHTML=`<div class="ch-box"><svg class="ch-burst" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${burst(14,98,74)}" fill="#ffd53d" stroke="#000" stroke-width="3"/><polygon points="${burst(13,88,68)}" fill="#ff5a1f" stroke="#000" stroke-width="3"/><polygon points="${burst(12,77,62)}" fill="#17100b" stroke="#000" stroke-width="3"/></svg>
+  <div class="ch-in">${SMILE}<div class="ch-t">היידה באבי</div><img class="ch-wa" src="/brand/wordart-sm.webp" alt="מתחזקים"><div class="ch-t ch-o">אווו!!</div></div></div>${sub?`<p class="ch-sub">${esc(sub)}</p>`:''}`;
+ el.addEventListener('click',()=>el.remove());
+ document.body.appendChild(el);buzz([20,40,20,40,60]);
+ clearTimeout(cheerT);cheerT=setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),350)},2800);
+}
 async function doLogout(){await sync();await SB.auth.signOut();location.hash='';location.reload()}
 const A={
  logout:()=>{if(ME&&ME.role==='client'&&S.active[ME.id]){V.modal={k:'openRun',then:'logout'};return render()}ask('להתנתק מהאפליקציה?',doLogout,'כן, להתנתק')},
@@ -744,7 +757,7 @@ const A={
    if(old)Object.assign(old,rec);else S.checkins.push(rec);
    put('checkins',{id:rec.id,client_id:c.id,day:rec.date,weight:rec.w,photos:rec.ph},'client_id,day');
    notify(c.id,'checkin',rec.id,`${c.name} · שקילה שבועית: ${rec.w} ק״ג${prev?` (${sgn(rec.w-prev.w)})`:''}${Object.keys(ph).length?' + תמונות':''}`);
-   V.ck=null;save();render();toast(old?'השקילה לתאריך הזה עודכנה ונשלחה לערן':'השקילה נשלחה לערן');
+   V.ck=null;save();render();cheer(old?'השקילה עודכנה ונשלחה לערן':'השקילה נשלחה לערן');
   };
   const miss=PH.filter(([k])=>!d.ph[k]).map(([,l])=>l);
   if(miss.length)ask(`לשלוח בלי תמונה של: ${miss.join(', ')}?`,doit,'כן, לשלוח');else doit();
@@ -812,7 +825,7 @@ const A={
   S.wlogs.push(l);put('workout_logs',{id:l.id,client_id:c.id,plan_id:l.plan,plan_name:l.planName,started_at:new Date(l.start).toISOString(),ended_at:new Date(l.end).toISOString(),entries});notify(c.id,'workout',l.id,`${c.name} · סיום אימון: ${p.name} (${n}/${tot} סטים)`);
   const vol=Math.round(entries.reduce((a,e)=>a+e.sets.reduce((b,x)=>b+(+x.w||0)*(+x.r||0),0),0));
   V.sum={name:p.name,min:Math.max(1,Math.round(runSecs(run)/60)),sets:n,vol};V.min=false;
-  delete S.active[c.id];V.rest=null;V.exOpen=null;save();buzz([30,60,30]);render();window.scrollTo(0,0);
+  delete S.active[c.id];V.rest=null;V.exOpen=null;save();render();window.scrollTo(0,0);cheer('האימון נשלח לערן');
  },
  cancelRun:()=>ask('לבטל את האימון? הסטים שסומנו לא יישמרו.',()=>{delete S.active[V.cid];V.rest=null;V.min=false},'כן, לבטל'),
  pauseRun:()=>{const r=S.active[V.cid];if(!r)return;if(r.pausedAt){r.pausedMs=(r.pausedMs||0)+(Date.now()-r.pausedAt);r.pausedAt=null}else{r.pausedAt=Date.now();V.rest=null}save();render()},
@@ -829,7 +842,7 @@ const A={
   if(dr.photo){toast('שולחים…');try{path=await upPhoto(dr.photo,'meal')}catch(e){console.error(e);return toast('העלאת התמונה נכשלה. בדקו את החיבור ונסו שוב')}}
   const l={id:newId(),cid:c.id,meal:m.id,mealName:m.name,date:today(),t:Date.now(),picks:JSON.parse(JSON.stringify(dr.picks)),photo:path};
   S.mlogs.push(l);put('meal_logs',{id:l.id,client_id:c.id,meal_id:l.meal,meal_name:l.mealName,day:l.date,picks:l.picks,photo_path:path||null});notify(c.id,'meal',l.id,`${c.name} · דיווח ארוחה: ${m.name}${dr.photo?' (עם תמונה)':''}`);
-  save();render();toast('הארוחה נשלחה לערן');
+  save();render();cheer('הארוחה נשלחה לערן');
  }
 };
 function qGo(i){
