@@ -210,8 +210,8 @@ const TAGL={gluten:'גלוטן',dairy:'מוצרי חלב',egg:'ביצים',nuts:
 const MEALK={b:'בוקר',l:'צהריים',s:'ביניים',d:'ערב'};
 const SPLITS={
  '2 עד 3':[['אימון A · כל הגוף',['squat','push','pull','hinge','core']],['אימון B · כל הגוף',['hinge','shoulders','pull','squat','arms','core']]],
- '4 עד 5':[['אימון A · פלג גוף עליון',['push','pull','shoulders','pull','arms']],['אימון B · פלג גוף תחתון',['squat','hinge','squat','core']],['אימון C · פלג גוף עליון',['push','pull','shoulders','arms','core']],['אימון D · פלג גוף תחתון',['hinge','squat','hinge','core']]],
- '6 ומעלה':[['אימון A · דחיפה',['push','shoulders','push','arms']],['אימון B · משיכה',['pull','pull','arms','core']],['אימון C · רגליים',['squat','hinge','squat','core']]]
+ '4 עד 5':[['אימון A · פלג גוף עליון',['push','pull','shoulders','pull','arms:יד קדמית']],['אימון B · פלג גוף תחתון',['squat','hinge','squat','core']],['אימון C · פלג גוף עליון',['push','pull','shoulders','arms:יד אחורית','core']],['אימון D · פלג גוף תחתון',['hinge','squat','hinge','core']]],
+ '6 ומעלה':[['אימון A · דחיפה',['push','shoulders','push','arms:יד אחורית']],['אימון B · משיכה',['pull','pull','arms:יד קדמית','core']],['אימון C · רגליים',['squat','hinge','squat','core']]]
 };
 const MEALSETS={'2 עד 3':[['b','ארוחת בוקר',.3],['l','ארוחת צהריים',.4],['d','ארוחת ערב',.3]],'4 עד 5':[['b','ארוחת בוקר',.25],['l','ארוחת צהריים',.35],['s','ארוחת ביניים',.15],['d','ארוחת ערב',.25]],'6 ומעלה':[['b','ארוחת בוקר',.22],['s','ביניים בוקר',.12],['l','ארוחת צהריים',.3],['s','ביניים אחר הצהריים',.12],['d','ארוחת ערב',.24]]};
 function calcTargets(q){
@@ -221,8 +221,9 @@ function calcTargets(q){
  if(q.job==='עבודה פיזית')f+=.05;f+=({'2 עד 3':.05,'4 עד 5':.1,'6 ומעלה':.15})[q.perWeek]||.05;f=+f.toFixed(2);
  const tdee=Math.round(bmr*f),adj=q.goal==='חיטוב'?-S.cfg.cut:q.goal==='מסה'?+S.cfg.bulk:0;
  const kcal=Math.max(male?1500:1200,Math.round(tdee*(1+adj/100)/10)*10);
- const p=Math.round(Math.min(w*S.cfg.prot,250)),fat=Math.round(kcal*S.cfg.fat/100/9),c=Math.max(50,Math.round((kcal-p*4-fat*9)/4));
- return {bmr,f,tdee,adj,kcal,p,c,fat};
+ const bmi=w/((h/100)**2),pw=bmi>30?Math.round(27*(h/100)**2):w;
+ const p=Math.round(Math.min(pw*S.cfg.prot,250)),fat=Math.round(kcal*S.cfg.fat/100/9),c=Math.max(50,Math.round((kcal-p*4-fat*9)/4));
+ return {bmr,f,tdee,adj,kcal,p,c,fat,pw:pw!==w?pw:null};
 }
 function exclusions(q){
  const t=' '+(q.allergies||'')+' '+(q.avoid||'')+' ',x=new Set();
@@ -251,6 +252,25 @@ function amountText(fd,g){
 const optText=o=>{if(typeof o==='string')return o;const fd=foodById(o.f);return fd?amountText(fd,o.g):(o.t||'מזון שהוסר מהמאגר')};
 const optKcal=o=>{if(typeof o==='string')return null;const fd=foodById(o.f);return fd?Math.round(o.g*fd.kcal/100):null};
 const optMac=o=>{if(typeof o==='string')return null;const fd=foodById(o.f);return fd?{p:Math.round(o.g*fd.p/100),c:Math.round(o.g*fd.c/100),f:Math.round(o.g*fd.f/100)}:null};
+// size a meal's options together: carbs and protein foods also bring fat and protein,
+// so each category's target is what's left after the others
+function sizeMeal(mk,mi,T,ex){
+ const pool=cat=>{const fs=S.foods.filter(f=>f.cat===cat&&f.meals.includes(mk)&&!f.tags.some(t=>ex.has(t))&&f[MAC[cat]]>0);const r=fs.length?mi%fs.length:0;return fs.slice(r).concat(fs.slice(0,r))};
+ const size=(fs,m,target,cap)=>fs.map(f=>({f,g:Math.min(cap,Math.max(0,target/(f[m]/100)))}));
+ const avg=(arr,key)=>arr.length?arr.reduce((a,x)=>a+x.g*x.f[key]/100,0)/arr.length:0;
+ const pc=pool('carb'),pp=pool('protein'),pf=pool('fat');
+ let C=T.c>=5?size(pc.slice(0,3),'c',T.c,450):[],P=[];
+ for(let i=0;i<3;i++){
+  const Pt=Math.max(T.p*.55,T.p-avg(C,'p'));
+  const all=size(pp,'p',Pt,400),budget=Math.max(4,T.f-avg(C,'f'));
+  let lean=all.filter(x=>x.g*x.f.f/100<=budget*.9);
+  if(lean.length<2)lean=all.slice().sort((a,b)=>a.g*a.f.f-b.g*b.f.f).slice(0,Math.min(2,all.length));
+  P=lean.slice(0,3);
+  const Ct=T.c-avg(P,'c');C=Ct>=5?size(pc.slice(0,3),'c',Ct,450):[];
+ }
+ const Ft=T.f-avg(P,'f')-avg(C,'f');
+ return {carb:C,protein:P,fat:Ft>=3?size(pf.slice(0,3),'f',Ft,100):[]};
+}
 function genDraft(c){
  const q=c.q,warn=[];
  const L=({'מתחיל/ה':1,'בינוני':2,'מתקדם/ת':3})[q.level]||1;
@@ -262,14 +282,18 @@ function genDraft(c){
  const inj=new Set();if(/ברך|ברכי/.test(medT))inj.add('knee');if(/גב|דיסק/.test(medT))inj.add('back');if(/כתף|כתפי/.test(medT))inj.add('shoulder');
  const G=({'מסה':[4,8,120],'חיטוב':[3,12,60]})[q.goal]||[3,10,90],sets=L===1?Math.max(2,G[0]-1):G[0];
  const removed=new Set();
- const score=e=>((e.lvl||1)===L?2:0)+(e.eq!=='none'?1:0);
+ const EQS=where==='gym'?{barbell:4,dumbbells:3.5,machine:3,cable:3,bar:2,band:1,none:0}:{dumbbells:4,barbell:4,band:3,bar:3,machine:0,cable:0,none:1};
+ const score=e=>(EQS[e.eq]||0)+((e.lvl||1)===L?1:(e.lvl||1)===L-1?.6:0);
+ const seen={};
  const plans=(SPLITS[q.perWeek]||SPLITS['2 עד 3']).map(([name,slots],pi)=>{
   const used=new Set(),items=[];
-  slots.forEach(pat=>{
-   let cand=S.pool.filter(e=>e.pat===pat&&(e.place||[]).includes(where)&&eqOK.has(e.eq)&&(e.lvl||1)<=L&&!used.has(e.id));
+  slots.forEach(slot=>{
+   const [pat,mus]=slot.split(':');
+   const fits=e=>e.pat===pat&&(e.place||[]).includes(where)&&eqOK.has(e.eq)&&(e.lvl||1)<=L&&!used.has(e.id);
+   let cand=S.pool.filter(e=>fits(e)&&(!mus||e.muscle===mus));if(!cand.length&&mus)cand=S.pool.filter(fits);
    const safe=cand.filter(e=>!(e.stress||[]).some(x=>inj.has(x)));cand.forEach(e=>{if(!safe.includes(e))removed.add(e.name)});cand=safe;
    if(!cand.length)return;
-   cand.sort((a,b)=>score(b)-score(a));const e=cand[pi%Math.min(2,cand.length)];used.add(e.id);
+   cand.sort((a,b)=>score(b)-score(a));const n=seen[slot]=(seen[slot]||0)+1;const e=cand[(n-1)%Math.min(2,cand.length)];used.add(e.id);
    const small=pat==='arms'||pat==='core';
    items.push({ex:e.id,sets:small?Math.min(sets,3):sets,reps:e.sec?(L===1?30:45):small?Math.max(G[1],12):G[1],rest:small?60:G[2]});
   });
@@ -283,21 +307,20 @@ function genDraft(c){
  const k=calcTargets(q),ex=exclusions(q),at=(q.allergies||'').trim();
  if(ex.size)warn.push(`הוצאו מהתפריט: ${[...ex].map(t=>TAGL[t]).join(', ')}`);
  if(at&&!/^(אין|לא|-|אין אלרגיות)$/.test(at))warn.push(`אלרגיות לפי השאלון: ${at}${ex.size?'':' – לא זוהה אוטומטית, יש לבדוק ידנית'}`);
- let est=0;
+ const tot={kcal:0,p:0,c:0,f:0};
  const nutrition=(MEALSETS[q.meals]||MEALSETS['4 עד 5']).map(([mk,mname,sh],mi)=>{
-  const cats={},tg={carb:k.c*sh,protein:k.p*sh,fat:k.fat*sh*.4},mac={carb:'c',protein:'p',fat:'f'};let mk2=0;
+  const M=sizeMeal(mk,mi,{p:k.p*sh,c:k.c*sh,f:k.fat*sh},ex),cats={};
   CATS.forEach(([cat])=>{
-   let fs=S.foods.filter(f=>f.cat===cat&&f.meals.includes(mk)&&!f.tags.some(t=>ex.has(t))&&f[mac[cat]]>0);
-   if(!fs.length||tg[cat]<3){cats[cat]=[];return}
-   const r=mi%fs.length;fs=fs.slice(r).concat(fs.slice(0,r)).slice(0,3);
-   const opts=fs.map(f=>portion(f,Math.min(cat==='carb'?450:350,tg[cat]/(f[mac[cat]]/100))));
-   cats[cat]=opts.map((o,i)=>({f:fs[i].id,g:o.g,t:o.t}));
-   mk2+=opts.reduce((a,o,i)=>a+o.g*fs[i].kcal/100,0)/opts.length;
+   const opts=M[cat].map(x=>({fd:x.f,...portion(x.f,x.g)}));
+   cats[cat]=opts.map(o=>({f:o.fd.id,g:o.g,t:o.t}));
+   if(opts.length)for(const key of ['kcal','p','c','f'])tot[key]+=opts.reduce((a,o)=>a+o.g*o.fd[key]/100,0)/opts.length;
   });
-  est+=mk2;
   return {id:uid(),name:mname,cats};
  });
- k.est=Math.round(est/10)*10;
+ k.est=Math.round(tot.kcal/10)*10;k.estP=Math.round(tot.p);k.estC=Math.round(tot.c);k.estF=Math.round(tot.f);
+ const off=Math.round(100*(tot.kcal-k.kcal)/k.kcal);
+ if(Math.abs(off)>10)warn.push(`התפריט יוצא בממוצע ${Math.abs(off)}% ${off>0?'מעל':'מתחת ל'}יעד הקלוריות – כדאי לבדוק את הכמויות או להוסיף מזונות למאגר`);
+ if(k.estP<k.p*.85)warn.push(`החלבון בתפריט (${k.estP} ג׳) נמוך מהיעד (${k.p} ג׳) – חסרים מקורות חלבון מתאימים במאגר`);
  return {t:Date.now(),plans,nutrition,calc:k,warn};
 }
 
@@ -401,7 +424,7 @@ function draftView(c){
  return `<div class="card"><div class="row"><span class="pend">ממתין לאישור</span><span class="mut grow">נוצר ${fmt(d.t)}</span></div><p style="margin:10px 0 0">בדקו ותקנו את הטיוטה. רק אחרי האישור היא תישלח ל${esc(first(c.name))}.</p></div>
  ${d.warn.length?`<div class="card warn"><h3>לתשומת לבך</h3><ul>${d.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:''}
  <div class="card"><h3>יעד יומי</h3><div class="stats"><div><b>${k.kcal.toLocaleString('he-IL')}</b>קק״ל</div><div><b>${k.p}</b>חלבון (ג׳)</div><div><b>${k.c}</b>פחמימה (ג׳)</div><div><b>${k.fat}</b>שומן (ג׳)</div></div>
- <p class="mut" style="margin:0">חילוף חומרים במנוחה ${k.bmr} × מקדם פעילות ${k.f} = ${k.tdee} קק״ל לשמירה${k.adj?`, ${k.adj>0?'ועוד':'פחות'} ${Math.abs(k.adj)}% ל${esc(c.q.goal)}`:''}. בממוצע, התפריט שנבנה נותן כ-${k.est.toLocaleString('he-IL')} קק״ל ביום.</p></div>
+ <p class="mut" style="margin:0">חילוף חומרים במנוחה ${k.bmr} × מקדם פעילות ${k.f} = ${k.tdee} קק״ל לשמירה${k.adj?`, ${k.adj>0?'ועוד':'פחות'} ${Math.abs(k.adj)}% ל${esc(c.q.goal)}`:''}. בממוצע, התפריט נותן כ-${Math.round(dayTotals(d).kcal).toLocaleString('he-IL')} קק״ל ביום.${k.pw?` חלבון לפי משקל מותאם של ${k.pw} ק״ג (BMI מעל 30).`:''}</p></div>
  <h2 style="margin-top:26px">תוכנית אימון</h2>${cWorkoutEdit(d)}
  <h2 style="margin-top:26px">תפריט</h2>${cNutEdit(d)}
  <div class="appr"><button class="btn grow" data-a="approve">${ic('check',18)} אישור ושליחה ל${esc(first(c.name))}</button><button class="btn g" data-a="regen">יצירה מחדש</button></div>`;
@@ -436,7 +459,7 @@ function cNutEdit(c){
  return `<div class="hd"><h3>ארוחות ואפשרויות</h3><button class="btn s" data-a="addMeal">+ ארוחה</button></div>
  ${c.nutrition.map(m=>`<div class="card"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMeal" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
   ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${(m.cats[k]||[]).map((o,i)=>{const kc=optKcal(o),mc=optMac(o);return `<span class="chip ${typeof o==='string'?'legacy':''}" title="${mc?`חלבון ${mc.p} · פחמימה ${mc.c} · שומן ${mc.f}`:'לא מקושר למאגר – אין חישוב'}">${esc(optText(o))}${kc!=null?`<small class="kc">${kc} קק״ל</small>`:'<small class="kc">ללא חישוב</small>'}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרה">✕</button></span>`}).join('')}
-   ${addOptForm(m,k,l)}</div>`).join('')}${mealTotal(m)}</div>`).join('')||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
+   ${addOptForm(m,k,l)}</div>`).join('')}${mealTotal(m)}</div>`).join('')+dayLine(c)||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
 }
 function addOptForm(m,k,l){
  const fs=S.foods.filter(f=>f.cat===k).sort((a,b)=>a.name.localeCompare(b.name,'he'));
@@ -445,6 +468,17 @@ function addOptForm(m,k,l){
   <select name="f" data-ch="aofPick" data-m="${m.id}" data-c="${k}" aria-label="בחירת ${l} מהמאגר"><option value="">+ ${l} מהמאגר…</option>${fs.map(f=>`<option value="${f.id}"${f.id===sel?' selected':''}>${esc(f.name)}</option>`).join('')}</select>
   ${fd?`<input name="amt" type="number" inputmode="decimal" min="0" step="${fd.ug?0.5:5}" value="${fd.ug?1:100}" aria-label="${fd.ug?'כמות ב'+esc(fd.unp):'גרם'}" required><span class="mut unitl">${fd.ug?esc(fd.unp):'גרם'}</span><button class="btn s">הוספה</button>`:''}
  </form>${fs.length?'':`<p class="mut">אין עדיין ${l} במאגר.</p>`}<button type="button" class="lnk small" data-a="goNewFood" data-c="${k}">המזון לא ברשימה? הוספה למאגר המזונות</button>`;
+}
+function dayTotals(o){
+ const t={kcal:0,p:0,c:0,f:0};
+ (o.nutrition||[]).forEach(m=>CATS.forEach(([k])=>{const v=(m.cats[k]||[]).map(x=>{if(typeof x==='string')return null;const fd=foodById(x.f);return fd?{kcal:x.g*fd.kcal/100,p:x.g*fd.p/100,c:x.g*fd.c/100,f:x.g*fd.f/100}:null}).filter(Boolean);if(v.length)for(const key in t)t[key]+=v.reduce((a,b)=>a+b[key],0)/v.length}));
+ return t;
+}
+function dayLine(o){
+ const tg=o.calc||o.targets,t=dayTotals(o);if(!t.kcal)return '';
+ const off=tg?Math.round(100*(t.kcal-tg.kcal)/tg.kcal):0,bad=tg&&Math.abs(off)>10;
+ return `<div class="card daytot ${bad?'off':''}"><b>סה״כ יומי (ממוצע): ${Math.round(t.kcal).toLocaleString('he-IL')} קק״ל</b>${tg?`<span class="mut"> · יעד ${tg.kcal.toLocaleString('he-IL')} (${off>0?'+':''}${off}%)</span>`:''}
+ <div class="mut">חלבון ${Math.round(t.p)}${tg?'/'+tg.p:''} · פחמימה ${Math.round(t.c)}${tg?'/'+tg.c:''} · שומן ${Math.round(t.f)}${tg?'/'+tg.fat:''} ג׳</div>${bad?`<div class="due">${off>0?'מעל':'מתחת ל'}יעד ביותר מ-10% – כדאי לשנות כמויות</div>`:''}</div>`;
 }
 function mealTotal(m){
  const avg=k=>{const v=(m.cats[k]||[]).map(optKcal).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};

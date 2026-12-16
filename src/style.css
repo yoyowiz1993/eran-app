@@ -247,3 +247,4 @@ body::before{opacity:.045}
 #cheer{background:radial-gradient(#000a 0,#000e 80%),radial-gradient(#ffffff14 1px,transparent 1.6px) 0 0/7px 7px}
 .ch-in{width:62%}
 .ch-t{-webkit-text-stroke:3px #000}
+.daytot{box-shadow:inset 0 0 0 1.5px var(--ok)}.daytot.off{box-shadow:inset 0 0 0 1.5px var(--carb)}
