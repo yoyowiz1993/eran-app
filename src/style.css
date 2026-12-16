@@ -248,3 +248,5 @@ body::before{opacity:.045}
 .ch-in{width:62%}
 .ch-t{-webkit-text-stroke:3px #000}
 .daytot{box-shadow:inset 0 0 0 1.5px var(--ok)}.daytot.off{box-shadow:inset 0 0 0 1.5px var(--carb)}
+[hidden]{display:none!important}
+.srch{width:100%;margin:12px 0 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line,#333);background:var(--card,#1a1a1a);color:inherit;font:inherit}

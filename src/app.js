@@ -34,16 +34,16 @@ const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
 /* ---------- database mapping ---------- */
 const ts=v=>v?Date.parse(v):null;
 const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval});
-const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec});
-const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug});
+const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec,core:r.core!==false});
+const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false});
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||''});
 const mapK=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),w:+r.weight,ph:r.photos||{}});
 const mapN=r=>({id:r.id,cid:r.client_id,type:r.type,ref:r.ref,t:ts(r.created_at),read:r.read,text:r.text});
 const mapI=r=>({code:r.code,name:r.name,t:ts(r.created_at),used:!!r.used_by});
 const clientRow=c=>({plans:c.plans,nutrition:c.nutrition,targets:c.targets||null,draft:c.draft||null,approved_at:c.approved?new Date(c.approved).toISOString():null,seen_approval:c.seen!==false});
-const exRow=e=>({id:e.id,name:e.name,muscle:e.muscle||'',cue:e.cue||'',link:e.link||'',video_path:e.vk||null,place:e.place||[],eq:e.eq||'none',pat:e.pat||'push',lvl:e.lvl||1,stress:e.stress||[],sec:!!e.sec});
-const foodRow=f=>({id:f.id,name:f.name,cat:f.cat,kcal:f.kcal,p:f.p,c:f.c,f:f.f,meals:f.meals,tags:f.tags||[],un:f.un||'',unp:f.unp||'',ug:f.ug||0});
+const exRow=e=>({id:e.id,name:e.name,muscle:e.muscle||'',cue:e.cue||'',link:e.link||'',video_path:e.vk||null,place:e.place||[],eq:e.eq||'none',pat:e.pat||'push',lvl:e.lvl||1,stress:e.stress||[],sec:!!e.sec,core:e.core!==false});
+const foodRow=f=>({id:f.id,name:f.name,cat:f.cat,kcal:f.kcal,p:f.p,c:f.c,f:f.f,meals:f.meals,tags:f.tags||[],un:f.un||'',unp:f.unp||'',ug:f.ug||0,core:f.core!==false});
 const must=r=>{if(r.error)throw r.error;return r.data};
 const all=(t,o,asc=true)=>SB.from(t).select('*').order(o,{ascending:asc});
 
@@ -255,7 +255,7 @@ const optMac=o=>{if(typeof o==='string')return null;const fd=foodById(o.f);retur
 // size a meal's options together: carbs and protein foods also bring fat and protein,
 // so each category's target is what's left after the others
 function sizeMeal(mk,mi,T,ex){
- const pool=cat=>{const fs=S.foods.filter(f=>f.cat===cat&&f.meals.includes(mk)&&!f.tags.some(t=>ex.has(t))&&f[MAC[cat]]>0);const r=fs.length?mi%fs.length:0;return fs.slice(r).concat(fs.slice(0,r))};
+ const pool=cat=>{const ok=S.foods.filter(f=>f.cat===cat&&f.meals.includes(mk)&&!f.tags.some(t=>ex.has(t))&&f[MAC[cat]]>0),a=ok.filter(f=>f.core);const fs=a.length>=3?a:a.concat(ok.filter(f=>!f.core));const r=fs.length?mi%fs.length:0;return fs.slice(r).concat(fs.slice(0,r))};
  const size=(fs,m,target,cap)=>fs.map(f=>({f,g:Math.min(cap,Math.max(0,target/(f[m]/100)))}));
  const avg=(arr,key)=>arr.length?arr.reduce((a,x)=>a+x.g*x.f[key]/100,0)/arr.length:0;
  const pc=pool('carb'),pp=pool('protein'),pf=pool('fat');
@@ -290,8 +290,10 @@ function genDraft(c){
   slots.forEach(slot=>{
    const [pat,mus]=slot.split(':');
    const fits=e=>e.pat===pat&&(e.place||[]).includes(where)&&eqOK.has(e.eq)&&(e.lvl||1)<=L&&!used.has(e.id);
-   let cand=S.pool.filter(e=>fits(e)&&(!mus||e.muscle===mus));if(!cand.length&&mus)cand=S.pool.filter(fits);
-   const safe=cand.filter(e=>!(e.stress||[]).some(x=>inj.has(x)));cand.forEach(e=>{if(!safe.includes(e))removed.add(e.name)});cand=safe;
+   const pick=list=>{let c=list.filter(e=>fits(e)&&(!mus||e.muscle===mus));if(!c.length&&mus)c=list.filter(fits);return c};
+   const ok=e=>!(e.stress||[]).some(x=>inj.has(x));
+   let cand=pick(S.pool.filter(e=>e.core));cand.forEach(e=>{if(!ok(e))removed.add(e.name)});cand=cand.filter(ok);
+   if(!cand.length)cand=pick(S.pool.filter(e=>!e.core&&!['תאומים','כל הגוף'].includes(e.muscle))).filter(ok);
    if(!cand.length)return;
    cand.sort((a,b)=>score(b)-score(a));const n=seen[slot]=(seen[slot]||0)+1;const e=cand[(n-1)%Math.min(2,cand.length)];used.add(e.id);
    const small=pat==='arms'||pat==='core';
@@ -453,7 +455,7 @@ function cWorkoutEdit(c){
    <label>חזרות<input type="number" inputmode="numeric" min="1" value="${esc(it.reps)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="reps"></label>
    <label>מנוחה (שנ׳)<input type="number" inputmode="numeric" min="0" step="15" value="${esc(it.rest)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="rest"></label>
    <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button></div>`}).join('')}
-  <select data-ch="addItem" data-p="${p.id}" aria-label="הוספת תרגיל"><option value="">+ הוספת תרגיל מהמאגר…</option>${S.pool.map(e=>`<option value="${e.id}">${esc(e.name)} · ${esc(e.muscle)}</option>`).join('')}</select></div>`).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
+  <select data-ch="addItem" data-p="${p.id}" aria-label="הוספת תרגיל"><option value="">+ הוספת תרגיל מהמאגר…</option>${exOpts()}</select></div>`).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
 }
 function cNutEdit(c){
  return `<div class="hd"><h3>ארוחות ואפשרויות</h3><button class="btn s" data-a="addMeal">+ ארוחה</button></div>
@@ -495,9 +497,15 @@ function tPool(){
  const red=coverage().red;
  return `<h2>מאגרים</h2><div class="seg">${[['ex','תרגילים'],['food','מזונות'],['cov','בדיקת כיסוי'+(red?` <i class="badge">${red}</i>`:'')],['imp','ייבוא וייצוא'],['cfg','הגדרות חישוב']].map(([k,l])=>`<button data-a="ptab" data-t="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>${({ex:poolEx,food:poolFood,cov:poolCov,imp:poolImp,cfg:poolCfg})[t]()}`;
 }
+const srch=ph=>`<input type="search" id="psrch" class="srch" placeholder="${ph}" autocomplete="off">`;
+function filterPool(q){q=q.trim().toLowerCase();let grp=null,n=0;const fin=()=>{if(grp)grp.hidden=q&&!n};
+ document.querySelectorAll('#app [data-grp], #app [data-s]').forEach(el=>{if(el.hasAttribute('data-grp')){fin();grp=el;n=0;return}const m=!q||el.dataset.s.includes(q);el.hidden=!m;if(m)n++});fin()}
+const exOpts=()=>[...MUSCLES,''].map(m=>{const es=S.pool.filter(e=>e.name&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle)))).sort((a,b)=>a.name.localeCompare(b.name,'he'));return es.length?`<optgroup label="${m||'אחר'}">${es.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`:''}).join('');
 function poolEx(){
  return `<div class="hd"><p class="mut grow" style="margin:0">התוכנית האוטומטית בוחרת מכאן תרגילים לפי מקום, ציוד, רמה ופציעות.</p><button class="btn s" data-a="newEx">+ תרגיל</button></div>
- ${S.pool.map(e=>V.edit===e.id?exForm(e):`<div class="card row"><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block">${esc(PAT[e.pat]||e.muscle)} · ${(e.place||[]).map(x=>PLACES[x]).join(', ')} · ${esc(EQ[e.eq]||'')}${e.vk||e.link?' · יש סרטון':''}</span></span><button class="btn s g" data-a="editEx" data-id="${e.id}">עריכה</button></div>`).join('')}`;
+ ${srch('חיפוש תרגיל, שריר או מכשיר…')}
+ ${S.pool.filter(e=>V.edit===e.id&&V.isNew===e.id).map(exForm).join('')}
+ ${[...MUSCLES,''].map(m=>{const es=S.pool.filter(e=>V.isNew!==e.id&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle))));return es.length?`<h3 class="cl" data-grp style="margin-top:20px">${m||'אחר'} <span class="mut">(${es.length})</span></h3>`+es.map(e=>V.edit===e.id?exForm(e):`<div class="card row" data-s="${esc((e.name+' '+e.muscle+' '+(EQ[e.eq]||'')).toLowerCase())}"><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block">${esc(PAT[e.pat]||e.muscle)} · ${(e.place||[]).map(x=>PLACES[x]).join(', ')} · ${esc(EQ[e.eq]||'')}${e.vk||e.link?' · יש סרטון':''}${e.core===false?' · בחירה ידנית בלבד':''}</span></span><button class="btn s g" data-a="editEx" data-id="${e.id}">עריכה</button></div>`).join(''):''}).join('')}`;
 }
 const checks=(name,map,sel)=>`<div class="chk">${Object.entries(map).map(([k,l])=>`<label class="opt"><input type="checkbox" name="${name}" value="${k}"${(sel||[]).includes(k)?' checked':''}>${l}</label>`).join('')}</div>`;
 const selectOf=(name,map,cur)=>`<select name="${name}">${Object.entries(map).map(([k,l])=>`<option value="${k}"${String(cur)===String(k)?' selected':''}>${l}</option>`).join('')}</select>`;
@@ -517,6 +525,7 @@ function exForm(e){
  <div class="two"><label>ציוד${selectOf('eq',EQ,e.eq||'none')}</label><label>רמה מינימלית${selectOf('lvl',LVL,e.lvl||1)}</label></div>
  <label>נמדד ב${selectOf('sec',{0:'חזרות',1:'שניות'},e.sec?1:0)}</label>
  <fieldset class="q"><legend>לא מתאים כשיש בעיה ב…</legend>${checks('stress',STRESS,e.stress)}</fieldset>
+ <label class="opt"><input type="checkbox" name="core" value="1"${e.core!==false?' checked':''}>לשימוש בתוכניות אוטומטיות</label>
  <div class="sub"><h3>למתאמן (לא משפיע על בניית התוכנית)</h3>
  <label>דגשים לביצוע <span class="mut">(לא חובה)</span><textarea name="cue" maxlength="300">${esc(e.cue)}</textarea></label>
  <label>סרטון הדגמה מהמכשיר<input type="file" name="file" accept="video/*"></label>${e.vk?`<video data-vk="${esc(e.vk)}" controls playsinline preload="metadata"></video><button type="button" class="lnk" data-a="rmVid" data-id="${e.id}">הסרת הסרטון</button>`:''}
@@ -525,7 +534,8 @@ function exForm(e){
 }
 function poolFood(){
  return `<div class="hd"><p class="mut grow" style="margin:0">ערכים ל-100 גרם. מכאן נבנה התפריט האוטומטי, והכמויות מחושבות לכל מתאמן.</p><button class="btn s" data-a="newFood">+ מזון</button></div>
- ${CATS.map(([k,l])=>`<h3 class="cl" style="margin-top:20px"><i class="cdot" style="background:var(--${k})"></i>${l}</h3>${S.foods.filter(f=>f.cat===k).map(f=>V.fedit===f.id?foodForm(f):`<div class="card row"><span class="grow"><b>${esc(f.name)}</b><span class="mut" style="display:block">${f.kcal} קק״ל · חלבון ${f.p} · פחמימה ${f.c} · שומן ${f.f} · ${[...f.meals].map(m=>MEALK[m]).join('/')}${f.tags.length?' · '+f.tags.map(t=>TAGL[t]).join(', '):''}</span></span><button class="btn s g" data-a="editFood" data-id="${f.id}">עריכה</button></div>`).join('')}`).join('')}`;
+ ${srch('חיפוש מזון…')}
+ ${CATS.map(([k,l])=>`<h3 class="cl" data-grp style="margin-top:20px"><i class="cdot" style="background:var(--${k})"></i>${l} <span class="mut">(${S.foods.filter(f=>f.cat===k).length})</span></h3>${S.foods.filter(f=>f.cat===k).map(f=>V.fedit===f.id?foodForm(f):`<div class="card row" data-s="${esc(f.name.toLowerCase())}"><span class="grow"><b>${esc(f.name)}</b><span class="mut" style="display:block">${f.kcal} קק״ל · חלבון ${f.p} · פחמימה ${f.c} · שומן ${f.f} · ${[...f.meals].map(m=>MEALK[m]).join('/')}${f.tags.length?' · '+f.tags.map(t=>TAGL[t]).join(', '):''}${f.core===false?' · בחירה ידנית בלבד':''}</span></span><button class="btn s g" data-a="editFood" data-id="${f.id}">עריכה</button></div>`).join('')}`).join('')}`;
 }
 function foodForm(f){
  return `<form class="card" data-f="saveFood" data-id="${f.id}"><label>שם<input name="name" value="${esc(f.name)}" required></label>
@@ -536,6 +546,7 @@ function foodForm(f){
  <div class="four"><label style="grid-column:span 2">יחידה<input name="un" value="${esc(f.un)}"></label><label style="grid-column:span 2">ברבים<input name="unp" value="${esc(f.unp)}"></label><label style="grid-column:span 2">גרם ליחידה<input name="ug" type="number" inputmode="decimal" value="${f.ug||''}"></label></div>
  <fieldset class="q"><legend>באילו ארוחות?</legend>${checks('meals',MEALK,[...f.meals])}</fieldset>
  <fieldset class="q"><legend>מכיל</legend>${checks('tags',TAGL,f.tags)}</fieldset>
+ <label class="opt"><input type="checkbox" name="core" value="1"${f.core!==false?' checked':''}>לשימוש בתפריטים אוטומטיים</label>
  <div class="row"><button class="btn">שמירה</button><button type="button" class="btn g" data-a="cancelFood">ביטול</button><span class="grow"></span><button type="button" class="lnk" data-a="delFood" data-id="${f.id}">מחיקה</button></div></form>`;
 }
 /* ---- coverage ---- */
@@ -955,7 +966,7 @@ const F={
   f.name=String(fd.get('name')).trim();if(!f.name)return toast('חסר שם');
   f.cat=fd.get('cat');['kcal','p','c','f'].forEach(k=>f[k]=Math.max(0,+fd.get(k)||0));
   f.un=String(fd.get('un')||'').trim();f.unp=String(fd.get('unp')||'').trim()||f.un;f.ug=f.un?Math.max(0,+fd.get('ug')||0):0;if(!f.ug)f.un=f.unp='';
-  f.meals=fd.getAll('meals').join('');f.tags=fd.getAll('tags');
+  f.meals=fd.getAll('meals').join('');f.tags=fd.getAll('tags');f.core=fd.get('core')==='1';
   if(!f.meals)return toast('בחרו לפחות ארוחה אחת');
   V.fedit=V.fnew=null;save();render();toast('המזון נשמר');
  },
@@ -967,7 +978,7 @@ const F={
   const muscle=String(fd.get('muscle')||'');if(!MUSCLES.includes(muscle))return toast('בחרו שריר עיקרי');
   const place=fd.getAll('place');if(!place.length)return toast('בחרו לפחות מקום אחד');
   const link=String(fd.get('link')||'').trim();if(link&&!/^https:\/\/\S+$/i.test(link))return toast('הקישור לסרטון צריך להתחיל ב-https://');
-  Object.assign(e,{name,muscle,place,cue:String(fd.get('cue')||'').trim(),eq:fd.get('eq'),pat:fd.get('pat'),lvl:+fd.get('lvl'),sec:fd.get('sec')==='1',stress:fd.getAll('stress'),link});
+  Object.assign(e,{name,muscle,place,cue:String(fd.get('cue')||'').trim(),eq:fd.get('eq'),pat:fd.get('pat'),lvl:+fd.get('lvl'),sec:fd.get('sec')==='1',stress:fd.getAll('stress'),link,core:fd.get('core')==='1'});
   const file=fd.get('file');
   if(file&&file.size){
    if(file.size>50*1024*1024)return toast('הסרטון גדול מ-50MB. קצרו אותו או השתמשו בקישור ליוטיוב');
@@ -982,7 +993,7 @@ const F={
 
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;unlock();const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b)}});
 app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(el.dataset,el)});
-app.addEventListener('input',e=>{const el=e.target;if(el.id==='imptxt'){V.impTxt=el.value;return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
+app.addEventListener('input',e=>{const el=e.target;if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
 app.addEventListener('submit',e=>{const f=F[e.target.dataset.f];if(f){e.preventDefault();f(e.target.dataset,new FormData(e.target),e.target)}});
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join-'))boot()});
 

@@ -63,6 +63,7 @@ create table if not exists public.exercises (
   lvl int not null default 1,
   stress text[] not null default '{}',
   sec boolean not null default false,
+  core boolean not null default true,
   created_at timestamptz not null default now()
 );
 
@@ -79,6 +80,7 @@ create table if not exists public.foods (
   un text not null default '',
   unp text not null default '',
   ug numeric not null default 0,
+  core boolean not null default true,
   created_at timestamptz not null default now()
 );
 
