@@ -172,6 +172,7 @@ const IP={
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  play:'<path d="M8 5v14l11-7Z" fill="currentColor"/>',
  flame:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8Z"/>',
+ list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
  chat:'<path d="M4 5h16v11H9l-5 4Z"/>',
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
  send:'<path d="M20 4 3 11l7 2.5L12.5 21Z"/><path d="M20 4 10 13.5"/>',
@@ -422,6 +423,7 @@ const views={
   const c=cl(V.cid);if(!c)return views.noclient();
   const run=S.active[c.id];
   const showRun=run&&!V.min;
+  if(showRun&&run.mode!=='list')return focusView(c,run)+restOv()+sumOv();
   const body=showRun?session(c,run):({home:cHome,workout:cWork,meals:cMeals,chat:cChat,progress:cProgress,me:cMe})[V.tab](c);
   return top('מתאמן · '+esc(c.name))+(run&&!showRun?runBar(run):'')+`<main>${body}</main>`+(showRun?'':tabs([['home','בית','home'],['workout','אימונים','dumbbell'],['meals','תזונה','bowl'],['chat','צ׳אט','chat',unreadMsgs()],['progress','התקדמות','chart'],['me','פרופיל','user']],V.tab))+restOv()+sumOv();
  }
@@ -691,12 +693,41 @@ function cWork(c){
 }
 const runSecs=r=>Math.max(0,Math.floor((Date.now()-r.start-(r.pausedMs||0)-(r.pausedAt?Date.now()-r.pausedAt:0))/1000));
 const runBar=r=>`<button class="runbar" data-a="openRun"><span class="dot ${r.pausedAt?'r':''}"></span><b>${r.pausedAt?'אימון מושהה':'אימון פעיל'}</b><span class="num" id="elapsed2">${mmss(runSecs(r))}</span><span class="grow"></span><span>חזרה לאימון ←</span></button>`;
+function lastSet(cid,pid,eid,si){const l=S.wlogs.filter(x=>x.cid===cid&&x.plan===pid&&x.entries.some(e=>e.ex===eid&&e.sets.length)).sort((a,b)=>b.end-a.end)[0];if(!l)return null;const e=l.entries.find(x=>x.ex===eid);return e.sets[si]||e.sets[e.sets.length-1]}
+function focusView(c,run){
+ const p=plan(c,run.plan)||{name:'אימון',items:[]},N=run.entries.length;
+ const tot=run.entries.reduce((a,e)=>a+e.sets.length,0),dn=run.entries.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0),all=dn===tot;
+ let fx=run.fx;if(!(fx>=0&&fx<N)){fx=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(fx<0)fx=0}
+ const en=run.entries[fx],e=ex(en.ex),it=p.items[fx]||{},exDone=en.sets.every(x=>x.done);
+ let si=run.fs!=null&&run.fs<en.sets.length?run.fs:en.sets.findIndex(x=>!x.done);const editing=si>=0&&en.sets[si].done;
+ const head=`<div class="fhead"><button class="icon" data-a="runList" aria-label="תצוגת רשימה לעריכת כל הסטים">${ic('list',20)}</button><div class="grow fct"><span class="kick">${esc(p.name)}</span><b class="num" id="elapsed">${mmss(runSecs(run))}</b></div><button class="icon" data-a="pauseRun" aria-label="${run.pausedAt?'המשך':'השהייה'}">${run.pausedAt?ic('play',20):'⏸'}</button><button class="icon" data-a="minRun" aria-label="יציאה מהמסך">✕</button></div>
+ <span class="meter lt"><i style="width:${tot?100*dn/tot:0}%"></i></span>`;
+ if(all)return `<div class="focus">${head}<div class="fdone"><div class="trophy">${ic('flame',56)}</div><h1 class="h1">כל הסטים הושלמו!</h1><p class="mut">${dn} סטים · ${mmss(runSecs(run))}</p><button class="btn wide fmain" data-a="finish">סיום ושליחה לערן</button><button class="btn g wide" data-a="runList">בדיקה ועריכה של הסטים</button></div></div>`;
+ const cur=si>=0?en.sets[si]:null,prev=si>=0?lastSet(c.id,run.plan,en.ex,si):null,best=bestOf(c.id,en.ex);
+ const isLast=!editing&&dn===tot-1;
+ const step=(k,v,lab,st,dd)=>`<div class="fstep"><span class="mut">${lab}</span><div class="sp"><button class="icon" data-a="fstep" data-e="${fx}" data-s="${si}" data-k="${k}" data-v="${-dd}" aria-label="הפחתת ${lab}">−</button><input type="number" inputmode="decimal" step="${st}" min="0" value="${esc(v)}" data-in="${k}" data-e="${fx}" data-s="${si}" aria-label="${lab}"><button class="icon" data-a="fstep" data-e="${fx}" data-s="${si}" data-k="${k}" data-v="${dd}" aria-label="הוספת ${lab}">+</button></div></div>`;
+ return `<div class="focus">${head}
+ ${run.pausedAt?`<div class="fpause"><b>האימון מושהה</b><span class="mut">השעון עצר.</span><button class="btn" data-a="pauseRun">${ic('play',16)} המשך</button></div>`:''}
+ <div class="fnav"><button class="icon" data-a="fx" data-v="-1" ${fx===0?'disabled':''} aria-label="התרגיל הקודם">→</button><span>תרגיל ${fx+1} מתוך ${N}</span><button class="icon" data-a="fx" data-v="1" ${fx===N-1?'disabled':''} aria-label="התרגיל הבא">←</button></div>
+ <h1 class="fname">${esc(e.name)}</h1>
+ <p class="mut fsub">${esc(e.muscle||'')} · ${en.sets.length}×${esc(it.reps)} · מנוחה ${esc(it.rest)} שנ׳</p>
+ ${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}`:''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
+ <div class="fsets">${en.sets.map((x,i)=>`<button class="${x.done?'ok':''} ${i===si?'cur':''}" data-a="fset" data-i="${i}" aria-label="סט ${i+1}${x.done?' (בוצע)':''}">${x.done?ic('check',14):i+1}</button>`).join('')}</div>
+ ${cur?`<div class="fbig">סט ${si+1}<small> מתוך ${en.sets.length}</small>${editing?'<span class="kick"> · עריכה</span>':''}</div>
+ <p class="fref">${prev?`פעם קודמת: ${setTxt(prev)}`:'פעם ראשונה בתרגיל הזה'}${best?` · השיא: ${setTxt(best)}`:''}</p>
+ <div class="fsteps">${step('w',cur.w,'משקל (ק״ג)',0.5,2.5)}${step('r',cur.r,'חזרות',1,1)}</div>
+ ${editing?`<button class="btn wide fmain" data-a="fset" data-i="-1">${ic('check',18)} שמירה</button>`
+ :`<button class="btn wide fmain" data-a="setDone" data-e="${fx}" data-s="${si}">${ic('check',20)} ${isLast?'סיימתי את הסט האחרון':'סיימתי את הסט · למנוחה'}</button>`}`
+ :`<div class="fdone sm"><b>${ic('check',18)} התרגיל הושלם</b><span class="mut">אפשר לגעת בסט כדי לתקן משקל או חזרות.</span></div>`}
+ <div class="frow">${fx<N-1?`<button class="lnk" data-a="fx" data-v="1">${exDone?'לתרגיל הבא ←':'דילוג על התרגיל ←'}</button>`:''}<button class="lnk" data-a="finish">סיום ושליחה עכשיו</button></div>
+ </div>`;
+}
 function session(c,run){
  const p=plan(c,run.plan)||{name:'אימון',items:[]};
  const tot=run.entries.reduce((a,e)=>a+e.sets.length,0),dn=run.entries.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0);
  let ce=-1,cs=-1;for(let i=0;i<run.entries.length&&ce<0;i++){const j=run.entries[i].sets.findIndex(x=>!x.done);if(j>=0){ce=i;cs=j}}
  return `<div class="sess-h"><div class="row"><div class="grow"><span class="kick">אימון פעיל</span><h2>${esc(p.name)}</h2></div><div class="clock num" id="elapsed">${mmss(runSecs(run))}</div></div><span class="meter lt"><i style="width:${tot?100*dn/tot:0}%"></i></span><span class="kick">${dn} מתוך ${tot} סטים${run.pausedAt?' · מושהה':''}</span>
- <div class="runctl"><button class="btn s g" data-a="pauseRun">${run.pausedAt?ic('play',16)+' המשך':'⏸ השהייה'}</button><button class="btn s g" data-a="minRun">יציאה מהמסך</button><button class="btn s" data-a="finish">סיום ושליחה</button></div></div>
+ <div class="runctl"><button class="btn s g" data-a="runFocus">⛶ מסך מלא</button><button class="btn s g" data-a="pauseRun">${run.pausedAt?ic('play',16)+' המשך':'⏸ השהייה'}</button><button class="btn s g" data-a="minRun">יציאה מהמסך</button><button class="btn s" data-a="finish">סיום ושליחה</button></div></div>
  ${run.pausedAt?`<div class="card paused"><b>האימון מושהה</b><p class="mut" style="margin:4px 0 10px">השעון עצר. אפשר להמשיך מתי שרוצים, לסיים ולשלוח, או לבטל.</p><div class="row"><button class="btn grow" data-a="pauseRun">${ic('play',16)} המשך אימון</button><button class="btn g" data-a="cancelRun">ביטול האימון</button></div></div>`:''}
  <div class="${run.pausedAt?'dim':''}">
  ${run.entries.map((en,ei)=>{const e=ex(en.ex),it=p.items[ei]||{},d=en.sets.filter(x=>x.done).length;
@@ -1069,15 +1100,17 @@ const A={
  cancelEx:()=>{if(V.isNew)S.pool=S.pool.filter(e=>e.id!==V.isNew);V.edit=V.isNew=null;render()},
  delEx:d=>ask('למחוק את התרגיל מהמאגר? הוא יוסר גם מתוכניות קיימות.',()=>{S.pool=S.pool.filter(e=>e.id!==d.id);S.clients.forEach(c=>c.plans.forEach(p=>p.items=p.items.filter(i=>i.ex!==d.id)));V.edit=V.isNew=null}),
  rmVid:d=>{const e=S.pool.find(x=>x.id===d.id);if(e){delete e.vk;save();render()}},
- start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:prevW(c.id,p.id,it.ex,si),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
+ start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),mode:'focus',fx:0,entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:prevW(c.id,p.id,it.ex,si),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
  vid:d=>{V.open=V.open===d.id?null:d.id;render()},
  setDone:d=>{
   const c=curC(),run=S.active[c.id],p=plan(c,run.plan),en=run.entries[+d.e],s=en.sets[+d.s];
   s.done=!s.done;save();V.just=s.done?d.e+'-'+d.s:null;buzz(s.done?[15,40,15]:8);
   if(s.done){
+   en.sets.forEach((x,i)=>{if(i>+d.s&&!x.done&&(x.w===''||x.w==null)&&s.w!=='')x.w=s.w});
    const si=en.sets.findIndex(x=>!x.done);let next=null;
    if(si>=0)next=`${ex(en.ex).name} · סט ${si+1}`;
    else{const ne=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(ne>=0)next=ex(run.entries[ne].ex).name}
+   run.fs=null;if(si<0){const ne=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(ne>=0)run.fx=ne}save();
    if(next){const rest=Math.max(5,+((p.items[+d.e]||{}).rest)||60);V.rest={end:Date.now()+rest*1000,dur:rest,next,done:false}}
    else toast('כל הסטים הושלמו! אפשר לסיים ולשלוח לערן');
   }
@@ -1085,6 +1118,11 @@ const A={
  },
  restAdd:()=>{if(V.rest){V.rest.end+=15000;V.rest.dur+=15}},
  restClose:()=>{V.rest=null;render()},
+ runList:()=>{const r=S.active[V.cid];if(r){r.mode='list';save()}render();window.scrollTo(0,0)},
+ runFocus:()=>{const r=S.active[V.cid];if(r){r.mode='focus';r.fs=null;save()}render();window.scrollTo(0,0)},
+ fx:d=>{const r=S.active[V.cid];if(!r)return;const n=r.entries.length,cur=r.fx>=0?r.fx:0;r.fx=Math.min(n-1,Math.max(0,cur+(+d.v)));r.fs=null;V.open=null;save();render();window.scrollTo(0,0)},
+ fset:d=>{const r=S.active[V.cid];if(!r)return;r.fs=+d.i<0?null:+d.i;save();render()},
+ fstep:d=>{const r=S.active[V.cid];if(!r)return;const st=r.entries[+d.e].sets[+d.s];const v=Math.max(0,Math.round(((+st[d.k]||0)+(+d.v))*10)/10);st[d.k]=v;save();render()},
  finish:()=>{
   const c=curC(),run=S.active[c.id],p=plan(c,run.plan)||{name:'אימון'};
   const entries=run.entries.map(e=>({ex:e.ex,sets:e.sets.filter(s=>s.done).map(s=>({w:s.w,r:s.r}))}));

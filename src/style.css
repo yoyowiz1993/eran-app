@@ -298,3 +298,24 @@ body::before{opacity:.045}
 .wdays span{display:grid;place-items:center;height:40px;border-radius:12px;background:var(--card2);font-weight:700;cursor:pointer}
 .wdays input:checked+span{background:var(--ac);color:#fff}.wdays input:focus-visible+span{outline:2px solid var(--ac);outline-offset:2px}
 .wdays label{position:relative;overflow:hidden}
+/* full-screen workout */
+.focus{position:fixed;inset:0;z-index:12;background:var(--bg);overflow-y:auto;padding:calc(10px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-width:640px;margin:0 auto}
+.fhead{display:flex;align-items:center;gap:6px}.fhead .icon{width:42px;height:42px;border-radius:50%;background:var(--card)}
+.fct{display:flex;flex-direction:column;align-items:center}.fct b{font-size:20px}
+.fnav{display:flex;align-items:center;justify-content:space-between;margin-top:6px;color:var(--mut);font-weight:600}.fnav .icon{width:40px;height:40px;border-radius:50%;background:var(--card);font-size:18px}.fnav .icon:disabled{opacity:.3}
+.fname{font-size:30px;line-height:1.15;margin:4px 0 0;font-weight:800;text-align:center}.fsub{text-align:center;margin:0}
+.focus>.btn.s{align-self:center}.focus .cue{text-align:center;margin:0}.fvid video{width:100%;border-radius:14px}
+.fsets{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.fsets button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:inherit;font:inherit;font-weight:700;display:grid;place-items:center;cursor:pointer}
+.fsets button.ok{background:var(--ok);border-color:var(--ok);color:#fff}.fsets button.cur{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 30%,transparent)}
+.fbig{text-align:center;font-size:44px;font-weight:900;line-height:1;margin-top:8px}.fbig small{font-size:20px;color:var(--mut);font-weight:700}
+.fref{text-align:center;color:var(--mut);margin:0;font-size:14px}
+.fsteps{display:grid;gap:12px;margin-top:4px}.fstep{display:flex;flex-direction:column;gap:6px;align-items:center}
+.fstep .sp{display:flex;align-items:center;gap:10px;width:100%;max-width:340px}
+.fstep .sp .icon{width:58px;height:58px;border-radius:18px;background:var(--card);font-size:28px;font-weight:700;flex:none}
+.fstep input{flex:1;min-width:0;height:58px;text-align:center;font-size:30px;font-weight:800;border-radius:18px;border:1px solid var(--line);background:var(--card);color:inherit}
+.fmain{min-height:62px;font-size:19px;margin-top:8px}
+.frow{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:8px}
+.fdone{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin:auto 0}.fdone.sm{margin:16px 0;gap:4px}
+.fpause{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 14px}.fpause b{flex:1}
+.fstep input::-webkit-inner-spin-button,.fstep input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.fstep input{-moz-appearance:textfield}
