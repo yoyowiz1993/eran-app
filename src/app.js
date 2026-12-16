@@ -986,11 +986,13 @@ const thuStart=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate(
 function weekDefCard(c){
  const tg=c.targets,goal=tg&&tg.tdee?tg.tdee-tg.kcal:0,st=thuStart(),td=today();
  const days=[...Array(7)].map((_,i)=>{const d=dayStr(st,i);if(d>td)return {d,future:true};const e=eatenOn(c,d),b=burned(c,d);return {d,e:e.kcal,n:e.n,b:b.total,def:e.n?b.total-e.kcal:null}});
- const logged=days.filter(x=>x.def!=null),tot=logged.reduce((a,x)=>a+x.def,0),gTot=goal*logged.length;
+ const logged=days.filter(x=>x.def!=null),tot=logged.reduce((a,x)=>a+x.def,0);
  const nm=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],mx=Math.max(1,...logged.map(x=>Math.abs(x.def)),Math.abs(goal));
  return `<div class="card wdef"><div class="row"><h3 class="grow">גירעון שבועי</h3><span class="mut tiny0">חמישי עד חמישי</span></div>
- <div class="dgrid two2"><div class="dfc ${tot<0?'sur':'def'}"><span class="mut">${tot<0?'עודף':'גירעון'} מתחילת השבוע</span><b class="num">${nf(Math.abs(tot))}</b><small class="mut">קק״ל · ${logged.length} ${logged.length===1?'יום':'ימים'} עם תיעוד</small></div>
- <div><span class="mut">${goal>=0?'יעד הגירעון':'יעד העודף'} לימים האלה</span><b class="num">${nf(Math.abs(gTot))}</b><small class="mut">${goal?`${nf(Math.abs(goal))} ביום`:'איזון'}</small></div></div>
+ ${(()=>{const wGoal=goal*7,pct=wGoal>0?Math.max(0,100*tot/wGoal):0;
+  return `<div class="wbox ${tot<0?'sur':''}"><span class="mut">${tot<0?'עודף קלורי השבוע':'גירעון קלורי השבוע'}</span>
+  <b class="num">${nf(Math.abs(tot))}${wGoal>0?`<small> / ${nf(wGoal)}</small>`:''}</b>
+  ${wGoal>0?`<span class="meter"><i style="width:${Math.min(100,pct)}%"></i></span><small class="mut">${tot>=wGoal?`עברת את היעד השבועי${tot>wGoal?` ב-${nf(tot-wGoal)} קק״ל`:''} 🎉`:tot<0?'כרגע יש עודף. עוד אפשר להשלים עד חמישי':`נשארו ${nf(wGoal-tot)} קק״ל ליעד השבועי (${nf(goal)} ביום × 7)`}</small>`:`<small class="mut">${logged.length} ${logged.length===1?'יום':'ימים'} עם תיעוד</small>`}</div>`})()}
  <div class="wbars">${days.map(x=>{const dw=new Date(x.d+'T12:00').getDay();return `<div class="wb ${x.future?'fut':''} ${x.d===td?'td':''}"><span class="num tiny0">${x.def==null?'':(x.def<0?'+':'')+nf(Math.abs(x.def))}</span><i class="${x.def!=null&&x.def<0?'sur':''}" style="height:${x.def==null?0:Math.max(4,48*Math.abs(x.def)/mx)}px"></i><span>${nm[dw]}</span></div>`}).join('')}</div>
  ${logged.length&&tot>0?`<p class="mut tiny0" style="margin:8px 0 0">≈ ${(tot/7700).toFixed(2)} ק״ג שומן לפי ההערכה (7,700 קק״ל לק״ג).</p>`:''}
  <p class="tiny">נספרים רק ימים עם ארוחות מתועדות. ${days.some(x=>x.n===0&&!x.future)?'יום בלי תיעוד לא נכנס לחישוב.':''}</p></div>`;
