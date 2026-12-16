@@ -987,6 +987,9 @@ function actCard(c){
 }
 const dKey=(cid,mid)=>cid+'|'+mid+'|'+today();
 const draft=(cid,mid)=>S.drafts[dKey(cid,mid)]||(S.drafts[dKey(cid,mid)]={picks:{carb:[],protein:[],fat:[]},photo:''});
+const pickSig=p=>CATS.map(([k])=>(p[k]||[]).slice().sort().join('|')).join('#');
+const photoSig=ph=>ph?ph.length+':'+ph.slice(-40):'';
+const mealChanged=(d,sent)=>pickSig(d.picks)!==pickSig(sent.picks)||(!!d.photo&&photoSig(d.photo)!==(d.photoSent||''));
 function cMeals(c){
  const tg=c.targets;
  return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}<p class="mut">בכל קטגוריה בחרו אפשרות אחת. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
@@ -995,7 +998,7 @@ function cMeals(c){
   ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
   ${(()=>{const v=picksMac(m,d.picks);return v?`<p class="msum">בארוחה הזו: <b>${nf(v.kcal)} קק״ל</b> · חלבון ${Math.round(v.p)} · פחמימה ${Math.round(v.c)} · שומן ${Math.round(v.f)} ג׳</p>`:''})()}
   <div class="photo">${d.photo?`<img src="${esc(d.photo)}" alt="תמונת הארוחה"><button class="lnk" data-a="rmPhoto" data-m="${m.id}">הסרת התמונה</button>`:`<label class="btn g upl">צילום או העלאת תמונה של הארוחה<input type="file" accept="image/*" hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
-  <button class="btn wide" data-a="sendMeal" data-m="${m.id}">${sent?'שליחת עדכון לערן':'שליחה לערן'}</button></div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
+  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
 }
 function cMe(c){return `<h2>${esc(c.name)}</h2>${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
@@ -1157,7 +1160,7 @@ const A={
   if(dr.photo){toast('שולחים…');try{path=await upPhoto(dr.photo,'meal')}catch(e){console.error(e);return toast('העלאת התמונה נכשלה. בדקו את החיבור ונסו שוב')}}
   const l={id:newId(),cid:c.id,meal:m.id,mealName:m.name,date:today(),t:Date.now(),picks:JSON.parse(JSON.stringify(dr.picks)),photo:path};{const v=picksMac(m,dr.picks);if(v)l.picks._m=Object.fromEntries(MK.map(q=>[q,Math.round(v[q])]))}
   S.mlogs.push(l);put('meal_logs',{id:l.id,client_id:c.id,meal_id:l.meal,meal_name:l.mealName,day:l.date,picks:l.picks,photo_path:path||null});notify(c.id,'meal',l.id,`${c.name} · דיווח ארוחה: ${m.name}${dr.photo?' (עם תמונה)':''}`);
-  save();render();cheer('הארוחה נשלחה לערן');
+  dr.photoSent=photoSig(dr.photo);save();render();cheer('הארוחה נשלחה לערן');
  }
 };
 function qGo(i){
