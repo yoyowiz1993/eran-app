@@ -1,0 +1,61 @@
+// In-browser stand-in for Supabase, used only by the automated test build.
+const K='mock-db';
+const load=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
+let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],notifications:[],files:{}};
+const save=()=>localStorage.setItem(K,JSON.stringify(D));
+const uuid=()=>crypto.randomUUID();
+const now=()=>new Date().toISOString();
+const defaults={exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
+function withDefaults(t,r){const d=defaults[t]||{};const o={id:uuid()};for(const k in d)o[k]=typeof d[k]==='function'?d[k]():d[k];return {...o,...r}}
+class Q{
+ constructor(t){this.t=t;this.f=[];this.op='select';this.ord=null;this.lim=null;this.one=null}
+ select(){return this}
+ order(c,o){this.ord=[c,o&&o.ascending===false];return this}
+ limit(n){this.lim=n;return this}
+ eq(c,v){this.f.push(r=>r[c]===v);return this}
+ in(c,vs){this.f.push(r=>vs.includes(r[c]));return this}
+ single(){this.one='single';return this}
+ maybeSingle(){this.one='maybe';return this}
+ insert(rows){this.op='insert';this.rows=[].concat(rows);return this}
+ upsert(rows,o){this.op='upsert';this.rows=[].concat(rows);this.conf=o&&o.onConflict;return this}
+ update(v){this.op='update';this.v=v;return this}
+ delete(){this.op='delete';return this}
+ then(res,rej){try{res(this.run())}catch(e){rej(e)}}
+ run(){
+  const T=D[this.t]||(D[this.t]=[]);
+  if(this.op==='select'){let r=T.filter(x=>this.f.every(f=>f(x)));if(this.ord){const [c,d]=this.ord;r=[...r].sort((a,b)=>(a[c]>b[c]?1:a[c]<b[c]?-1:0)*(d?-1:1))}if(this.lim)r=r.slice(0,this.lim);
+   if(this.one)return r.length?{data:r[0],error:null}:this.one==='maybe'?{data:null,error:null}:{data:null,error:{message:'no rows'}};return {data:JSON.parse(JSON.stringify(r)),error:null}}
+  if(this.op==='insert'){for(const r of this.rows){if(r.id&&T.some(x=>x.id===r.id))return {error:{code:'23505',message:'dup'}};if(this.t==='exercises'||this.t==='foods'){if(T.some(x=>x.name===r.name))return {error:{code:'23505',message:'dup name'}}}T.push(withDefaults(this.t,r))}save();return {error:null}}
+  if(this.op==='upsert'){for(const r of this.rows){const keys=this.conf?this.conf.split(','):[this.t==='invites'?'code':'id'];const ex=T.find(x=>keys.every(k=>x[k]===r[k]));if(ex)Object.assign(ex,r);else T.push(withDefaults(this.t,r))}save();return {error:null}}
+  if(this.op==='update'){T.filter(x=>this.f.every(f=>f(x))).forEach(x=>Object.assign(x,this.v));save();return {error:null}}
+  if(this.op==='delete'){D[this.t]=T.filter(x=>!this.f.every(f=>f(x)));save();return {error:null}}
+ }
+}
+const listeners=[];
+const sess=()=>D.session?{user:{id:D.session,email:D.users.find(u=>u.id===D.session).email}}:null;
+export const SB={
+ from:t=>new Q(t),
+ rpc:async(fn,a)=>{
+  if(fn==='invite_info'){const i=D.invites.find(x=>x.code===a.p_code);return {data:i?[{name:i.name,valid:!i.used_by}]:[],error:null}}
+  if(fn==='redeem_invite'){const i=D.invites.find(x=>x.code===a.p_code);if(!i||i.used_by)return {error:{message:'invalid invite'}};const name=a.p_questionnaire.name||'מתאמן';i.used_by=D.session;D.profiles.find(p=>p.id===D.session).name=name;
+   D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
+   D.notifications.push(withDefaults('notifications',{client_id:D.session,type:'draft',ref:D.session,text:name+' · הצטרפות – תוכנית אוטומטית ממתינה לאישור'}));save();return {error:null}}
+  if(fn==='mark_seen'){const c=D.clients.find(x=>x.id===D.session);if(c)c.seen_approval=true;save();return {error:null}}
+ },
+ auth:{
+  getSession:async()=>({data:{session:sess()}}),
+  signUp:async({email,password,options})=>{if(D.users.some(u=>u.email===email))return {error:{message:'User already registered'}};const id=uuid();D.users.push({id,email,password});D.profiles.push({id,role:'client',name:options.data.name||'',created_at:now()});D.session=id;save();return {data:{session:sess()},error:null}},
+  signInWithPassword:async({email,password})=>{const u=D.users.find(x=>x.email===email&&x.password===password);if(!u)return {error:{message:'bad'}};D.session=u.id;save();return {data:{session:sess()},error:null}},
+  signOut:async()=>{D.session=null;save();return {error:null}},
+  resetPasswordForEmail:async()=>({error:null}),
+  updateUser:async()=>({error:null}),
+  onAuthStateChange:f=>{listeners.push(f);return {data:{subscription:{unsubscribe(){}}}}}
+ },
+ storage:{from:b=>({
+  upload:async(path,blob)=>{const buf=await blob.arrayBuffer();let s='';new Uint8Array(buf).forEach(x=>s+=String.fromCharCode(x));D.files[b+'/'+path]='data:'+(blob.type||'image/jpeg')+';base64,'+btoa(s);save();return {data:{path},error:null}},
+  createSignedUrls:async paths=>({data:paths.map(p=>({signedUrl:D.files[b+'/'+p]||null}))})
+ })},
+ channel:()=>({on(){return this},subscribe(){return this}})
+};
+// test helper: seed the trainer and banks
+window.__mockSeed=(ex,fd)=>{if(D.users.length)return;const id=uuid();D.users.push({id,email:'eran@test.co',password:'eran12345'});D.profiles.push({id,role:'trainer',name:'ערן פלג'});D.exercises=ex.map(e=>withDefaults('exercises',e));D.foods=fd.map(f=>withDefaults('foods',f));save()};
