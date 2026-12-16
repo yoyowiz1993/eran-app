@@ -442,7 +442,7 @@ function draftView(c){
 function tClients(){
  const pend=S.invites.filter(i=>!i.used);
  const pd=S.clients.filter(c=>c.draft);
- return `<div class="hd"><h2>המתאמנים שלי</h2><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></div>
+ return `${pushCard(false)}<div class="hd"><h2>המתאמנים שלי</h2><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></div>
  ${pd.length?`<button class="card row alert" data-a="openClient" data-id="${pd[0].id}">${ic('bell',22)}<b class="grow">${pd.length===1?'תוכנית אחת ממתינה':pd.length+' תוכניות ממתינות'} לאישור</b><span aria-hidden="true">←</span></button>`:''}
  ${S.clients.map(c=>{const u=unread(c.id),la=lastAct(c.id);return `<button class="card row" data-a="openClient" data-id="${c.id}"><span class="av">${esc(first(c.name)[0]||'?')}</span><span class="grow"><b>${esc(c.name)}</b>${c.draft?'<span class="pend">ממתין לאישור</span>':''}<span class="mut" style="display:block">${esc(c.q.goal||'')} · ${la?'פעילות אחרונה '+fmt(la):'עדיין אין פעילות'}</span></span>${u?`<i class="badge">${u}</i>`:''}</button>`}).join('')||'<p class="empty">אין עדיין מתאמנים. שלחו קישור הזמנה.</p>'}
  ${pend.length?`<h3 style="margin-top:20px">הזמנות שעדיין לא מומשו</h3>${pend.map(i=>`<div class="card row"><span class="grow"><b>${esc(i.name||'מתאמן חדש')}</b><span class="mut" style="display:block">נשלח ${fmt(i.t)}</span></span><button class="btn s g" data-a="showInvite" data-code="${i.code}">לקישור</button></div>`).join('')}`:''}`;
@@ -677,7 +677,7 @@ function poolCfg(){
 }
 function tFeed(){
  const ns=[...S.notifs].sort((a,b)=>b.t-a.t);
- return `<div class="hd"><h2>עדכונים</h2>${unread()?'<button class="btn s g" data-a="markAll">סימון הכול כנקרא</button>':''}</div>
+ return `<div class="hd"><h2>עדכונים</h2>${unread()?'<button class="btn s g" data-a="markAll">סימון הכול כנקרא</button>':''}</div>${pushCard(true)}
  ${ns.map(n=>`<button class="card feed" data-a="feedOpen" data-id="${n.id}"><span class="dot ${n.read?'r':''}"></span><span class="grow"><b>${esc(n.text)}</b><span class="mut" style="display:block">${fmt(n.t)}</span></span></button>`).join('')||'<p class="empty">אין עדיין עדכונים.</p>'}`;
 }
 
@@ -730,7 +730,7 @@ function spark(ks){const ws=ks.map(k=>+k.w),lo=Math.min(...ws),hi=Math.max(...ws
 function cHome(c){
  const np=nextPlan(c),meals=c.nutrition.length,dm=c.nutrition.filter(m=>S.mlogs.some(l=>l.cid===c.id&&l.meal===m.id&&l.date===today())).length;
  const ks=cks(c.id),lk=ks[ks.length-1],due=!lk||daysSince(lk.date)>=7,wk=weekDays(c),wc=wk.filter(d=>d.w).length,tg=parseInt(c.q.perWeek)||3;
- return `<p class="mut" style="margin:0">${greet()},</p><h1 class="h1">${esc(first(c.name))}</h1>
+ return `<p class="mut" style="margin:0">${greet()},</p><h1 class="h1">${esc(first(c.name))}</h1>${pushCard(false)}
  ${c.approved&&!c.seen?`<div class="card row newplan"><span class="okic">${ic('flame',18)}</span><span class="grow"><b>התוכנית שלך מוכנה!</b><span class="mut" style="display:block">ערן אישר את תוכנית האימונים והתפריט שלך.</span></span><button class="btn s" data-a="seen">יאללה</button></div>`:''}
  ${np?`<div class="hero2"><span class="kick">האימון הבא שלך</span><h2>${esc(np.name)}</h2><p>${np.items.length} תרגילים · כ-${estMin(np)} דקות</p>${S.active[c.id]?`<button class="btn wide" data-a="openRun">${ic('play',18)} חזרה לאימון הפעיל</button>`:''}<button class="btn wide${S.active[c.id]?' hide':''}" data-a="start" data-p="${np.id}">${ic('play',18)} התחלת אימון</button></div>`:`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
  <div class="card"><div class="row"><h3 class="grow">האימונים השבוע</h3><span class="num big2">${wc}<small> / ${tg}</small></span></div><div class="week">${wk.map(d=>`<span><i class="${d.w?'w':''} ${d.t?'t':''}">${d.w?ic('check',16):''}</i>${d.l}</span>`).join('')}</div></div>
@@ -740,6 +740,48 @@ function cHome(c){
   <button class="card tile" data-a="tab" data-t="progress"><span class="mut">משקל</span><span class="num big2">${esc(lk?lk.w:(c.q.weight||'–'))}<small> ק״ג</small></span>${ks.length>1?spark(ks.slice(-8)):''}</button>
  </div>
  ${due?`<button class="card row alert" data-a="tab" data-t="progress">${ic('chart',22)}<b class="grow">הגיע הזמן לשקילה השבועית</b><span aria-hidden="true">←</span></button>`:''}`;
+}
+/* ---- push notifications ---- */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushCapable=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let PUSH='checking';
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open')openGo(new URL(e.data.url).searchParams)})}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushCheck(){
+ let st;
+ if(!pushCapable())st=IOS&&!STANDALONE()?'ios':'none';
+ else if(Notification.permission==='denied')st='denied';
+ else{try{const r=await navigator.serviceWorker.ready,sub=await r.pushManager.getSubscription();st=sub&&Notification.permission==='granted'?'on':'off';if(st==='on')saveSub(sub)}catch(e){st='off'}}
+ if(st!==PUSH){PUSH=st;if(ME&&!typing()&&!V.modal&&!REC)render()}
+}
+function saveSub(sub){const j=sub.toJSON();if(!j.keys)return;SB.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}).then(()=>{},()=>{})}
+async function enablePush(){
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){PUSH=perm==='denied'?'denied':'off';render();return toast('ההתראות לא אושרו')}
+  const k=await SB.rpc('push_public_key');if(k.error||!k.data)throw k.error||new Error('no key');
+  const r=await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+  if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k.data)});
+  const j=sub.toJSON(),res=await SB.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});if(res.error)throw res.error;
+  PUSH='on';render();cheer('ההתראות הופעלו');
+ }catch(e){console.error(e);toast('לא הצלחנו להפעיל התראות. נסו שוב בעוד רגע')}
+}
+async function dropPush(){try{if(!pushCapable())return;const r=await navigator.serviceWorker.getRegistration(),sub=r&&await r.pushManager.getSubscription();if(sub){await SB.rpc('drop_push_sub',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
+function pushCard(full){
+ const who=ME&&ME.role==='trainer'?'על הודעות ממתאמנים, ארוחות, אימונים ושקילות':'על הודעות מערן ועדכונים בתוכנית שלך';
+ if(PUSH==='off')return `<div class="card row pushc"><span class="okic">${ic('bell',18)}</span><span class="grow"><b>התראות לטלפון</b><span class="mut" style="display:block">קבלו התראה ${who}.</span></span><button class="btn s" data-a="pushOn">הפעלה</button></div>`;
+ if(PUSH==='ios')return `<div class="card pushc"><b>התראות באייפון</b><p class="mut" style="margin:4px 0 0">כדי לקבל התראות צריך להוסיף את האפליקציה למסך הבית: בספארי לוחצים על כפתור השיתוף ← ״הוספה למסך הבית״, ואז פותחים את האפליקציה מהאייקון ומפעילים כאן התראות.</p></div>`;
+ if(!full)return '';
+ if(PUSH==='on')return `<div class="card row pushc"><span class="okic">${ic('check',18)}</span><span class="grow"><b>התראות פעילות</b><span class="mut" style="display:block">תקבלו התראה ${who}.</span></span></div>`;
+ if(PUSH==='denied')return `<div class="card pushc"><b>ההתראות חסומות</b><p class="mut" style="margin:4px 0 0">אפשר לאפשר אותן בהגדרות הטלפון או הדפדפן, תחת ההרשאות של האתר.</p></div>`;
+ return '';
+}
+function openGo(q){
+ const go=q.get('go');if(!go||!ME)return;
+ if(ME.role==='trainer'){V.cid=null;if(go==='chat'){V.tab='chat';V.chat=q.get('c')||null;V.scrollEnd=true}else if(go==='feed')V.tab='feed';else V.tab='clients'}
+ else if(V.scr==='c'){V.tab=['chat','home','meals','workout','progress'].includes(go)?go:'home';if(go==='chat')V.scrollEnd=true}
+ render();
 }
 /* ---- chat ---- */
 const msgsOf=cid=>S.msgs.filter(m=>m.cid===cid).sort((a,b)=>a.t-b.t);
@@ -854,7 +896,7 @@ function cMeals(c){
   <div class="photo">${d.photo?`<img src="${esc(d.photo)}" alt="תמונת הארוחה"><button class="lnk" data-a="rmPhoto" data-m="${m.id}">הסרת התמונה</button>`:`<label class="btn g upl">צילום או העלאת תמונה של הארוחה<input type="file" accept="image/*" hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
   <button class="btn wide" data-a="sendMeal" data-m="${m.id}">${sent?'שליחת עדכון לערן':'שליחה לערן'}</button></div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
 }
-function cMe(c){return `<h2>${esc(c.name)}</h2><p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
+function cMe(c){return `<h2>${esc(c.name)}</h2>${pushCard(true)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
 /* modal */
 function modal(){
@@ -893,7 +935,7 @@ function cheer(sub){
  document.body.appendChild(el);buzz([20,40,20,40,60]);
  clearTimeout(cheerT);cheerT=setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),350)},2800);
 }
-async function doLogout(){await sync();await SB.auth.signOut();location.hash='';location.reload()}
+async function doLogout(){await sync();await dropPush();await SB.auth.signOut();location.hash='';location.reload()}
 const A={
  logout:()=>{if(ME&&ME.role==='client'&&S.active[ME.id]){V.modal={k:'openRun',then:'logout'};return render()}ask('להתנתק מהאפליקציה?',doLogout,'כן, להתנתק')},
  toLogin:()=>{history.replaceState(null,'',location.pathname);V={scr:'login'};render()},
@@ -991,6 +1033,7 @@ const A={
  runFinishThen:d=>{V.modal=null;const before=!!S.active[V.cid];A.finish();if(before&&!S.active[V.cid]&&d.then==='logout')doLogout()},
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
+ pushOn:()=>enablePush(),
  openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.msgDraft='';V.scrollEnd=true;render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
  sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body)return;V.msgDraft='';postMsg(body)},
@@ -1159,11 +1202,13 @@ async function boot(){
   else if(code){V={scr:'join',code,hasSession:true};return loadInvite(code)}
   else V={scr:'noclient'};
   if(code)history.replaceState(null,'',location.pathname);
+  const q=new URLSearchParams(location.search);if(q.get('go')&&(V.scr==='t'||V.scr==='c')){render();openGo(q);history.replaceState(null,'',location.pathname)}
+  pushCheck();
  }catch(e){console.error(e);toast('לא הצלחנו לטעון את הנתונים. בדקו את החיבור');V={scr:'login'}}
  render();
 }
 SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){V={scr:'newpw'};render()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else refresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else{refresh();pushCheck()}});
 window.addEventListener('online',()=>{flush();refresh()});
 boot();
 }

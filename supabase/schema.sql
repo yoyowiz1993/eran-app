@@ -296,3 +296,5 @@ create policy "voice read" on storage.objects for select
   using (bucket_id = 'voice' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_trainer()));
 create policy "voice write" on storage.objects for insert
   with check (bucket_id = 'voice' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_trainer()));
+
+-- ============ push notifications: see migrate-push.sql ============

@@ -41,6 +41,8 @@ export const SB={
    D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
    D.notifications.push(withDefaults('notifications',{client_id:D.session,type:'draft',ref:D.session,text:name+' · הצטרפות – תוכנית אוטומטית ממתינה לאישור'}));save();return {error:null}}
   if(fn==='mark_msgs_read'){(D.messages||[]).filter(m=>m.client_id===a.p_client&&m.sender!==D.session&&!m.read_at).forEach(m=>m.read_at=now());save();return {error:null}}
+  if(fn==='push_public_key')return {data:'BPW1WxgHycmAvycA6qp-Mcm36mUjwO0aYKhwJyfIzoW3j600OLaHX7GU8KRWfJ5bnzA5Z9Y3vWgAgr3m5XyGq4U',error:null};
+  if(fn==='save_push_sub'||fn==='drop_push_sub'){(D.push||(D.push=[])).push([fn,a.p_endpoint]);save();return {error:null}}
   if(fn==='mark_seen'){const c=D.clients.find(x=>x.id===D.session);if(c)c.seen_approval=true;save();return {error:null}}
  },
  auth:{
