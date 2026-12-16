@@ -177,3 +177,43 @@ fieldset.step,fieldset.q{border:0;padding:0;margin:0;min-width:0}fieldset.q{marg
 .aof{flex-wrap:wrap;align-items:center}.aof select{flex:1 1 180px}.aof input{flex:0 0 90px;text-align:center}.unitl{flex:none}
 .lnk.small{font-size:13px;min-height:36px;padding:4px 0}
 .sub{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.sub h3{font-size:15px;color:var(--mut)}
+/* ---------- brand: comic look from the מתחזקים logo ---------- */
+:root{--yl:#ffd53d}
+body::before{content:'';position:fixed;inset:-10%;z-index:-1;pointer-events:none;background:url(/brand/wordart.webp) no-repeat 50% 58%/min(130vw,980px) auto;opacity:.06;transform:rotate(-9deg)}
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(var(--ink) .9px,transparent 1.3px);background-size:7px 7px;opacity:.035}
+.brand img{display:block;height:36px;width:auto;filter:drop-shadow(0 1px 0 #0006)}
+.splash.auth{display:block;padding:0;min-height:100svh;background:#0b0b0d;text-align:center}
+.banner{position:relative;height:min(44svh,400px);overflow:hidden;background:#0b0b0d}
+.banner img{width:100%;height:100%;object-fit:cover;object-position:64% 38%;display:block;animation:kenburns 14s ease-out both}
+.banner::after{content:'';position:absolute;inset:0;background:radial-gradient(#0000002a 1px,transparent 1.6px) 0 0/6px 6px,linear-gradient(180deg,#0b0b0d00 40%,#0b0b0d 97%)}
+@keyframes kenburns{from{transform:scale(1.08)}to{transform:scale(1)}}
+.auth.compact .banner{height:min(30svh,260px)}
+.aub{position:relative;margin-top:-46px;padding:0 20px 40px;display:grid;justify-items:center;gap:10px}
+.by{font:800 clamp(30px,8vw,44px)/1.05 Rubik,sans-serif;color:#fff;text-shadow:3px 3px 0 #000,-1px -1px 0 #000;margin:0}
+.by b{color:var(--yl);font-weight:800}
+.aut{font:800 26px Rubik,sans-serif;color:#fff;margin:6px 0 0}
+.auth .sub{margin:0 0 10px;color:#ffc59e}
+.auth .demo{margin-top:6px}
+.auth .btn:not(.g){background:linear-gradient(180deg,#ffb21f,#ff5a1f);color:#140700;box-shadow:3px 3px 0 #000;border:2px solid #000}
+.splash.load{gap:18px}
+.wa{width:min(78vw,420px);height:auto}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.04) rotate(-1.5deg)}}
+.joinh{padding:0 0 22px;gap:10px}
+.joinh .banner{height:min(30svh,240px);width:100%;margin-bottom:-30px}
+.joinh h1{position:relative;font:800 34px Rubik,sans-serif;text-shadow:3px 3px 0 #000}
+.hero2{background:radial-gradient(#00000018 1px,transparent 1.6px) 0 0/6px 6px,linear-gradient(150deg,#ffe14d 0%,#ffb21f 42%,#ff6a1a 100%);border:2.5px solid #0b0b0d;box-shadow:5px 5px 0 #7a2205}
+.hero2 h2{text-shadow:2px 2px 0 #fff6}
+.sess-h{background:radial-gradient(#00000014 1px,transparent 1.6px) 0 0/6px 6px,linear-gradient(150deg,#ffb21f,#ff5a1f 55%,#e83d0c);border:2.5px solid #0b0b0d;box-shadow:4px 4px 0 #7a2205}
+.ov.sum{background:#0b0b0d radial-gradient(circle at 50% 20%,#ff8a1f66,transparent 60%)}
+.trophy{background:linear-gradient(150deg,#ffe14d,#ff6a1a);color:#140700;border:3px solid #000;box-shadow:4px 4px 0 #000}
+@media (prefers-reduced-motion:reduce){.banner img,.pulse{animation:none}}
+.splash.auth{padding-top:0!important}
+.banner{height:auto;aspect-ratio:1169/566;max-height:48svh;width:100%}
+.banner img{object-position:50% 40%}
+.auth.compact .banner{height:auto;max-height:30svh}
+.aub{margin-top:-18px}
+.joinh .banner{height:auto;max-height:30svh;margin-bottom:-14px}
+.joinh h1,.joinh p{padding-inline:18px}
+body::before{opacity:.045}
+.splash.auth{place-content:start;align-content:start}

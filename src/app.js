@@ -173,7 +173,7 @@ const ic=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="no
 let MODE='dark';try{MODE=localStorage.getItem('etp-mode')||'dark'}catch(e){}
 const applyMode=()=>document.documentElement.classList.toggle('light',MODE==='light');applyMode();
 const buzz=(m=10)=>{try{navigator.vibrate&&navigator.vibrate(m)}catch(e){}};
-function top(role){return `<header class="top"><div class="brand">${logo(30)}<span>מתחזקים</span></div><span class="role">${role}</span><button class="icon" data-a="mode" aria-label="${MODE==='light'?'מצב כהה':'מצב בהיר'}">${ic(MODE==='light'?'moon':'sun',22)}</button><button class="icon" data-a="logout" aria-label="התנתקות">${ic('swap',22)}</button></header>`}
+function top(role){return `<header class="top"><div class="brand"><img src="/brand/wordart-sm.webp" alt="מתחזקים" width="74" height="36"></div><span class="role">${role}</span><button class="icon" data-a="mode" aria-label="${MODE==='light'?'מצב כהה':'מצב בהיר'}">${ic(MODE==='light'?'moon':'sun',22)}</button><button class="icon" data-a="logout" aria-label="התנתקות">${ic('swap',22)}</button></header>`}
 function tabs(list,cur){return `<nav class="tabs">${list.map(([k,l,i,b])=>`<button data-a="tab" data-t="${k}" class="${cur===k?'on':''}"${cur===k?' aria-current="page"':''}>${ic(i,24)}<span>${l}</span>${b?`<i class="badge">${b}</i>`:''}</button>`).join('')}</nav>`}
 function field(f,val){
  const req=f.opt?'':' required';const v=esc(val||'');
@@ -356,22 +356,23 @@ function cProgress(c){
 }
 
 /* ---------- screens ---------- */
+const authTop=(compact)=>`<section class="splash auth${compact?' compact':''}"><div class="banner"><img src="/brand/hero.jpg" alt="מתחזקים"></div><div class="aub"><h1 class="by">עם <b>ערן פלג</b></h1>${compact?'':'<p class="sub">תוכנית אימונים וליווי תזונתי</p>'}`;
 const views={
- loading(){return `<section class="splash">${logo(96)}<h1>מתחזקים עם ערן פלג</h1><p class="sub">טוען…</p></section>`},
+ loading(){return `<section class="splash load"><img class="wa pulse" src="/brand/wordart.webp" alt="מתחזקים"><p class="sub">טוען…</p></section>`},
  login(){
-  return `<section class="splash">${logo(88)}<h1>מתחזקים עם ערן פלג</h1><p class="sub">תוכנית אימונים וליווי תזונתי</p>
+  return `${authTop()}
   <form class="demo" data-f="login"><input name="email" type="email" class="ltr" placeholder="אימייל" autocomplete="email" aria-label="אימייל" required><input name="pw" type="password" placeholder="סיסמה" autocomplete="current-password" aria-label="סיסמה" required>
   <button class="btn"${V.busy?' disabled':''}>${V.busy?'נכנסים…':'כניסה'}</button><button type="button" class="lnk" data-a="forgot">שכחתי סיסמה</button>
-  <p class="tiny">מתאמנים חדשים נכנסים דרך קישור ההזמנה שקיבלו מערן.</p></form></section>`;
+  <p class="tiny">מתאמנים חדשים נכנסים דרך קישור ההזמנה שקיבלו מערן.</p></form></div></section>`;
  },
- newpw(){return `<section class="splash">${logo(80)}<h1>סיסמה חדשה</h1><form class="demo" data-f="newpw"><input name="pw" type="password" minlength="8" placeholder="סיסמה חדשה (8 תווים לפחות)" autocomplete="new-password" required><button class="btn">שמירה</button></form></section>`},
- noclient(){return `<section class="splash">${logo(80)}<h1>החשבון עדיין לא מחובר</h1><p class="sub">פתחו את קישור ההזמנה שקיבלתם מערן כדי להשלים את ההרשמה.</p><div class="demo"><button class="btn g" data-a="logout">התנתקות</button></div></section>`},
+ newpw(){return `${authTop(true)}<h2 class="aut">סיסמה חדשה</h2><form class="demo" data-f="newpw"><input name="pw" type="password" minlength="8" placeholder="סיסמה חדשה (8 תווים לפחות)" autocomplete="new-password" required><button class="btn">שמירה</button></form></div></section>`},
+ noclient(){return `${authTop(true)}<h2 class="aut">החשבון עדיין לא מחובר</h2><p class="sub">פתחו את קישור ההזמנה שקיבלתם מערן כדי להשלים את ההרשמה.</p><div class="demo"><button class="btn g" data-a="logout">התנתקות</button></div></div></section>`},
  join(){
   const inv=V.inv;
   if(inv===undefined)return views.loading();
-  if(!inv||!inv.valid)return `<section class="splash">${logo(80)}<h1>הקישור אינו בתוקף</h1><p class="sub">ייתכן שכבר נעשה בו שימוש. בקשו מערן קישור חדש.</p><div class="demo"><button class="btn" data-a="toLogin">למסך הכניסה</button></div></section>`;
+  if(!inv||!inv.valid)return `${authTop(true)}<h2 class="aut">הקישור אינו בתוקף</h2><p class="sub">ייתכן שכבר נעשה בו שימוש. בקשו מערן קישור חדש.</p><div class="demo"><button class="btn" data-a="toLogin">למסך הכניסה</button></div></div></section>`;
   const acct=!V.hasSession,n=QS.length+(acct?1:0);
-  return `<section class="joinh">${logo(60)}<h1>ברוכים הבאים!</h1><p>ערן הזמין אותך להצטרף. מלאו את השאלון הקצר כדי שיוכל לבנות לך תוכנית אימונים ותזונה.</p></section>
+  return `<section class="joinh"><div class="banner"><img src="/brand/hero.jpg" alt="מתחזקים"></div><h1>ברוכים הבאים!</h1><p>ערן הזמין אותך להצטרף. מלאו את השאלון הקצר כדי שיוכל לבנות לך תוכנית אימונים ותזונה.</p></section>
   <main><div class="prog"><i id="qbar" style="width:${100/n}%"></i></div><p class="mut" id="qstep">שלב 1 מתוך ${n} · ${QS[0].t}</p>
   <form class="card" data-f="join" novalidate>${QS.map((s,i)=>`<fieldset class="step"${i?' hidden':''}><h3>${s.t}</h3>${s.d?`<p class="mut">${s.d}</p>`:''}${s.f.map(f=>field(f,f.k==='name'?inv.name:'')).join('')}</fieldset>`).join('')}
   ${acct?`<fieldset class="step" hidden><h3>יצירת חשבון</h3><p class="mut">בכניסות הבאות תיכנסו עם האימייל שכתבתם בשלב הראשון ועם הסיסמה שתבחרו כאן.</p><label>סיסמה<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><label>אימות סיסמה<input name="pw2" type="password" minlength="8" autocomplete="new-password" required></label></fieldset>`:''}
