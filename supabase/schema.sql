@@ -122,6 +122,15 @@ create table if not exists public.checkins (
   unique (client_id, day)
 );
 
+create table if not exists public.activity_days (
+  client_id uuid not null references public.clients on delete cascade,
+  day date not null,
+  steps int not null default 0 check (steps between 0 and 100000),
+  items jsonb not null default '[]',
+  updated_at timestamptz not null default now(),
+  primary key (client_id, day)
+);
+
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.clients on delete cascade,
@@ -175,6 +184,7 @@ alter table public.settings enable row level security;
 alter table public.workout_logs enable row level security;
 alter table public.meal_logs enable row level security;
 alter table public.checkins enable row level security;
+alter table public.activity_days enable row level security;
 alter table public.notifications enable row level security;
 
 -- drop and recreate so the script can be re-run
@@ -206,6 +216,9 @@ create policy "own insert" on public.meal_logs for insert with check (client_id 
 create policy "own or trainer read" on public.checkins for select using (client_id = auth.uid() or public.is_trainer());
 create policy "own insert" on public.checkins for insert with check (client_id = auth.uid());
 create policy "own update" on public.checkins for update using (client_id = auth.uid()) with check (client_id = auth.uid());
+create policy "own or trainer read" on public.activity_days for select using (client_id = auth.uid() or public.is_trainer());
+create policy "own insert" on public.activity_days for insert with check (client_id = auth.uid());
+create policy "own update" on public.activity_days for update using (client_id = auth.uid()) with check (client_id = auth.uid());
 
 create policy "trainer read" on public.notifications for select using (public.is_trainer());
 create policy "trainer update" on public.notifications for update using (public.is_trainer()) with check (public.is_trainer());

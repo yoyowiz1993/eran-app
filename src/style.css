@@ -250,3 +250,15 @@ body::before{opacity:.045}
 .daytot{box-shadow:inset 0 0 0 1.5px var(--ok)}.daytot.off{box-shadow:inset 0 0 0 1.5px var(--carb)}
 [hidden]{display:none!important}
 .srch{width:100%;margin:12px 0 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line,#333);background:var(--card,#1a1a1a);color:inherit;font:inherit}
+.chip.mc{flex-direction:column;align-items:flex-start;gap:2px;text-align:start}.chip.mc>span{display:inline-flex;align-items:center;gap:6px}
+.chip .mac{font-size:11.5px;font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums}.chip.on .mac{color:inherit;opacity:.85}
+.msum{margin:10px 0 0;font-size:13.5px;color:var(--mut)}.msum b{color:var(--ink)}
+.day .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.day .dgrid div{background:var(--card2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+.day .dgrid b{font-size:28px;font-weight:800;line-height:1.15}
+.mrow{display:grid;grid-template-columns:76px 1fr 92px;align-items:center;gap:8px;margin:7px 0;font-size:13.5px}.mrow .num{text-align:end}
+.meter.mm{height:7px}
+.brk{margin:10px 0 0;font-size:13px;line-height:1.6}.pos{color:var(--carb)}.neg{color:var(--ok)}
+.row.ac{align-items:flex-end;gap:8px}.row.ac label{margin:0}
+.tiny0{font-size:12px}
+.chip.mc{border-radius:16px;padding:8px 14px}

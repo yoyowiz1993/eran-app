@@ -1,11 +1,11 @@
 // In-browser stand-in for Supabase, used only by the automated test build.
 const K='mock-db';
 const load=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
-let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],notifications:[],files:{}};
+let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],activity_days:[],notifications:[],files:{}};
 const save=()=>localStorage.setItem(K,JSON.stringify(D));
 const uuid=()=>crypto.randomUUID();
 const now=()=>new Date().toISOString();
-const defaults={exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
+const defaults={activity_days:{},exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
 function withDefaults(t,r){const d=defaults[t]||{};const o={id:uuid()};for(const k in d)o[k]=typeof d[k]==='function'?d[k]():d[k];return {...o,...r}}
 class Q{
  constructor(t){this.t=t;this.f=[];this.op='select';this.ord=null;this.lim=null;this.one=null}
