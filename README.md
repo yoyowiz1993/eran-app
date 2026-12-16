@@ -18,12 +18,9 @@ Workout and nutrition coaching app for trainer Eran Peleg. Hebrew, right-to-left
 
 ### 2. Vercel
 1. At vercel.com, **Add New → Project** → import the `eran-app` repo from GitHub. Vercel detects Vite by itself.
-2. Under **Environment Variables** add:
-   - `VITE_SUPABASE_URL` = the Project URL
-   - `VITE_SUPABASE_ANON_KEY` = the anon public key
-3. **Deploy**. Every push to `main` redeploys automatically.
+2. **Deploy**. Every push to `main` redeploys automatically.
 
-The anon key is designed to be public: what each user can see or change is enforced in the database by row-level security. Never put the **service_role** key in the app or in Vercel.
+The project URL and the **publishable** key live in `src/config.js`. That key is designed to be public: what each user can see or change is enforced in the database by row-level security. To point the app at another project, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel. Never put a **secret** (or service_role) key in the app or in Vercel.
 
 ### 3. Eran's trainer account
 1. Supabase → **Authentication → Users → Add user → Create new user**: Eran's email and a password, with **Auto Confirm User** checked.
