@@ -387,8 +387,9 @@ const views={
  c(){
   const c=cl(V.cid);if(!c)return views.noclient();
   const run=S.active[c.id];
-  const body=run?session(c,run):({home:cHome,workout:cWork,meals:cMeals,progress:cProgress,me:cMe})[V.tab](c);
-  return top('מתאמן · '+esc(c.name))+`<main>${body}</main>`+(run?'':tabs([['home','בית','home'],['workout','אימונים','dumbbell'],['meals','תזונה','bowl'],['progress','התקדמות','chart'],['me','פרופיל','user']],V.tab))+restOv()+sumOv();
+  const showRun=run&&!V.min;
+  const body=showRun?session(c,run):({home:cHome,workout:cWork,meals:cMeals,progress:cProgress,me:cMe})[V.tab](c);
+  return top('מתאמן · '+esc(c.name))+(run&&!showRun?runBar(run):'')+`<main>${body}</main>`+(showRun?'':tabs([['home','בית','home'],['workout','אימונים','dumbbell'],['meals','תזונה','bowl'],['progress','התקדמות','chart'],['me','פרופיל','user']],V.tab))+restOv()+sumOv();
  }
 };
 
@@ -634,18 +635,23 @@ function cWork(c){
  ${c.plans.map(p=>{const last=S.wlogs.filter(l=>l.cid===c.id&&l.plan===p.id).sort((a,b)=>b.end-a.end)[0];return `<div class="card"><h3>${esc(p.name)}</h3><p class="mut" style="margin:4px 0 0">${p.items.map(it=>esc(ex(it.ex).name)).join(' · ')}</p><p class="mut" style="margin:4px 0 0">${p.items.length} תרגילים${last?' · בוצע לאחרונה '+fmt(last.end):''}</p>${p.items.length?`<button class="btn wide" data-a="start" data-p="${p.id}">${ic('play',18)} התחלת אימון</button>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית אימון.</p>'}
  ${recent.length?`<h3 style="margin-top:22px">אימונים אחרונים</h3>${recent.map(l=>wlogCard(l)).join('')}`:''}`;
 }
+const runSecs=r=>Math.max(0,Math.floor((Date.now()-r.start-(r.pausedMs||0)-(r.pausedAt?Date.now()-r.pausedAt:0))/1000));
+const runBar=r=>`<button class="runbar" data-a="openRun"><span class="dot ${r.pausedAt?'r':''}"></span><b>${r.pausedAt?'אימון מושהה':'אימון פעיל'}</b><span class="num" id="elapsed2">${mmss(runSecs(r))}</span><span class="grow"></span><span>חזרה לאימון ←</span></button>`;
 function session(c,run){
  const p=plan(c,run.plan)||{name:'אימון',items:[]};
  const tot=run.entries.reduce((a,e)=>a+e.sets.length,0),dn=run.entries.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0);
  let ce=-1,cs=-1;for(let i=0;i<run.entries.length&&ce<0;i++){const j=run.entries[i].sets.findIndex(x=>!x.done);if(j>=0){ce=i;cs=j}}
- return `<div class="sess-h"><div class="row"><div class="grow"><span class="kick">אימון פעיל</span><h2>${esc(p.name)}</h2></div><div class="clock num" id="elapsed">${mmss(Math.floor((Date.now()-run.start)/1000))}</div></div><span class="meter lt"><i style="width:${tot?100*dn/tot:0}%"></i></span><span class="kick">${dn} מתוך ${tot} סטים</span></div>
+ return `<div class="sess-h"><div class="row"><div class="grow"><span class="kick">אימון פעיל</span><h2>${esc(p.name)}</h2></div><div class="clock num" id="elapsed">${mmss(runSecs(run))}</div></div><span class="meter lt"><i style="width:${tot?100*dn/tot:0}%"></i></span><span class="kick">${dn} מתוך ${tot} סטים${run.pausedAt?' · מושהה':''}</span>
+ <div class="runctl"><button class="btn s g" data-a="pauseRun">${run.pausedAt?ic('play',16)+' המשך':'⏸ השהייה'}</button><button class="btn s g" data-a="minRun">יציאה מהמסך</button><button class="btn s" data-a="finish">סיום ושליחה</button></div></div>
+ ${run.pausedAt?`<div class="card paused"><b>האימון מושהה</b><p class="mut" style="margin:4px 0 10px">השעון עצר. אפשר להמשיך מתי שרוצים, לסיים ולשלוח, או לבטל.</p><div class="row"><button class="btn grow" data-a="pauseRun">${ic('play',16)} המשך אימון</button><button class="btn g" data-a="cancelRun">ביטול האימון</button></div></div>`:''}
+ <div class="${run.pausedAt?'dim':''}">
  ${run.entries.map((en,ei)=>{const e=ex(en.ex),it=p.items[ei]||{},d=en.sets.filter(x=>x.done).length;
   if(d===en.sets.length&&V.exOpen!==ei)return `<button class="card fold" data-a="exOpen" data-e="${ei}"><span class="okic">${ic('check',18)}</span><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block;text-align:right" dir="ltr">${en.sets.map(x=>`${esc(x.w===''?0:x.w)}×${esc(x.r)}`).join(' · ')}</span></span></button>`;
   return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות · מנוחה ${esc(it.rest)} שנ׳</div></div>${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
   ${V.open===e.id?vidEl(e):''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
   <div class="sh"><span>סט</span><span>משקל (ק״ג)</span><span>חזרות</span><span></span></div>
   ${en.sets.map((x,si)=>`<div class="set ${x.done?'ok':''} ${ei===ce&&si===cs?'cur':''} ${V.just===ei+'-'+si?'just':''}"><span class="n num">${si+1}</span><input type="number" inputmode="decimal" step="0.5" min="0" value="${esc(x.w)}" data-in="w" data-e="${ei}" data-s="${si}" aria-label="משקל סט ${si+1}"><input type="number" inputmode="numeric" min="0" value="${esc(x.r)}" data-in="r" data-e="${ei}" data-s="${si}" aria-label="חזרות סט ${si+1}"><button class="btn s" data-a="setDone" data-e="${ei}" data-s="${si}">${x.done?ic('check',18)+' בוצע':'סט הושלם'}</button></div>`).join('')}</div>`}).join('')}
- <button class="btn wide" data-a="finish">סיום אימון ושליחה לערן</button><div style="text-align:center"><button class="lnk" data-a="cancelRun">ביטול האימון</button></div>`;
+ </div><button class="btn wide" data-a="finish">סיום אימון ושליחה לערן</button><div style="text-align:center"><button class="lnk" data-a="cancelRun">ביטול האימון</button></div>`;
 }
 const RR=112,RC=2*Math.PI*RR;
 function restOv(){
@@ -673,7 +679,7 @@ function cHome(c){
  const ks=cks(c.id),lk=ks[ks.length-1],due=!lk||daysSince(lk.date)>=7,wk=weekDays(c),wc=wk.filter(d=>d.w).length,tg=parseInt(c.q.perWeek)||3;
  return `<p class="mut" style="margin:0">${greet()},</p><h1 class="h1">${esc(first(c.name))}</h1>
  ${c.approved&&!c.seen?`<div class="card row newplan"><span class="okic">${ic('flame',18)}</span><span class="grow"><b>התוכנית שלך מוכנה!</b><span class="mut" style="display:block">ערן אישר את תוכנית האימונים והתפריט שלך.</span></span><button class="btn s" data-a="seen">יאללה</button></div>`:''}
- ${np?`<div class="hero2"><span class="kick">האימון הבא שלך</span><h2>${esc(np.name)}</h2><p>${np.items.length} תרגילים · כ-${estMin(np)} דקות</p><button class="btn wide" data-a="start" data-p="${np.id}">${ic('play',18)} התחלת אימון</button></div>`:`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
+ ${np?`<div class="hero2"><span class="kick">האימון הבא שלך</span><h2>${esc(np.name)}</h2><p>${np.items.length} תרגילים · כ-${estMin(np)} דקות</p>${S.active[c.id]?`<button class="btn wide" data-a="openRun">${ic('play',18)} חזרה לאימון הפעיל</button>`:''}<button class="btn wide${S.active[c.id]?' hide':''}" data-a="start" data-p="${np.id}">${ic('play',18)} התחלת אימון</button></div>`:`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
  <div class="card"><div class="row"><h3 class="grow">האימונים השבוע</h3><span class="num big2">${wc}<small> / ${tg}</small></span></div><div class="week">${wk.map(d=>`<span><i class="${d.w?'w':''} ${d.t?'t':''}">${d.w?ic('check',16):''}</i>${d.l}</span>`).join('')}</div></div>
  <div class="two">
   <button class="card tile" data-a="tab" data-t="meals"><span class="mut">ארוחות היום</span><span class="num big2">${dm}<small> / ${meals}</small></span><span class="meter"><i style="width:${meals?100*dm/meals:0}%"></i></span></button>
@@ -703,6 +709,9 @@ function modal(){
   return wrap(`<h3>הקישור מוכן</h3><p class="mut">שלחו אותו ל${esc(inv&&inv.name||'מתאמן')} בוואטסאפ או ב-SMS.</p><input readonly class="ltr" value="${esc(L)}" aria-label="קישור ההזמנה">
   <div class="row" style="margin-top:12px"><button class="btn grow" data-a="copyLink" data-code="${m.code}">העתקת הקישור</button><a class="btn g grow" href="https://wa.me/?text=${encodeURIComponent('היי! זה הקישור להצטרפות לאפליקציה של ערן פלג: '+L)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a></div>
   <p class="tiny">הקישור טוב להרשמה אחת בלבד.</p>`)}
+ if(m.k==='openRun'){const r=S.active[V.cid],h=r?Math.floor((Date.now()-r.start)/3600000):0,then=m.then||'';
+  return wrap(`<h3>${then==='logout'?'יש לך אימון פתוח':'נשאר אימון פתוח'}</h3><p class="mut">${then==='logout'?'מה לעשות איתו לפני ההתנתקות?':`האימון התחיל לפני ${h>=24?Math.floor(h/24)+' ימים':h+' שעות'}. כנראה שכחת לסיים אותו.`}</p>
+  <div class="mstack"><button class="btn" data-a="runFinishThen" data-then="${then}">סיום ושליחה לערן</button><button class="btn g" data-a="runCancelThen" data-then="${then}">ביטול האימון</button><button class="btn g" data-a="openRun">${then==='logout'?'חזרה לאימון':'להמשיך את האימון'}</button></div>`)}
  if(m.k==='confirm')return wrap(`<h3>${esc(m.msg)}</h3><div class="row" style="margin-top:16px"><button class="btn" data-a="yes">${esc(m.yes||'כן, למחוק')}</button><button class="btn g" data-a="closeModal">ביטול</button></div>`);
  return '';
 }
@@ -714,8 +723,9 @@ function render(){app.innerHTML=views[V.scr]()+modal();hydrate()}
 const go=(o)=>{Object.assign(V,o);render();window.scrollTo(0,0)};
 const curC=()=>cl(V.cid);
 const tgt=()=>{const c=curC();return V.scr==='t'&&V.ctab==='draft'&&c.draft?c.draft:c};
+async function doLogout(){await sync();await SB.auth.signOut();location.hash='';location.reload()}
 const A={
- logout:()=>ask('להתנתק מהאפליקציה?',async()=>{await sync();await SB.auth.signOut();location.hash='';location.reload()},'כן, להתנתק'),
+ logout:()=>{if(ME&&ME.role==='client'&&S.active[ME.id]){V.modal={k:'openRun',then:'logout'};return render()}ask('להתנתק מהאפליקציה?',doLogout,'כן, להתנתק')},
  toLogin:()=>{history.replaceState(null,'',location.pathname);V={scr:'login'};render()},
  forgot:async()=>{const em=(app.querySelector('input[name=email]')||{}).value;if(!em)return toast('כתבו את האימייל ואז לחצו שוב');const r=await SB.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});toast(r.error?'לא הצלחנו לשלוח. בדקו את הכתובת':'שלחנו קישור לאיפוס הסיסמה למייל')},
  mode:()=>{MODE=MODE==='light'?'dark':'light';try{localStorage.setItem('etp-mode',MODE)}catch(e){}applyMode();render()},
@@ -777,7 +787,7 @@ const A={
  cancelEx:()=>{if(V.isNew)S.pool=S.pool.filter(e=>e.id!==V.isNew);V.edit=V.isNew=null;render()},
  delEx:d=>ask('למחוק את התרגיל מהמאגר? הוא יוסר גם מתוכניות קיימות.',()=>{S.pool=S.pool.filter(e=>e.id!==d.id);S.clients.forEach(c=>c.plans.forEach(p=>p.items=p.items.filter(i=>i.ex!==d.id)));V.edit=V.isNew=null}),
  rmVid:d=>{const e=S.pool.find(x=>x.id===d.id);if(e){delete e.vk;save();render()}},
- start:d=>{V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:prevW(c.id,p.id,it.ex,si),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
+ start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:prevW(c.id,p.id,it.ex,si),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
  vid:d=>{V.open=V.open===d.id?null:d.id;render()},
  setDone:d=>{
   const c=curC(),run=S.active[c.id],p=plan(c,run.plan),en=run.entries[+d.e],s=en.sets[+d.s];
@@ -801,10 +811,15 @@ const A={
   const l={id:newId(),cid:c.id,plan:run.plan,planName:p.name,start:run.start,end:Date.now(),entries};
   S.wlogs.push(l);put('workout_logs',{id:l.id,client_id:c.id,plan_id:l.plan,plan_name:l.planName,started_at:new Date(l.start).toISOString(),ended_at:new Date(l.end).toISOString(),entries});notify(c.id,'workout',l.id,`${c.name} · סיום אימון: ${p.name} (${n}/${tot} סטים)`);
   const vol=Math.round(entries.reduce((a,e)=>a+e.sets.reduce((b,x)=>b+(+x.w||0)*(+x.r||0),0),0));
-  V.sum={name:p.name,min:Math.max(1,Math.round((l.end-l.start)/60000)),sets:n,vol};
+  V.sum={name:p.name,min:Math.max(1,Math.round(runSecs(run)/60)),sets:n,vol};V.min=false;
   delete S.active[c.id];V.rest=null;V.exOpen=null;save();buzz([30,60,30]);render();window.scrollTo(0,0);
  },
- cancelRun:()=>ask('לבטל את האימון? הנתונים לא יישמרו.',()=>{delete S.active[V.cid];V.rest=null},'כן, לבטל'),
+ cancelRun:()=>ask('לבטל את האימון? הסטים שסומנו לא יישמרו.',()=>{delete S.active[V.cid];V.rest=null;V.min=false},'כן, לבטל'),
+ pauseRun:()=>{const r=S.active[V.cid];if(!r)return;if(r.pausedAt){r.pausedMs=(r.pausedMs||0)+(Date.now()-r.pausedAt);r.pausedAt=null}else{r.pausedAt=Date.now();V.rest=null}save();render()},
+ minRun:()=>{V.min=true;V.rest=null;V.tab='home';render();window.scrollTo(0,0)},
+ openRun:()=>{V.min=false;V.modal=null;render();window.scrollTo(0,0)},
+ runFinishThen:d=>{V.modal=null;const before=!!S.active[V.cid];A.finish();if(before&&!S.active[V.cid]&&d.then==='logout')doLogout()},
+ runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  rmPhoto:d=>{draft(V.cid,d.m).photo='';save();render()},
  sendMeal:async d=>{
@@ -927,7 +942,7 @@ window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join-'))
 setInterval(()=>{
  const r=V.rest;
  if(r&&!r.done){const left=Math.max(0,Math.ceil((r.end-Date.now())/1000));const n=document.getElementById('rest-n'),g=document.getElementById('rest-r');if(n)n.textContent=mmss(left);if(g)g.setAttribute('stroke-dashoffset',RC*(1-Math.max(0,r.end-Date.now())/(r.dur*1000)));if(left<=0){r.done=true;beep();render()}}
- const el=document.getElementById('elapsed');if(el&&V.scr==='c'){const run=S.active[V.cid];if(run)el.textContent=mmss(Math.floor((Date.now()-run.start)/1000))}
+ if(V.scr==='c'){const run=S.active[V.cid];if(run)for(const id of ['elapsed','elapsed2']){const el=document.getElementById(id);if(el)el.textContent=mmss(runSecs(run))}}
 },250);
 
 /* ---------- start ---------- */
@@ -959,7 +974,7 @@ async function boot(){
   ME={id:p.id,role:p.role,name:p.name,email:session.user.email};
   loadLocal();await loadBanks();await loadActivity();
   if(ME.role==='trainer'){snapshot();autoDrafts();subscribe();V={scr:'t',tab:'clients'}}
-  else if(cl(ME.id)){V={scr:'c',cid:ME.id,tab:'home'};flush()}
+  else if(cl(ME.id)){V={scr:'c',cid:ME.id,tab:'home'};flush();const r=S.active[ME.id];if(r){V.min=true;if(Date.now()-r.start>3*3600000)V.modal={k:'openRun'}}}
   else if(code){V={scr:'join',code,hasSession:true};return loadInvite(code)}
   else V={scr:'noclient'};
   if(code)history.replaceState(null,'',location.pathname);
