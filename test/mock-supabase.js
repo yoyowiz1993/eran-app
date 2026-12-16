@@ -1,11 +1,11 @@
 // In-browser stand-in for Supabase, used only by the automated test build.
 const K='mock-db';
 const load=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
-let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],activity_days:[],notifications:[],files:{}};
+let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],activity_days:[],messages:[],notifications:[],files:{}};
 const save=()=>localStorage.setItem(K,JSON.stringify(D));
 const uuid=()=>crypto.randomUUID();
 const now=()=>new Date().toISOString();
-const defaults={activity_days:{},exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
+const defaults={messages:{created_at:now,read_at:null},activity_days:{},exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
 function withDefaults(t,r){const d=defaults[t]||{};const o={id:uuid()};for(const k in d)o[k]=typeof d[k]==='function'?d[k]():d[k];return {...o,...r}}
 class Q{
  constructor(t){this.t=t;this.f=[];this.op='select';this.ord=null;this.lim=null;this.one=null}
@@ -25,7 +25,7 @@ class Q{
   const T=D[this.t]||(D[this.t]=[]);
   if(this.op==='select'){let r=T.filter(x=>this.f.every(f=>f(x)));if(this.ord){const [c,d]=this.ord;r=[...r].sort((a,b)=>(a[c]>b[c]?1:a[c]<b[c]?-1:0)*(d?-1:1))}if(this.lim)r=r.slice(0,this.lim);
    if(this.one)return r.length?{data:r[0],error:null}:this.one==='maybe'?{data:null,error:null}:{data:null,error:{message:'no rows'}};return {data:JSON.parse(JSON.stringify(r)),error:null}}
-  if(this.op==='insert'){for(const r of this.rows){if(r.id&&T.some(x=>x.id===r.id))return {error:{code:'23505',message:'dup'}};if(this.t==='exercises'||this.t==='foods'){if(T.some(x=>x.name===r.name))return {error:{code:'23505',message:'dup name'}}}T.push(withDefaults(this.t,r))}save();return {error:null}}
+  if(this.op==='insert'){for(const r of this.rows){if(r.id&&T.some(x=>x.id===r.id))return {error:{code:'23505',message:'dup'}};if(this.t==='exercises'||this.t==='foods'){if(T.some(x=>x.name===r.name))return {error:{code:'23505',message:'dup name'}}}T.push(withDefaults(this.t,this.t==='messages'?{...r,sender:D.session}:r))}save();return {error:null}}
   if(this.op==='upsert'){for(const r of this.rows){const keys=this.conf?this.conf.split(','):[this.t==='invites'?'code':'id'];const ex=T.find(x=>keys.every(k=>x[k]===r[k]));if(ex)Object.assign(ex,r);else T.push(withDefaults(this.t,r))}save();return {error:null}}
   if(this.op==='update'){T.filter(x=>this.f.every(f=>f(x))).forEach(x=>Object.assign(x,this.v));save();return {error:null}}
   if(this.op==='delete'){D[this.t]=T.filter(x=>!this.f.every(f=>f(x)));save();return {error:null}}
@@ -40,6 +40,7 @@ export const SB={
   if(fn==='redeem_invite'){const i=D.invites.find(x=>x.code===a.p_code);if(!i||i.used_by)return {error:{message:'invalid invite'}};const name=a.p_questionnaire.name||'מתאמן';i.used_by=D.session;D.profiles.find(p=>p.id===D.session).name=name;
    D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
    D.notifications.push(withDefaults('notifications',{client_id:D.session,type:'draft',ref:D.session,text:name+' · הצטרפות – תוכנית אוטומטית ממתינה לאישור'}));save();return {error:null}}
+  if(fn==='mark_msgs_read'){(D.messages||[]).filter(m=>m.client_id===a.p_client&&m.sender!==D.session&&!m.read_at).forEach(m=>m.read_at=now());save();return {error:null}}
   if(fn==='mark_seen'){const c=D.clients.find(x=>x.id===D.session);if(c)c.seen_approval=true;save();return {error:null}}
  },
  auth:{
