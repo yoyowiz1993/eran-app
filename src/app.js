@@ -766,7 +766,7 @@ function cHome(c){
  ${c.approved&&!c.seen?`<div class="card row newplan"><span class="okic">${ic('flame',18)}</span><span class="grow"><b>התוכנית שלך מוכנה!</b><span class="mut" style="display:block">ערן אישר את תוכנית האימונים והתפריט שלך.</span></span><button class="btn s" data-a="seen">יאללה</button></div>`:''}
  ${np?`<div class="hero2"><span class="kick">האימון הבא שלך</span><h2>${esc(np.name)}</h2><p>${np.items.length} תרגילים · כ-${estMin(np)} דקות</p>${S.active[c.id]?`<button class="btn wide" data-a="openRun">${ic('play',18)} חזרה לאימון הפעיל</button>`:''}<button class="btn wide${S.active[c.id]?' hide':''}" data-a="start" data-p="${np.id}">${ic('play',18)} התחלת אימון</button></div>`:`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
  ${goalsCard(c,wk,wc)}
- ${c.nutrition.length||c.targets?dayCard(c):''}${actCard(c)}
+ ${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${actCard(c)}
  <div class="two">
   <button class="card tile" data-a="tab" data-t="meals"><span class="mut">ארוחות היום</span><span class="num big2">${dm}<small> / ${meals}</small></span><span class="meter"><i style="width:${meals?100*dm/meals:0}%"></i></span></button>
   <button class="card tile" data-a="tab" data-t="progress"><span class="mut">משקל</span><span class="num big2">${esc(lk?lk.w:(c.q.weight||'–'))}<small> ק״ג</small></span>${ks.length>1?spark(ks.slice(-8)):''}</button>
@@ -955,12 +955,13 @@ function eaten(c){const t={kcal:0,p:0,c:0,f:0,n:0};c.nutrition.forEach(m=>{const
   if(d&&CATS.some(([k])=>d.picks[k].length))v=picksMac(m,d.picks);
   else{const l=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];if(l)v=l.picks._m||picksMac(m,l.picks)}
   if(v){t.n++;MK.forEach(q=>t[q]+=v[q])}});MK.forEach(q=>t[q]=Math.round(t[q]));return t}
-function burned(c){
- const w=curW(c),bmr=calcTargets({...c.q,weight:w}).bmr,n=new Date(),frac=(n.getHours()*60+n.getMinutes())/1440;
- const a=actDay(c.id)||{steps:0,items:[]};
- const rest=Math.round(bmr*frac),steps=Math.round(a.steps*w*0.00057);
+// full-day estimate: resting burn for the whole day + steps + activities + app workouts of that day
+function burned(c,d=today()){
+ const w=curW(c),bmr=calcTargets({...c.q,weight:w}).bmr;
+ const a=actDay(c.id,d)||{steps:0,items:[]};
+ const rest=Math.round(bmr),steps=Math.round(a.steps*w*0.00057);
  const items=a.items.map((x,i)=>({...x,i,kcal:Math.round(Math.max(0,(ACTS[x.k]||['',4])[1]-1)*w*x.min/60)}));
- const wk=S.wlogs.filter(l=>l.cid===c.id&&today(l.end)===today()).map(l=>{const min=Math.min(150,Math.max(1,Math.round((l.end-l.start)/60000)));return {name:l.planName,min,kcal:Math.round(4*w*min/60)}});
+ const wk=S.wlogs.filter(l=>l.cid===c.id&&today(l.end)===d).map(l=>{const min=Math.min(150,Math.max(1,Math.round((l.end-l.start)/60000)));return {name:l.planName,min,kcal:Math.round(4*w*min/60)}});
  const act=items.reduce((s,x)=>s+x.kcal,0)+wk.reduce((s,x)=>s+x.kcal,0);
  return {rest,steps,stepN:a.steps,items,wk,act,total:rest+steps+act};
 }
@@ -969,11 +970,30 @@ function dayCard(c){
  const tg=c.targets,e=eaten(c),b=burned(c),bal=e.kcal-b.total,goalDef=tg&&tg.tdee?tg.tdee-tg.kcal:0;
  const bar=(k,l,v,t)=>`<div class="mrow"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span><span class="meter mm"><i style="width:${t?Math.min(100,100*v/t):0}%;background:var(--${k})"></i></span><span class="num">${v}${t?`<small> / ${t}</small>`:''} ג׳</span></div>`;
  return `<div class="card day"><div class="row"><h3 class="grow">היום שלי</h3><span class="mut tiny0">הערכה</span></div>
- <div class="dgrid"><div><span class="mut">אכלתי</span><b class="num">${nf(e.kcal)}</b><small class="mut">${tg?`מתוך ${nf(tg.kcal)} קק״ל`:'קק״ל'}</small></div><div><span class="mut">שרפתי</span><b class="num">${nf(b.total)}</b><small class="mut">קק״ל עד עכשיו</small></div>
- <div class="dfc ${bal>0?'sur':'def'}"><span class="mut">${bal>0?'עודף קלורי':'גירעון קלורי'}</span><b class="num">${nf(Math.abs(bal))}</b><small class="mut">${goalDef>0?`יעד גירעון: ${nf(goalDef)}`:goalDef<0?`יעד עודף: ${nf(-goalDef)}`:'יעד: איזון'}</small></div></div>
+ <div class="dgrid"><div><span class="mut">אכלתי</span><b class="num">${nf(e.kcal)}</b><small class="mut">${tg?`מתוך ${nf(tg.kcal)} קק״ל`:'קק״ל'}</small></div><div><span class="mut">שריפה היום</span><b class="num">${nf(b.total)}</b><small class="mut">קק״ל, הערכה ליום</small></div>
+ <div class="dfc ${bal>0?'sur':'def'}"><span class="mut">${bal>0?'עודף קלורי':'גירעון קלורי'} היום</span><b class="num">${nf(Math.abs(bal))}</b><small class="mut">${goalDef>0?`יעד גירעון: ${nf(goalDef)}`:goalDef<0?`יעד עודף: ${nf(-goalDef)}`:'יעד: איזון'}</small></div></div>
  ${tg?`<span class="meter"><i style="width:${Math.min(100,100*e.kcal/tg.kcal)}%"></i></span><p class="mut" style="margin:6px 0 10px">${e.kcal>tg.kcal?`${nf(e.kcal-tg.kcal)} קק״ל מעל היעד`:`נשארו ${nf(tg.kcal-e.kcal)} קק״ל ליעד`} · ${e.n} מתוך ${c.nutrition.length} ארוחות</p>`:''}
  ${bar('protein','חלבון',e.p,tg&&tg.p)}${bar('carb','פחמימה',e.c,tg&&tg.c)}${bar('fat','שומן',e.f,tg&&tg.fat)}
- <p class="mut brk">שריפה: מנוחה ${nf(b.rest)} · צעדים ${nf(b.steps)} · פעילות ${nf(b.act)}<br>הגירעון מחושב עד עכשיו. השריפה במנוחה ממשיכה עד סוף היום, אז הוא יגדל אם לא תאכלו עוד.</p></div>`;
+ <p class="mut brk">שריפה היום: חילוף חומרים במנוחה ${nf(b.rest)} + צעדים ${nf(b.steps)} + פעילות ואימונים ${nf(b.act)}<br>הגירעון = השריפה הצפויה להיום פחות מה שאכלת עד עכשיו. הוא יקטן עם כל ארוחה, ויגדל עם צעדים ופעילות.</p></div>`;
+}
+function eatenOn(c,d){
+ if(d===today()){const e=eaten(c);return {kcal:e.kcal,n:e.n}}
+ const by={};S.mlogs.filter(l=>l.cid===c.id&&l.date===d).sort((a,b)=>a.t-b.t).forEach(l=>{const m=c.nutrition.find(x=>x.id===l.meal),v=l.picks._m||(m&&picksMac(m,l.picks));if(v)by[l.meal]=v.kcal});
+ const vs=Object.values(by);return {kcal:Math.round(vs.reduce((a,b)=>a+b,0)),n:vs.length};
+}
+// week runs Thursday → Wednesday (next Thursday starts a new week)
+const thuStart=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()-4+7)%7));return d.getTime()};
+function weekDefCard(c){
+ const tg=c.targets,goal=tg&&tg.tdee?tg.tdee-tg.kcal:0,st=thuStart(),td=today();
+ const days=[...Array(7)].map((_,i)=>{const d=dayStr(st,i);if(d>td)return {d,future:true};const e=eatenOn(c,d),b=burned(c,d);return {d,e:e.kcal,n:e.n,b:b.total,def:e.n?b.total-e.kcal:null}});
+ const logged=days.filter(x=>x.def!=null),tot=logged.reduce((a,x)=>a+x.def,0),gTot=goal*logged.length;
+ const nm=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],mx=Math.max(1,...logged.map(x=>Math.abs(x.def)),Math.abs(goal));
+ return `<div class="card wdef"><div class="row"><h3 class="grow">גירעון שבועי</h3><span class="mut tiny0">חמישי עד חמישי</span></div>
+ <div class="dgrid two2"><div class="dfc ${tot<0?'sur':'def'}"><span class="mut">${tot<0?'עודף':'גירעון'} מתחילת השבוע</span><b class="num">${nf(Math.abs(tot))}</b><small class="mut">קק״ל · ${logged.length} ${logged.length===1?'יום':'ימים'} עם תיעוד</small></div>
+ <div><span class="mut">${goal>=0?'יעד הגירעון':'יעד העודף'} לימים האלה</span><b class="num">${nf(Math.abs(gTot))}</b><small class="mut">${goal?`${nf(Math.abs(goal))} ביום`:'איזון'}</small></div></div>
+ <div class="wbars">${days.map(x=>{const dw=new Date(x.d+'T12:00').getDay();return `<div class="wb ${x.future?'fut':''} ${x.d===td?'td':''}"><span class="num tiny0">${x.def==null?'':(x.def<0?'+':'')+nf(Math.abs(x.def))}</span><i class="${x.def!=null&&x.def<0?'sur':''}" style="height:${x.def==null?0:Math.max(4,48*Math.abs(x.def)/mx)}px"></i><span>${nm[dw]}</span></div>`}).join('')}</div>
+ ${logged.length&&tot>0?`<p class="mut tiny0" style="margin:8px 0 0">≈ ${(tot/7700).toFixed(2)} ק״ג שומן לפי ההערכה (7,700 קק״ל לק״ג).</p>`:''}
+ <p class="tiny">נספרים רק ימים עם ארוחות מתועדות. ${days.some(x=>x.n===0&&!x.future)?'יום בלי תיעוד לא נכנס לחישוב.':''}</p></div>`;
 }
 function actCard(c){
  const b=burned(c);
