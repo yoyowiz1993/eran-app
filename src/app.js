@@ -242,6 +242,15 @@ function portion(fd,g){
  if(fd.ug){let n=fd.ug<20?Math.max(1,Math.round(g/fd.ug)):fd.ug>=50?Math.min(4,Math.max(1,Math.round(g/fd.ug))):Math.min(6,Math.max(.5,Math.round(g/fd.ug*2)/2));const gg=Math.round(n*fd.ug);return {t:`${half(n)} ${n>1?fd.unp:fd.un} (${gg} גרם)`,g:gg}}
  return {t:`${g} גרם ${fd.name}`,g};
 }
+const foodById=id=>S.foods.find(f=>f.id===id);
+// exact text for an amount the trainer chose (no re-rounding)
+function amountText(fd,g){
+ if(fd.ug){const n=Math.round(g/fd.ug*2)/2;return `${half(n)} ${n>1?fd.unp:fd.un} (${Math.round(g)} גרם)`}
+ return `${Math.round(g)} גרם ${fd.name}`;
+}
+const optText=o=>{if(typeof o==='string')return o;const fd=foodById(o.f);return fd?amountText(fd,o.g):(o.t||'מזון שהוסר מהמאגר')};
+const optKcal=o=>{if(typeof o==='string')return null;const fd=foodById(o.f);return fd?Math.round(o.g*fd.kcal/100):null};
+const optMac=o=>{if(typeof o==='string')return null;const fd=foodById(o.f);return fd?{p:Math.round(o.g*fd.p/100),c:Math.round(o.g*fd.c/100),f:Math.round(o.g*fd.f/100)}:null};
 function genDraft(c){
  const q=c.q,warn=[];
  const L=({'מתחיל/ה':1,'בינוני':2,'מתקדם/ת':3})[q.level]||1;
@@ -282,7 +291,7 @@ function genDraft(c){
    if(!fs.length||tg[cat]<3){cats[cat]=[];return}
    const r=mi%fs.length;fs=fs.slice(r).concat(fs.slice(0,r)).slice(0,3);
    const opts=fs.map(f=>portion(f,Math.min(cat==='carb'?450:350,tg[cat]/(f[mac[cat]]/100))));
-   cats[cat]=opts.map(o=>o.t);
+   cats[cat]=opts.map((o,i)=>({f:fs[i].id,g:o.g,t:o.t}));
    mk2+=opts.reduce((a,o,i)=>a+o.g*fs[i].kcal/100,0)/opts.length;
   });
   est+=mk2;
@@ -424,8 +433,21 @@ function cWorkoutEdit(c){
 function cNutEdit(c){
  return `<div class="hd"><h3>ארוחות ואפשרויות</h3><button class="btn s" data-a="addMeal">+ ארוחה</button></div>
  ${c.nutrition.map(m=>`<div class="card"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMeal" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
-  ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${(m.cats[k]||[]).map((o,i)=>`<span class="chip">${esc(o)}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרת ${esc(o)}">✕</button></span>`).join('')}
-   <form class="addf" data-f="addOpt" data-m="${m.id}" data-c="${k}"><input name="v" placeholder="אפשרות ${l} חדשה…" aria-label="אפשרות ${l} חדשה"><button class="btn s g">הוספה</button></form></div>`).join('')}</div>`).join('')||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
+  ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${(m.cats[k]||[]).map((o,i)=>{const kc=optKcal(o),mc=optMac(o);return `<span class="chip ${typeof o==='string'?'legacy':''}" title="${mc?`חלבון ${mc.p} · פחמימה ${mc.c} · שומן ${mc.f}`:'לא מקושר למאגר – אין חישוב'}">${esc(optText(o))}${kc!=null?`<small class="kc">${kc} קק״ל</small>`:'<small class="kc">ללא חישוב</small>'}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרה">✕</button></span>`}).join('')}
+   ${addOptForm(m,k,l)}</div>`).join('')}${mealTotal(m)}</div>`).join('')||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
+}
+function addOptForm(m,k,l){
+ const fs=S.foods.filter(f=>f.cat===k).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+ const sel=V.aof&&V.aof.m===m.id&&V.aof.c===k?V.aof.f:'';const fd=sel&&foodById(sel);
+ return `<form class="addf aof" data-f="addOpt" data-m="${m.id}" data-c="${k}">
+  <select name="f" data-ch="aofPick" data-m="${m.id}" data-c="${k}" aria-label="בחירת ${l} מהמאגר"><option value="">+ ${l} מהמאגר…</option>${fs.map(f=>`<option value="${f.id}"${f.id===sel?' selected':''}>${esc(f.name)}</option>`).join('')}</select>
+  ${fd?`<input name="amt" type="number" inputmode="decimal" min="0" step="${fd.ug?0.5:5}" value="${fd.ug?1:100}" aria-label="${fd.ug?'כמות ב'+esc(fd.unp):'גרם'}" required><span class="mut unitl">${fd.ug?esc(fd.unp):'גרם'}</span><button class="btn s">הוספה</button>`:''}
+ </form>${fs.length?'':`<p class="mut">אין עדיין ${l} במאגר.</p>`}<button type="button" class="lnk small" data-a="goNewFood" data-c="${k}">המזון לא ברשימה? הוספה למאגר המזונות</button>`;
+}
+function mealTotal(m){
+ const avg=k=>{const v=(m.cats[k]||[]).map(optKcal).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+ const t=Math.round(CATS.reduce((a,[k])=>a+avg(k),0));
+ return t?`<p class="mut" style="margin:12px 0 0">בממוצע לארוחה: כ-${t.toLocaleString('he-IL')} קק״ל</p>`:'';
 }
 function cLog(c){
  const fresh=V.fresh||[];
@@ -652,7 +674,7 @@ function cMeals(c){
  return `<h2>התפריט להיום</h2>${tg?`<div class="stats"><div><b>${tg.kcal.toLocaleString('he-IL')}</b>קק״ל</div><div><b>${tg.p}</b>חלבון</div><div><b>${tg.c}</b>פחמימה</div><div><b>${tg.fat}</b>שומן</div></div>`:''}<p class="mut">בכל קטגוריה בחרו אפשרות אחת, צרפו תמונה ושלחו לערן.</p>
  ${c.nutrition.map(m=>{const d=draft(c.id,m.id);const sent=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];
   return `<div class="card"><div class="row"><h3 class="grow">${esc(m.name)}</h3>${sent?`<span class="okt">נשלח ב-${hm(sent.t)}</span>`:''}</div>
-  ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${m.cats[k].map((o,i)=>{const on=d.picks[k].includes(o);return `<button class="chip ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}">${on?ic('check',16):''}${esc(o)}</button>`}).join('')}</div>`:'').join('')}
+  ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);return `<button class="chip ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}">${on?ic('check',16):''}${esc(ot)}</button>`}).join('')}</div>`:'').join('')}
   <div class="photo">${d.photo?`<img src="${esc(d.photo)}" alt="תמונת הארוחה"><button class="lnk" data-a="rmPhoto" data-m="${m.id}">הסרת התמונה</button>`:`<label class="btn g upl">צילום או העלאת תמונה של הארוחה<input type="file" accept="image/*" hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
   <button class="btn wide" data-a="sendMeal" data-m="${m.id}">${sent?'שליחת עדכון לערן':'שליחה לערן'}</button></div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
 }
@@ -706,6 +728,7 @@ const A={
  tab:d=>{if(V.scr==='t')V.cid=null;V.edit=null;go({tab:d.t})},
  openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':'profile'})},
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
+ goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  covAll:()=>{V.covAll=true;render()},
  impKind:d=>{V.impKind=d.t;render()},
  impPaste:()=>{const t=(V.impTxt||'').trim();if(!t)return toast('הדביקו טבלה קודם');V.imp={sets:[buildImport(V.impKind||'ex',parseTable(t))]};render()},
@@ -768,7 +791,7 @@ const A={
   delete S.active[c.id];V.rest=null;V.exOpen=null;save();buzz([30,60,30]);render();window.scrollTo(0,0);
  },
  cancelRun:()=>ask('לבטל את האימון? הנתונים לא יישמרו.',()=>{delete S.active[V.cid];V.rest=null},'כן, לבטל'),
- pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=m.cats[d.c][+d.i],dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
+ pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  rmPhoto:d=>{draft(V.cid,d.m).photo='';save();render()},
  sendMeal:async d=>{
   const c=curC(),m=c.nutrition.find(x=>x.id===d.m),dr=draft(c.id,m.id);
@@ -816,13 +839,14 @@ const CH={
   }catch(e){toast('לא הצלחנו לקרוא את הקובץ')}
  },
  cfg:(d,el)=>{S.cfg[d.k]=Math.max(0,+el.value||0);save()},
+ aofPick:(d,el)=>{V.aof=el.value?{m:d.m,c:d.c,f:el.value}:null;render();const i=app.querySelector(`form[data-m="${d.m}"][data-c="${d.c}"] input[name=amt]`);if(i){i.focus();i.select()}},
  cmp:(d,el)=>{V['cmp'+d.k]=el.value;render()},
  ckPhoto:async(d,el)=>{const f=el.files&&el.files[0];if(!f||!V.ck)return;try{V.ck.ph[d.k]=await shrink(f);render()}catch(e){toast('לא הצלחנו לקרוא את התמונה')}},
  photo:async(d,el)=>{const f=el.files&&el.files[0];if(!f)return;try{draft(V.cid,d.m).photo=await shrink(f);save();render()}catch(e){toast('לא הצלחנו לקרוא את התמונה')}}
 };
 const F={
  inviteCreate:(d,fd)=>{const code=Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');S.invites.push({code,name:String(fd.get('name')||'').trim(),t:Date.now(),used:false});save();V.modal={k:'invite',code};render()},
- addOpt:(d,fd)=>{const v=String(fd.get('v')||'').trim();if(!v)return;tgt().nutrition.find(m=>m.id===d.m).cats[d.c].push(v);save();render();const f=app.querySelector(`form[data-m="${d.m}"][data-c="${d.c}"] input`);f&&f.focus()},
+ addOpt:(d,fd)=>{const food=foodById(String(fd.get('f')||''));const a=+fd.get('amt');if(!food)return toast('בחרו מזון מהמאגר');if(!(a>0))return toast('הזינו כמות');const g=food.ug?a*food.ug:a;tgt().nutrition.find(m=>m.id===d.m).cats[d.c].push({f:food.id,g,t:amountText(food,g)});V.aof=null;save();render()},
  join:async(d,fd)=>{
   if(V.busy)return;
   const st=[...app.querySelectorAll('.step')];
