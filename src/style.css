@@ -282,3 +282,19 @@ body::before{opacity:.045}
 .hero .btn .badge{position:static;margin-inline-start:4px}
 .vn .num{white-space:nowrap;font-size:12px}.vn audio{max-width:180px;min-width:0;flex:1}
 .pushc{margin-top:12px}
+/* motivation */
+.goals .fire{font-weight:700;font-size:14px;color:var(--carb)}
+.goals .grow1{margin-top:10px;font-size:14px}.goals .grow1 .meter{margin-top:5px}.goals .grow1 svg{color:var(--ok);vertical-align:-2px}
+.wsum .sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.wsum .sg div{background:var(--card2);border-radius:14px;padding:10px;display:flex;flex-direction:column;min-width:0}
+.wsum .sg b{font-size:21px;font-weight:800;line-height:1.2}.wsum .sg small{font-size:11.5px;font-weight:600}
+.wsum .up{color:var(--ok)}.wsum .dn{color:var(--carb)}.wsum .neu{color:var(--mut)}
+.prs .prrow{display:flex;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.prs .prrow:last-child{border-bottom:0}.prd{padding:4px 0 10px}.spark.lg{width:100%;height:60px;margin:4px 0 6px}
+.prh{font-size:13px;color:var(--carb);font-weight:600;margin-top:3px}.prh svg{vertical-align:-2px}
+.prnew{background:rgba(255,190,60,.14);border:1px solid rgba(255,190,60,.45);border-radius:16px;padding:12px 16px;margin:14px auto 4px;max-width:380px;text-align:center;line-height:1.7}
+.rem .two{margin:6px 0 4px}.rem label{display:block}.rem .opt{margin-top:12px;font-weight:600}
+.wdays{display:flex;gap:6px;margin:8px 0}.wdays label{flex:1}.wdays input{position:absolute;opacity:0;pointer-events:none}
+.wdays span{display:grid;place-items:center;height:40px;border-radius:12px;background:var(--card2);font-weight:700;cursor:pointer}
+.wdays input:checked+span{background:var(--ac);color:#fff}.wdays input:focus-visible+span{outline:2px solid var(--ac);outline-offset:2px}
+.wdays label{position:relative;overflow:hidden}
