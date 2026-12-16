@@ -176,3 +176,4 @@ fieldset.step,fieldset.q{border:0;padding:0;margin:0;min-width:0}fieldset.q{marg
 .chip.legacy{box-shadow:inset 0 0 0 1.5px var(--carb)}
 .aof{flex-wrap:wrap;align-items:center}.aof select{flex:1 1 180px}.aof input{flex:0 0 90px;text-align:center}.unitl{flex:none}
 .lnk.small{font-size:13px;min-height:36px;padding:4px 0}
+.sub{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.sub h3{font-size:15px;color:var(--mut)}

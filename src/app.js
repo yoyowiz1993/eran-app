@@ -465,14 +465,26 @@ function poolEx(){
 }
 const checks=(name,map,sel)=>`<div class="chk">${Object.entries(map).map(([k,l])=>`<label class="opt"><input type="checkbox" name="${name}" value="${k}"${(sel||[]).includes(k)?' checked':''}>${l}</label>`).join('')}</div>`;
 const selectOf=(name,map,cur)=>`<select name="${name}">${Object.entries(map).map(([k,l])=>`<option value="${k}"${String(cur)===String(k)?' selected':''}>${l}</option>`).join('')}</select>`;
+const MUSCLES=['חזה','גב','כתפיים','יד קדמית','יד אחורית','רגליים','ירך אחורית','ישבן','תאומים','בטן','גב תחתון','כל הגוף'];
+const MUSCLE_PAT={'חזה':'push','גב':'pull','כתפיים':'shoulders','יד קדמית':'arms','יד אחורית':'arms','רגליים':'squat','ירך אחורית':'hinge','ישבן':'hinge','תאומים':'squat','בטן':'core','גב תחתון':'hinge','כל הגוף':'squat'};
+function muscleKey(v){v=String(v||'').trim();if(MUSCLES.includes(v))return v;
+ if(/יד קדמית|ביספס/.test(v))return 'יד קדמית';if(/יד אחורית|טרייספס/.test(v))return 'יד אחורית';if(/ירך אחורית|המסטרינג/.test(v))return 'ירך אחורית';
+ if(/גב תחתון/.test(v))return 'גב תחתון';if(/ישבן/.test(v))return 'ישבן';if(/תאומ/.test(v))return 'תאומים';if(/חזה/.test(v))return 'חזה';if(/כתפ/.test(v))return 'כתפיים';
+ if(/גב/.test(v))return 'גב';if(/רגל|ארבע ראשי|ירך/.test(v))return 'רגליים';if(/בטן|ליבה/.test(v))return 'בטן';if(/כל הגוף/.test(v))return 'כל הגוף';return null}
 function exForm(e){
- return `<form class="card" data-f="saveEx" data-id="${e.id}"><label>שם התרגיל<input name="name" value="${esc(e.name)}" required></label><label>קבוצת שריר<input name="muscle" value="${esc(e.muscle)}"></label><label>דגשים לביצוע<textarea name="cue">${esc(e.cue)}</textarea></label>
+ const mk=muscleKey(e.muscle);
+ return `<form class="card" data-f="saveEx" data-id="${e.id}" novalidate>
+ <label>שם התרגיל<input name="name" value="${esc(e.name)}" maxlength="60" required></label>
+ <div class="two"><label>שריר עיקרי<select name="muscle" data-ch="muscleSel" required><option value="">בחירה…</option>${MUSCLES.map(m=>`<option${m===mk?' selected':''}>${m}</option>`).join('')}</select></label>
+ <label>סוג תנועה${selectOf('pat',PAT,e.pat||(mk&&MUSCLE_PAT[mk])||'push')}</label></div>
  <fieldset class="q"><legend>איפה אפשר לבצע?</legend>${checks('place',PLACES,e.place)}</fieldset>
- <div class="two"><label>ציוד<select name="eq">${Object.entries(EQ).map(([k,l])=>`<option value="${k}"${e.eq===k?' selected':''}>${l}</option>`).join('')}</select></label><label>סוג תנועה${selectOf('pat',PAT,e.pat||'push')}</label></div>
- <div class="two"><label>רמה מינימלית${selectOf('lvl',LVL,e.lvl||1)}</label><label>נמדד ב${selectOf('sec',{0:'חזרות',1:'שניות'},e.sec?1:0)}</label></div>
+ <div class="two"><label>ציוד${selectOf('eq',EQ,e.eq||'none')}</label><label>רמה מינימלית${selectOf('lvl',LVL,e.lvl||1)}</label></div>
+ <label>נמדד ב${selectOf('sec',{0:'חזרות',1:'שניות'},e.sec?1:0)}</label>
  <fieldset class="q"><legend>לא מתאים כשיש בעיה ב…</legend>${checks('stress',STRESS,e.stress)}</fieldset>
+ <div class="sub"><h3>למתאמן (לא משפיע על בניית התוכנית)</h3>
+ <label>דגשים לביצוע <span class="mut">(לא חובה)</span><textarea name="cue" maxlength="300">${esc(e.cue)}</textarea></label>
  <label>סרטון הדגמה מהמכשיר<input type="file" name="file" accept="video/*"></label>${e.vk?`<video data-vk="${esc(e.vk)}" controls playsinline preload="metadata"></video><button type="button" class="lnk" data-a="rmVid" data-id="${e.id}">הסרת הסרטון</button>`:''}
- <label>או קישור לסרטון (יוטיוב וכד׳)<input name="link" type="url" class="ltr" value="${esc(e.link)}" placeholder="https://"></label>
+ <label>או קישור לסרטון ביוטיוב<input name="link" type="url" class="ltr" value="${esc(e.link)}" placeholder="https://youtube.com/..."></label></div>
  <div class="row"><button class="btn">שמירה</button><button type="button" class="btn g" data-a="cancelEx">ביטול</button><span class="grow"></span><button type="button" class="lnk" data-a="delEx" data-id="${e.id}">מחיקת התרגיל</button></div></form>`;
 }
 function poolFood(){
@@ -543,7 +555,7 @@ function buildImport(kind,rows){
  const hi=rows.findIndex(r=>r.some(c=>/^שם( |$)/.test(String(c).trim())));
  if(hi<0)return {kind,err:'לא נמצאה שורת כותרות עם עמודת ״שם״',rows:[]};
  const m=mapHead(rows[hi],kind==='ex'?HX:HF);
- const need=kind==='ex'?[['name','שם'],['eq','ציוד'],['pat','סוג תנועה']]:[['name','שם'],['cat','קטגוריה'],['kcal','קק״ל'],['p','חלבון'],['c','פחמימה'],['f','שומן']];
+ const need=kind==='ex'?[['name','שם'],['muscle','קבוצת שריר'],['eq','ציוד'],['pat','סוג תנועה']]:[['name','שם'],['cat','קטגוריה'],['kcal','קק״ל'],['p','חלבון'],['c','פחמימה'],['f','שומן']];
  const miss=need.filter(([k])=>m[k]==null).map(([,l])=>l);
  if(kind==='ex'&&m.gym==null&&m.home==null&&m.outdoor==null)miss.push('חדר כושר / בית / בחוץ');
  if(kind==='food'&&['b','l','s','d'].every(k=>m[k]==null))miss.push('בוקר / צהריים / ביניים / ערב');
@@ -554,11 +566,12 @@ function buildImport(kind,rows){
   let item;
   if(kind==='ex'){
    const place=['gym','home','outdoor'].filter(k=>yes(g(k)));if(!place.length)er.push('לא סומן מקום');
+   const mus=muscleKey(g('muscle'));if(!mus)er.push(`קבוצת שריר לא מוכרת: ${g('muscle')||'ריק'}`);
    const eq=eqKey(g('eq'));if(!eq)er.push(`ציוד לא מוכר: ${g('eq')}`);
    const pat=patKey(g('pat'));if(!pat)er.push(`סוג תנועה לא מוכר: ${g('pat')||'ריק'}`);
    const lvl=lvlKey(g('lvl'));if(!lvl)er.push(`רמה לא מוכרת: ${g('lvl')}`);
    const link=g('link');
-   item={name,muscle:g('muscle'),place,eq,pat,lvl,stress:stressOf(g('stress')),sec:/שני/.test(g('sec')),cue:g('cue'),link:/^https?:\/\//i.test(link)?link:''};
+   item={name,muscle:mus,place,eq,pat,lvl,stress:stressOf(g('stress')),sec:/שני/.test(g('sec')),cue:g('cue'),link:/^https?:\/\//i.test(link)?link:''};
   }else{
    const cat=catKey(g('cat'));if(!cat)er.push(`קטגוריה לא מוכרת: ${g('cat')||'ריק'}`);
    const v={};['kcal','p','c','f'].forEach(k=>{v[k]=num(g(k));if(v[k]==null)er.push('חסר ערך תזונתי')});
@@ -840,6 +853,7 @@ const CH={
  },
  cfg:(d,el)=>{S.cfg[d.k]=Math.max(0,+el.value||0);save()},
  aofPick:(d,el)=>{V.aof=el.value?{m:d.m,c:d.c,f:el.value}:null;render();const i=app.querySelector(`form[data-m="${d.m}"][data-c="${d.c}"] input[name=amt]`);if(i){i.focus();i.select()}},
+ muscleSel:(d,el)=>{const p=MUSCLE_PAT[el.value],ps=el.form&&el.form.querySelector('select[name=pat]');if(p&&ps)ps.value=p},
  cmp:(d,el)=>{V['cmp'+d.k]=el.value;render()},
  ckPhoto:async(d,el)=>{const f=el.files&&el.files[0];if(!f||!V.ck)return;try{V.ck.ph[d.k]=await shrink(f);render()}catch(e){toast('לא הצלחנו לקרוא את התמונה')}},
  photo:async(d,el)=>{const f=el.files&&el.files[0];if(!f)return;try{draft(V.cid,d.m).photo=await shrink(f);save();render()}catch(e){toast('לא הצלחנו לקרוא את התמונה')}}
@@ -884,10 +898,13 @@ const F={
  },
  saveEx:async(d,fd)=>{
   const e=S.pool.find(x=>x.id===d.id);if(!e)return;
-  e.name=String(fd.get('name')).trim();e.muscle=String(fd.get('muscle')||'').trim();e.cue=String(fd.get('cue')||'').trim();
-  e.place=fd.getAll('place');e.eq=fd.get('eq');e.pat=fd.get('pat');e.lvl=+fd.get('lvl');e.sec=fd.get('sec')==='1';e.stress=fd.getAll('stress');
-  if(!e.place.length)return toast('בחרו לפחות מקום אחד');
-  const link=String(fd.get('link')||'').trim();e.link=/^https?:\/\//i.test(link)?link:'';
+  const name=String(fd.get('name')||'').trim().replace(/\s+/g,' ');
+  if(!name)return toast('חסר שם לתרגיל');
+  if(S.pool.some(x=>x.id!==e.id&&x.name.trim()===name))return toast('כבר יש תרגיל בשם הזה במאגר');
+  const muscle=String(fd.get('muscle')||'');if(!MUSCLES.includes(muscle))return toast('בחרו שריר עיקרי');
+  const place=fd.getAll('place');if(!place.length)return toast('בחרו לפחות מקום אחד');
+  const link=String(fd.get('link')||'').trim();if(link&&!/^https:\/\/\S+$/i.test(link))return toast('הקישור לסרטון צריך להתחיל ב-https://');
+  Object.assign(e,{name,muscle,place,cue:String(fd.get('cue')||'').trim(),eq:fd.get('eq'),pat:fd.get('pat'),lvl:+fd.get('lvl'),sec:fd.get('sec')==='1',stress:fd.getAll('stress'),link});
   const file=fd.get('file');
   if(file&&file.size){
    if(file.size>50*1024*1024)return toast('הסרטון גדול מ-50MB. קצרו אותו או השתמשו בקישור ליוטיוב');
