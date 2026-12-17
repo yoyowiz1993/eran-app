@@ -924,7 +924,8 @@ async function enablePush(){
   PUSH='on';render();cheer('ההתראות הופעלו');
  }catch(e){console.error(e);toast('לא הצלחנו להפעיל התראות. נסו שוב בעוד רגע')}
 }
-async function dropPush(){try{if(!pushCapable())return;const r=await navigator.serviceWorker.getRegistration(),sub=r&&await r.pushManager.getSubscription();if(sub){await SB.rpc('drop_push_sub',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}}
+// on logout: unlink this phone from the account, but keep the phone subscribed so the next login re-links it automatically
+async function dropPush(){try{if(!pushCapable())return;const r=await navigator.serviceWorker.getRegistration(),sub=r&&await r.pushManager.getSubscription();if(sub)await SB.rpc('drop_push_sub',{p_endpoint:sub.endpoint})}catch(e){}}
 function pushCard(full){
  const who=ME&&ME.role==='trainer'?'על הודעות ממתאמנים, ארוחות, אימונים ושקילות':'על הודעות מערן ועדכונים בתוכנית שלך';
  if(PUSH==='off')return `<div class="card row pushc"><span class="okic">${ic('bell',18)}</span><span class="grow"><b>התראות לטלפון</b><span class="mut" style="display:block">קבלו התראה ${who}.</span></span><button class="btn s" data-a="pushOn">הפעלה</button></div>`;
