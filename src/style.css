@@ -370,3 +370,8 @@ body::before{opacity:.045}
 .emos button:active{transform:scale(1.25)}.emos button.on{background:color-mix(in srgb,var(--ac) 30%,var(--card2));outline:2px solid var(--ac)}
 .rsheet .lnk{display:block;margin:10px auto 0}
 .mbg{position:absolute;inset:0;border:0;background:none;cursor:default}.rsheet{position:relative}
+
+.pickn{margin-inline-start:auto;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px}
+.pickn select{width:auto;min-width:56px;padding:4px 8px;font-size:14px}
+.pickc{margin-inline-start:auto;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--mut) 16%,transparent)}
+.pickc.ok{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ink)}
