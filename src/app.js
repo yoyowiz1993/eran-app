@@ -1,7 +1,8 @@
 import { SB } from './supabase.js';
 {
 const CATS=[['carb','פחמימה'],['protein','חלבון'],['fat','שומן']];
-const pickN=(m,k)=>{const n=Math.max(1,Math.round(+((m.pick||{})[k])||1)),L=(m.cats[k]||[]).length;return L?Math.min(n,L):n};
+const pickLim=(m,k)=>{const n=Math.round(+((m.pick||{})[k])||0),L=(m.cats[k]||[]).length;return n>0?(L?Math.min(n,L):n):0};
+const pickN=(m,k)=>pickLim(m,k)||1;
 const QS=[
  {t:'פרטים אישיים',f:[{k:'name',l:'שם מלא',t:'text'},{k:'sex',l:'מין',t:'radio',o:['זכר','נקבה']},{k:'age',l:'גיל',t:'number'},{k:'height',l:'גובה (ס״מ)',t:'number'},{k:'weight',l:'משקל (ק״ג)',t:'number'},{k:'phone',l:'טלפון',t:'tel'},{k:'email',l:'אימייל',t:'email'}]},
  {t:'מטרות ושגרת יום',f:[{k:'goal',l:'מה המטרה האישית שלך?',t:'radio',o:['מסה','חיטוב','ניטרלי (שמירה)']},{k:'goalDate',l:'יש לך מטרה מוגדרת עם תאריך יעד?',t:'radio',o:['כן','לא'],opt:1},{k:'goalDesc',l:'אם כן – מה המטרה ועד מתי?',t:'text',opt:1},{k:'job',l:'איזו עבודה יש לך?',t:'radio',o:['עבודה פיזית','עבודה משרדית / בישיבה'],opt:1},{k:'steps',l:'כמה צעדים ביום בממוצע?',t:'radio',o:['פחות מ-5,000','5,000 עד 10,000','יותר מ-10,000'],opt:1},{k:'activity',l:'רמת הפעילות מחוץ לאימונים',t:'radio',o:['רוב היום בישיבה','פעילות בינונית','פעילות גבוהה'],opt:1}]},
@@ -547,7 +548,7 @@ function cWorkoutEdit(c){
 function cNutEdit(c){
  return `<div class="hd"><h3>ארוחות ואפשרויות</h3><button class="btn s" data-a="addMeal">+ ארוחה</button></div>
  ${c.nutrition.map(m=>`<div class="card"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMeal" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
-  ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${(m.cats[k]||[]).length>1?`<label class="pickn">המתאמן בוחר<select data-ch="mealPick" data-m="${m.id}" data-c="${k}" aria-label="כמה ${l} המתאמן בוחר">${Array.from({length:Math.min(6,m.cats[k].length)},(_,j)=>`<option value="${j+1}"${pickN(m,k)===j+1?' selected':''}>${j+1}</option>`).join('')}</select></label>`:''}</span>${(m.cats[k]||[]).map((o,i)=>{const kc=optKcal(o),mc=optMac(o);return `<span class="chip ${typeof o==='string'?'legacy':''}" title="${mc?`חלבון ${mc.p} · פחמימה ${mc.c} · שומן ${mc.f}`:'לא מקושר למאגר – אין חישוב'}">${esc(optText(o))}${kc!=null?`<small class="kc">${kc} קק״ל</small>`:'<small class="kc">ללא חישוב</small>'}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרה">✕</button></span>`}).join('')}
+  ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${(m.cats[k]||[]).length>1?`<label class="pickn">המתאמן בוחר<select data-ch="mealPick" data-m="${m.id}" data-c="${k}" aria-label="כמה ${l} המתאמן בוחר"><option value="0"${pickLim(m,k)?'':' selected'}>ללא הגבלה</option>${Array.from({length:Math.min(6,m.cats[k].length)},(_,j)=>`<option value="${j+1}"${pickLim(m,k)===j+1?' selected':''}>${j+1}</option>`).join('')}</select></label>`:''}</span>${(m.cats[k]||[]).map((o,i)=>{const kc=optKcal(o),mc=optMac(o);return `<span class="chip ${typeof o==='string'?'legacy':''}" title="${mc?`חלבון ${mc.p} · פחמימה ${mc.c} · שומן ${mc.f}`:'לא מקושר למאגר – אין חישוב'}">${esc(optText(o))}${kc!=null?`<small class="kc">${kc} קק״ל</small>`:'<small class="kc">ללא חישוב</small>'}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרה">✕</button></span>`}).join('')}
    ${addOptForm(m,k,l)}</div>`).join('')}${mealTotal(m)}</div>`).join('')+dayLine(c)||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
 }
 function addOptForm(m,k,l){
@@ -1267,7 +1268,7 @@ const A={
  openRun:()=>{V.min=false;V.modal=null;render();window.scrollTo(0,0)},
  runFinishThen:d=>{V.modal=null;const before=!!S.active[V.cid];A.finish();if(before&&!S.active[V.cid]&&d.then==='logout')doLogout()},
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
- pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o),n=pickN(m,d.c);if(i>=0)a.splice(i,1);else{a.push(o);while(a.length>n)a.shift()}save();render()},
+ pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o),n=pickLim(m,d.c);if(i>=0)a.splice(i,1);else{a.push(o);if(n)while(a.length>n)a.shift()}save();render()},
  pushOn:()=>enablePush(),
  reactOpen:d=>{V.modal={k:'react',id:d.id};render()},
  react:d=>{const m=V.modal;if(m&&m.k==='react')setReact(m.id,d.e)},
@@ -1325,7 +1326,7 @@ const CH={
  planName:(d,el)=>{plan(tgt(),d.p).name=el.value.trim()||'תוכנית ללא שם';save()},
  item:(d,el)=>{plan(tgt(),d.p).items[+d.i][d.k]=Math.max(0,+el.value||0);save()},
  addItem:(d,el)=>{if(!el.value)return;plan(tgt(),d.p).items.push({ex:el.value,sets:3,reps:10,rest:90});save();render()},
- mealPick:(d,el)=>{const m=tgt().nutrition.find(m=>m.id===d.m);m.pick=Object.assign({},m.pick,{[d.c]:+el.value||1});save();render()},
+ mealPick:(d,el)=>{const m=tgt().nutrition.find(m=>m.id===d.m);m.pick=Object.assign({},m.pick,{[d.c]:+el.value||0});save();render()},
  mealName:(d,el)=>{tgt().nutrition.find(m=>m.id===d.m).name=el.value.trim()||'ארוחה';save()},
  ck:(d,el)=>{if(V.ck)V.ck[d.k]=el.value},
  impFile:async(d,el)=>{
