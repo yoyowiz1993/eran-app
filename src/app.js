@@ -39,7 +39,7 @@ const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||''});
 const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,items:Array.isArray(r.items)?r.items:[]});
-const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at});
+const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{}});
 const mapK=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),w:+r.weight,ph:r.photos||{}});
 const mapN=r=>({id:r.id,cid:r.client_id,type:r.type,ref:r.ref,t:ts(r.created_at),read:r.read,text:r.text});
 const mapI=r=>({code:r.code,name:r.name,t:ts(r.created_at),used:!!r.used_by});
@@ -965,11 +965,26 @@ const msgsOf=cid=>S.msgs.filter(m=>m.cid===cid).sort((a,b)=>a.t-b.t);
 const unreadMsgs=cid=>S.msgs.filter(m=>(!cid||m.cid===cid)&&m.from!==ME.id&&!m.read).length;
 const dayLbl=t=>{const d=today(t);return d===today()?'היום':d===today(Date.now()-864e5)?'אתמול':new Date(t).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})};
 let REC=null;
+const EMO=['👍','❤️','😂','💪','🔥','👏','🙏','😮'];
+function reactRow(m){const vs=Object.values(m.re||{});if(!vs.length)return '';const g={};vs.forEach(e=>g[e]=(g[e]||0)+1);const mine=(m.re||{})[ME.id];
+ return `<button class="reacts" data-a="reactOpen" data-id="${m.id}" aria-label="תגובות: ${Object.keys(g).join(' ')}">${Object.entries(g).map(([e,n])=>`<span class="${e===mine?'mine':''}">${e}${n>1?`<small>${n}</small>`:''}</span>`).join('')}</button>`}
+function reactSheet(m){const msg=S.msgs.find(x=>x.id===m.id);if(!msg)return '';const mine=(msg.re||{})[ME.id];
+ return `<div class="mod sheet"><button class="mbg" data-a="closeModal" aria-label="סגירה" tabindex="-1"></button><div class="mbox rsheet" role="dialog" aria-modal="true" aria-label="תגובה להודעה">
+ <p class="rprev">${msg.audio?'🎤 הודעה קולית':esc(msg.body.slice(0,120))}</p>
+ <div class="emos">${EMO.map(e=>`<button class="${e===mine?'on':''}" data-a="react" data-e="${e}" aria-label="תגובה ${e}${e===mine?' (לחיצה מסירה)':''}">${e}</button>`).join('')}</div>
+ ${msg.body?`<button class="btn g wide" data-a="copyMsg">העתקת הטקסט</button>`:''}${mine?`<button class="lnk" data-a="react" data-e="${mine}">הסרת התגובה שלי</button>`:''}</div></div>`}
+async function setReact(id,emoji){
+ const m=S.msgs.find(x=>x.id===id);if(!m||m.pending)return;
+ const prev=(m.re||{})[ME.id],next=prev===emoji?null:emoji;m.re={...(m.re||{})};if(next)m.re[ME.id]=next;else delete m.re[ME.id];
+ V.modal=null;render();buzz(10);
+ const r=await SB.rpc('react_msg',{p_id:id,p_emoji:next});
+ if(r.error){console.error(r.error);if(prev)m.re[ME.id]=prev;else delete m.re[ME.id];render();toast('התגובה לא נשמרה. נסו שוב')}
+}
 function chatThread(cid,title){
  const ms=msgsOf(cid);let last='';
  const rows=ms.map(m=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
   const prevM=ms[ms.indexOf(m)-1],grpStart=!me&&(!prevM||prevM.from!==m.from||sep);
-  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bub ${me?'me':'them'}${m.pending?' pend':''}">${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div></div>`}).join('');
+  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${m.pending?' pend':''}" data-mid="${m.id}">${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div>${reactRow(m)}</div></div>`}).join('');
  const other=ME.role==='trainer'?cid:trainerId(),oname=ME.role==='trainer'?(cl(cid)||{}).name:'ערן';
  return `<div class="chat"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
  <div class="composer">${REC?`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i>מקליט <b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`
@@ -1110,6 +1125,7 @@ function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${rem
 function modal(){
  const m=V.modal;if(!m)return'';
  if(m.k==='photo')return phViewer(m);
+ if(m.k==='react')return reactSheet(m);
  if(m.k==='me')return `<div class="mod"><div class="mbox" role="dialog" aria-modal="true"><h3>הפרופיל שלי</h3>${meCard()}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  const wrap=x=>`<div class="mod"><div class="mbox" role="dialog" aria-modal="true">${x}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  if(m.k==='invite'&&!m.code)return wrap(`<h3>הזמנת מתאמן חדש</h3><p class="mut">ייווצר קישור אישי. המתאמן ממלא שאלון ונכנס ישר לאפליקציה.</p><form data-f="inviteCreate"><label>שם המתאמן <span class="mut">(לא חובה)</span><input name="name"></label><button class="btn wide">יצירת קישור הזמנה</button></form>`);
@@ -1252,6 +1268,9 @@ const A={
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  pushOn:()=>enablePush(),
+ reactOpen:d=>{V.modal={k:'react',id:d.id};render()},
+ react:d=>{const m=V.modal;if(m&&m.k==='react')setReact(m.id,d.e)},
+ copyMsg:()=>{const m=V.modal,msg=m&&S.msgs.find(x=>x.id===m.id);if(!msg)return;(navigator.clipboard?navigator.clipboard.writeText(msg.body):Promise.reject()).then(()=>toast('הטקסט הועתק'),()=>toast('לא הצלחנו להעתיק'));V.modal=null;render()},
  myProfile:()=>{V.modal={k:'me'};render()},
  rmAvatar:()=>ask('להסיר את תמונת הפרופיל?',async()=>{const old=ME.avatar;const r=await SB.rpc('set_avatar',{p_path:null});if(r.error)return toast('לא הצלחנו להסיר. נסו שוב');ME.avatar='';if(S.people[ME.id])S.people[ME.id].avatar=null;if(old)SB.storage.from('avatars').remove([old]).then(()=>{},()=>{});render()},'הסרה'),
  doUpdate:async()=>{try{if(ME&&ME.role==='trainer')await sync()}catch(e){}save();location.reload()},
@@ -1431,7 +1450,7 @@ function subscribe(){
  if(ME.role==='trainer')chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{toast(p.new.text);buzz(20);refresh()});
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onMsg(p.new));
  chan.on('postgres_changes',{event:'DELETE',schema:'public',table:'meal_logs'},p=>{const id=p.old&&p.old.id;if(!id)return;S.mlogs=S.mlogs.filter(l=>l.id!==id);if(ME.role==='trainer')S.notifs=S.notifs.filter(n=>n.ref!==id);if(!typing()&&!V.modal)render()});
- chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=S.msgs.find(x=>x.id===p.new.id);if(m&&p.new.read_at&&!m.read){m.read=true;if(!typing())render()}});
+ chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=S.msgs.find(x=>x.id===p.new.id);if(!m)return;let ch=false;if(p.new.read_at&&!m.read){m.read=true;ch=true}if(p.new.reactions&&JSON.stringify(p.new.reactions)!==JSON.stringify(m.re)){const was=Object.keys(m.re||{}).length;m.re=p.new.reactions;ch=true;const o=Object.entries(m.re).find(([u])=>u!==ME.id);if(o&&m.from===ME.id&&Object.keys(m.re).length>=was&&document.hidden===false&&!(V.tab==='chat'))toast(`${o[1]} תגובה להודעה שלך`)}if(ch&&!typing()&&!REC&&!V.modal)render()});
  chan.subscribe();
 }
 async function loadInvite(code){
@@ -1464,11 +1483,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeo
 setInterval(()=>{if(document.hidden)return;checkVersion();if(ME&&!typing()&&!V.modal)refresh()},120000);
 setTimeout(()=>checkVersion(true),15000);
 window.addEventListener('online',()=>{flush();refresh()});
+// chat: long-press (or right-click / double-tap) a message to react
+let lpT=null,lpXY=null,lastTap={id:null,t:0};
+app.addEventListener('pointerdown',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio,button'))return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpT=null;buzz(15);V.modal={k:'react',id:b.dataset.mid};render()},450)});
+app.addEventListener('pointermove',e=>{if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10){clearTimeout(lpT);lpT=null}});
+['pointerup','pointercancel','scroll'].forEach(ev=>window.addEventListener(ev,()=>{clearTimeout(lpT);lpT=null},true));
+app.addEventListener('contextmenu',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio'))return;e.preventDefault();clearTimeout(lpT);lpT=null;V.modal={k:'react',id:b.dataset.mid};render()});
+app.addEventListener('dblclick',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio,button'))return;e.preventDefault();setReact(b.dataset.mid,'❤️')});
 // photo viewer: swipe and keyboard
 let phX=null;
 document.addEventListener('touchstart',e=>{if(V.modal&&V.modal.k==='photo'&&e.target.closest('#phvimg'))phX=e.touches[0].clientX},{passive:true});
 document.addEventListener('touchend',e=>{if(phX==null)return;const dx=e.changedTouches[0].clientX-phX;phX=null;if(Math.abs(dx)>50)A.phNav({v:dx>0?1:-1})});
-document.addEventListener('keydown',e=>{if(!(V.modal&&V.modal.k==='photo'))return;if(e.key==='Escape'){V.modal=null;render()}else if(e.key==='ArrowLeft')A.phNav({v:1});else if(e.key==='ArrowRight')A.phNav({v:-1})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&V.modal&&V.modal.k!=='photo'&&['react','me'].includes(V.modal.k)){V.modal=null;render();return}if(!(V.modal&&V.modal.k==='photo'))return;if(e.key==='Escape'){V.modal=null;render()}else if(e.key==='ArrowLeft')A.phNav({v:1});else if(e.key==='ArrowRight')A.phNav({v:-1})});
 boot();
 }
 
