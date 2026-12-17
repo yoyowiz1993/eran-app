@@ -24,7 +24,7 @@ const newId=()=>crypto.randomUUID();
 
 /* ---------- state ---------- */
 let ME=null;
-let S={pool:[],foods:[],cfg:{cut:20,bulk:10,prot:2,fat:25},clients:[],invites:[],wlogs:[],mlogs:[],checkins:[],acts:[],msgs:[],prefs:[],notifs:[],drafts:{},active:{},out:[]};
+let S={pool:[],foods:[],cfg:{cut:20,bulk:10,prot:2,fat:25},clients:[],invites:[],wlogs:[],mlogs:[],checkins:[],acts:[],msgs:[],prefs:[],people:{},notifs:[],drafts:{},active:{},out:[]};
 let V={scr:'loading'};
 const LK=()=>'etp-local-'+(ME?ME.id:'anon');
 function loadLocal(){try{const l=JSON.parse(localStorage.getItem(LK())||'{}');S.drafts=l.drafts||{};S.active=l.active||{};S.out=l.out||[]}catch(e){}}
@@ -54,11 +54,11 @@ async function loadBanks(){
  S.pool=must(ex).map(mapEx);S.foods=must(fd).map(mapFood);const c=must(st);if(c)S.cfg=c.cfg;
 }
 async function loadActivity(){
- const [c,w,m,k,a,ms,pf]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id')]);
+ const [c,w,m,k,a,ms,pf,pr]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar')]);
  const fresh=must(c).map(mapClient);
  // keep the trainer's own unsynced edits: replace only clients we don't hold yet, or when nothing is pending
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
- S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
+ S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
   const [n,i]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at')]);
   S.notifs=must(n).map(mapN);S.invites=must(i).map(mapI);
@@ -135,7 +135,7 @@ function notify(cid,type,ref,text){put('notifications',{client_id:cid,type,ref,t
 
 /* ---------- photos and videos from storage ---------- */
 const IMG={},VURL={};
-const AURL={};
+const AURL={},AVU={};
 async function signAll(bucket,paths,cache){
  const need=[...new Set(paths)].filter(p=>p&&!(p in cache)&&!p.startsWith('data:'));
  if(!need.length)return;
@@ -144,8 +144,9 @@ async function signAll(bucket,paths,cache){
 }
 async function hydrate(){
  const imgs=[...app.querySelectorAll('img[data-pk]')],vids=[...app.querySelectorAll('video[data-vk]')];
- const auds=[...app.querySelectorAll('audio[data-ak]')];
- try{await Promise.all([signAll('photos',imgs.map(i=>i.dataset.pk),IMG),signAll('videos',vids.map(v=>v.dataset.vk),VURL),signAll('voice',auds.map(a=>a.dataset.ak),AURL)])}catch(e){}
+ const auds=[...app.querySelectorAll('audio[data-ak]')],avs=[...app.querySelectorAll('img[data-av]')];
+ try{await Promise.all([signAll('photos',imgs.map(i=>i.dataset.pk),IMG),signAll('videos',vids.map(v=>v.dataset.vk),VURL),signAll('voice',auds.map(a=>a.dataset.ak),AURL),signAll('avatars',avs.map(a=>a.dataset.av),AVU)])}catch(e){}
+ for(const a of avs){const u=AVU[a.dataset.av];if(u)a.src=u;else a.closest('.av')&&a.closest('.av').classList.add('noav')}
  for(const a of auds){const u=AURL[a.dataset.ak];if(u)a.src=u}
  for(const im of imgs){const k=im.dataset.pk,u=k.startsWith('data:')?k:IMG[k];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
  for(const v of vids){const u=VURL[v.dataset.vk];if(u)v.src=u;else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
@@ -172,6 +173,7 @@ const IP={
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  play:'<path d="M8 5v14l11-7Z" fill="currentColor"/>',
  flame:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8Z"/>',
+ camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>',
  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
  chat:'<path d="M4 5h16v11H9l-5 4Z"/>',
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
@@ -182,7 +184,24 @@ const ic=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="no
 let MODE='dark';try{MODE=localStorage.getItem('etp-mode')||'dark'}catch(e){}
 const applyMode=()=>document.documentElement.classList.toggle('light',MODE==='light');applyMode();
 const buzz=(m=10)=>{try{navigator.vibrate&&navigator.vibrate(m)}catch(e){}};
-function top(role){return `<header class="top"><div class="brand"><img src="/brand/wordart-sm.webp" alt="מתחזקים" width="74" height="36"></div><span class="role">${role}</span><button class="icon" data-a="mode" aria-label="${MODE==='light'?'מצב כהה':'מצב בהיר'}">${ic(MODE==='light'?'moon':'sun',22)}</button><button class="icon" data-a="logout" aria-label="התנתקות">${ic('swap',22)}</button></header>`}
+/* ---- profile pictures ---- */
+const avOf=id=>id===ME.id?ME.avatar:((S.people[id]||{}).avatar||'');
+const trainerId=()=>{const t=Object.values(S.people).find(x=>x.role==='trainer');return t?t.id:null};
+function av(id,name,cls=''){const a=avOf(id),l=esc((first(name||'')[0])||'?');return `<span class="av ${cls}${a?' hasav':''}" data-l="${l}">${a?`<img data-av="${esc(a)}" alt="">`:l}</span>`}
+async function setAvatar(file){
+ try{
+  const blob=await new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const S0=Math.min(img.width,img.height),cv=document.createElement('canvas');cv.width=cv.height=360;cv.getContext('2d').drawImage(img,(img.width-S0)/2,(img.height-S0)/2,S0,S0,0,0,360,360);URL.revokeObjectURL(u);cv.toBlob(b=>b?res(b):rej(),'image/jpeg',.85)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u});
+  const path=`${ME.id}/${Date.now()}.jpg`,old=ME.avatar;
+  const up=await SB.storage.from('avatars').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;
+  const r=await SB.rpc('set_avatar',{p_path:path});if(r.error)throw r.error;
+  AVU[path]=URL.createObjectURL(blob);ME.avatar=path;if(S.people[ME.id])S.people[ME.id].avatar=path;
+  if(old)SB.storage.from('avatars').remove([old]).then(()=>{},()=>{});
+  render();toast('תמונת הפרופיל עודכנה');
+ }catch(e){console.error(e);toast('לא הצלחנו להעלות את התמונה. נסו שוב')}
+}
+function meCard(){return `<div class="card mecard">${av(ME.id,ME.name,'xl')}<div class="grow"><b>${esc(ME.name||'')}</b><span class="mut" style="display:block">תמונת פרופיל${ME.role==='trainer'?' שהמתאמנים רואים בצ׳אט':' שערן רואה'}</span>
+ <div class="row" style="gap:8px;margin-top:8px"><label class="btn s upl">${ic('camera',16)} ${ME.avatar?'החלפת תמונה':'הוספת תמונה'}<input type="file" accept="image/*" data-ch="avatar" hidden></label>${ME.avatar?'<button class="lnk" data-a="rmAvatar">הסרה</button>':''}</div></div></div>`}
+function top(role){return `<header class="top"><div class="brand"><img src="/brand/wordart-sm.webp" alt="מתחזקים" width="74" height="36"></div><span class="role">${role}</span><button class="avbtn" data-a="myProfile" aria-label="תמונת הפרופיל שלי">${av(ME.id,ME.name,'sm')}</button><button class="icon" data-a="mode" aria-label="${MODE==='light'?'מצב כהה':'מצב בהיר'}">${ic(MODE==='light'?'moon':'sun',22)}</button><button class="icon" data-a="logout" aria-label="התנתקות">${ic('swap',22)}</button></header>`}
 function tabs(list,cur){return `<nav class="tabs">${list.map(([k,l,i,b])=>`<button data-a="tab" data-t="${k}" class="${cur===k?'on':''}"${cur===k?' aria-current="page"':''}>${ic(i,24)}<span>${l}</span>${b?`<i class="badge">${b}</i>`:''}</button>`).join('')}</nav>`}
 function field(f,val){
  const req=f.opt?'':' required';const v=esc(val||'');
@@ -478,7 +497,7 @@ function glance(c){
  return g;
 }
 function glanceRow(c,g){
- const head=`<span class="av">${esc(first(c.name)[0]||'?')}</span><span class="grow"><b>${esc(c.name)}</b>${c.draft?'<span class="pend">ממתין לאישור</span>':''}`;
+ const head=`${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b>${c.draft?'<span class="pend">ממתין לאישור</span>':''}`;
  if(!g.active)return `<button class="card row" data-a="openClient" data-id="${c.id}">${head}<span class="mut" style="display:block">${esc(c.q.goal||'')} · ${c.draft?'תוכנית אוטומטית מחכה לאישור שלך':'עדיין אין תוכנית מאושרת'}</span></span>${g.u?`<i class="badge">${g.u}</i>`:''}</button>`;
  const wd=g.wd,pct=wd.wGoal>0?Math.max(0,Math.min(100,100*wd.tot/wd.wGoal)):0;
  const chip=(t,cls='')=>`<span class="gc ${cls}">${t}</span>`;
@@ -510,7 +529,7 @@ function clientDetail(){
  const c=cl(V.cid),u=unread(c.id);
  const T=[...(c.approved&&!c.draft?[['today','היום']]:[]),['draft','תוכנית אוטומטית'+(c.draft?' <i class="badge">!</i>':'')],['profile','פרופיל'],['progress','התקדמות'],['workout','תוכנית אימון'],['nutrition','תוכנית תזונה'],['log','מעקב'+(u?` <i class="badge">${u}</i>`:'')]];
  const mu=unreadMsgs(c.id);return `<button class="back" data-a="back">→ כל המתאמנים</button>
- <div class="hero"><span class="av lg">${esc(first(c.name)[0]||'?')}</span><div class="grow"><h2>${esc(c.name)}</h2><div class="mut">${esc(c.q.goal||'')} · הצטרפות ${new Date(c.joined).toLocaleDateString('he-IL')}</div></div><button class="btn s g" data-a="openChat" data-id="${c.id}">${ic('chat',18)} צ׳אט${mu?` <i class="badge">${mu}</i>`:''}</button></div>
+ <div class="hero">${av(c.id,c.name,'lg')}<div class="grow"><h2>${esc(c.name)}</h2><div class="mut">${esc(c.q.goal||'')} · הצטרפות ${new Date(c.joined).toLocaleDateString('he-IL')}</div></div><button class="btn s g" data-a="openChat" data-id="${c.id}">${ic('chat',18)} צ׳אט${mu?` <i class="badge">${mu}</i>`:''}</button></div>
  <div class="seg">${T.map(([k,l])=>`<button data-a="ctab" data-t="${k}" class="${V.ctab===k?'on':''}">${l}</button>`).join('')}</div>
  ${({today:tToday,draft:draftView,profile:profileBlock,progress:x=>progressBody(x,V.fresh||[]),workout:cWorkoutEdit,nutrition:cNutEdit,log:cLog})[V.ctab](c)}`;
 }
@@ -949,8 +968,10 @@ let REC=null;
 function chatThread(cid,title){
  const ms=msgsOf(cid);let last='';
  const rows=ms.map(m=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
-  return sep+`<div class="bub ${me?'me':'them'}${m.pending?' pend':''}">${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div>`}).join('');
- return `<div class="chat"><h2>${title}</h2><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
+  const prevM=ms[ms.indexOf(m)-1],grpStart=!me&&(!prevM||prevM.from!==m.from||sep);
+  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bub ${me?'me':'them'}${m.pending?' pend':''}">${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div></div>`}).join('');
+ const other=ME.role==='trainer'?cid:trainerId(),oname=ME.role==='trainer'?(cl(cid)||{}).name:'ערן';
+ return `<div class="chat"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
  <div class="composer">${REC?`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i>מקליט <b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`
  :`<textarea id="msgtxt" rows="1" maxlength="2000" placeholder="הודעה…" aria-label="הודעה">${esc(V.msgDraft||'')}</textarea><button class="icon mic" data-a="recStart" aria-label="הקלטת הודעה קולית">${ic('mic',22)}</button><button class="icon snd" data-a="sendMsg" aria-label="שליחה">${ic('send',22)}</button>`}</div>`;
 }
@@ -958,7 +979,7 @@ function cChat(c){markRead(c.id);return chatThread(c.id,'צ׳אט עם ערן')}
 function tChat(){
  if(V.chat){const c=cl(V.chat);if(c){markRead(c.id);return `<button class="back" data-a="chatBack">→ כל השיחות</button>`+chatThread(c.id,esc(c.name))}}
  const list=S.clients.map(c=>{const ms=msgsOf(c.id),l=ms[ms.length-1];return {c,l,u:unreadMsgs(c.id)}}).sort((a,b)=>(b.l?b.l.t:0)-(a.l?a.l.t:0));
- return `<h2>הודעות</h2>${list.map(({c,l,u})=>`<button class="card row crow" data-a="openChat" data-id="${c.id}"><span class="av">${esc(first(c.name)[0]||'?')}</span><span class="grow"><b>${esc(c.name)}</b><span class="mut ell">${l?(l.from===ME.id?'את/ה: ':'')+(l.audio?'🎤 הודעה קולית':esc(l.body)):'אין הודעות עדיין'}</span></span>${u?`<i class="badge">${u}</i>`:l?`<span class="mut tiny0">${hm(l.t)}</span>`:''}</button>`).join('')||'<p class="empty">עדיין אין מתאמנים.</p>'}`;
+ return `<h2>הודעות</h2>${list.map(({c,l,u})=>`<button class="card row crow" data-a="openChat" data-id="${c.id}">${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b><span class="mut ell">${l?(l.from===ME.id?'את/ה: ':'')+(l.audio?'🎤 הודעה קולית':esc(l.body)):'אין הודעות עדיין'}</span></span>${u?`<i class="badge">${u}</i>`:l?`<span class="mut tiny0">${hm(l.t)}</span>`:''}</button>`).join('')||'<p class="empty">עדיין אין מתאמנים.</p>'}`;
 }
 let readT=null;
 function markRead(cid){const mine=S.msgs.filter(m=>m.cid===cid&&m.from!==ME.id&&!m.read);if(!mine.length||document.hidden)return;mine.forEach(m=>m.read=true);clearTimeout(readT);readT=setTimeout(()=>SB.rpc('mark_msgs_read',{p_client:cid}).then(()=>{},()=>{}),400)}
@@ -1083,12 +1104,13 @@ function cMeals(c){
   <div class="photo">${d.photo?`<img src="${esc(d.photo)}" alt="תמונת הארוחה"><button class="lnk" data-a="rmPhoto" data-m="${m.id}">הסרת התמונה</button>`:`<label class="btn g upl">צילום או העלאת תמונה של הארוחה<input type="file" accept="image/*" hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
   ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
 }
-function cMe(c){return `<h2>${esc(c.name)}</h2>${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
+function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
 /* modal */
 function modal(){
  const m=V.modal;if(!m)return'';
  if(m.k==='photo')return phViewer(m);
+ if(m.k==='me')return `<div class="mod"><div class="mbox" role="dialog" aria-modal="true"><h3>הפרופיל שלי</h3>${meCard()}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  const wrap=x=>`<div class="mod"><div class="mbox" role="dialog" aria-modal="true">${x}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  if(m.k==='invite'&&!m.code)return wrap(`<h3>הזמנת מתאמן חדש</h3><p class="mut">ייווצר קישור אישי. המתאמן ממלא שאלון ונכנס ישר לאפליקציה.</p><form data-f="inviteCreate"><label>שם המתאמן <span class="mut">(לא חובה)</span><input name="name"></label><button class="btn wide">יצירת קישור הזמנה</button></form>`);
  if(m.k==='invite'){const L=linkFor(m.code),inv=S.invites.find(i=>i.code===m.code);
@@ -1230,6 +1252,8 @@ const A={
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  pushOn:()=>enablePush(),
+ myProfile:()=>{V.modal={k:'me'};render()},
+ rmAvatar:()=>ask('להסיר את תמונת הפרופיל?',async()=>{const old=ME.avatar;const r=await SB.rpc('set_avatar',{p_path:null});if(r.error)return toast('לא הצלחנו להסיר. נסו שוב');ME.avatar='';if(S.people[ME.id])S.people[ME.id].avatar=null;if(old)SB.storage.from('avatars').remove([old]).then(()=>{},()=>{});render()},'הסרה'),
  doUpdate:async()=>{try{if(ME&&ME.role==='trainer')await sync()}catch(e){}save();location.reload()},
  delMeal:d=>{const c=curC(),m=c&&c.nutrition.find(x=>x.id===d.m);if(!m)return;
   ask(`למחוק את הדיווח על ${m.name} מהיום? הוא יימחק גם אצל ערן, כולל התמונה.`,async()=>{
@@ -1277,6 +1301,7 @@ function prevW(cid,pid,eid,si){
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,720/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.72))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
 const CH={
+ avatar:(d,el)=>{const f=el.files&&el.files[0];el.value='';if(f)setAvatar(f)},
  planName:(d,el)=>{plan(tgt(),d.p).name=el.value.trim()||'תוכנית ללא שם';save()},
  item:(d,el)=>{plan(tgt(),d.p).items[+d.i][d.k]=Math.max(0,+el.value||0);save()},
  addItem:(d,el)=>{if(!el.value)return;plan(tgt(),d.p).items.push({ex:el.value,sets:3,reps:10,rest:90});save();render()},
@@ -1421,7 +1446,7 @@ async function boot(){
  V={scr:'loading'};render();
  try{
   const p=must(await SB.from('profiles').select('*').eq('id',session.user.id).single());
-  ME={id:p.id,role:p.role,name:p.name,email:session.user.email};
+  ME={id:p.id,role:p.role,name:p.name,email:session.user.email,avatar:p.avatar||''};
   loadLocal();await loadBanks();await loadActivity();
   if(ME.role==='trainer'){snapshot();autoDrafts();subscribe();V={scr:'t',tab:'clients'}}
   else if(cl(ME.id)){V={scr:'c',cid:ME.id,tab:'home'};flush();subscribe();const r=S.active[ME.id];if(r){V.min=true;if(Date.now()-r.start>3*3600000)V.modal={k:'openRun'}}}

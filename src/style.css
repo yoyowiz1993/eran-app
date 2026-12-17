@@ -349,3 +349,12 @@ body::before{opacity:.045}
 .phv-nav .icon{width:50px;height:50px;border-radius:50%;background:#ffffff1f;color:#fff;font-size:20px}.phv-nav .icon:disabled{opacity:.25}
 .lnk.del{display:block;margin:10px auto 0;color:var(--mut);font-size:13.5px}
 .updbar{position:fixed;inset-inline:12px;top:calc(8px + env(safe-area-inset-top));z-index:70;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border:0;border-radius:14px;background:var(--ac);color:#fff;font:inherit;font-weight:700;box-shadow:0 8px 24px #0006;cursor:pointer;max-width:560px;margin:0 auto}
+/* profile pictures */
+.av{overflow:hidden;position:relative}.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av.noav img{display:none}.av.noav::after{content:attr(data-l)}
+.av.sm{width:32px;height:32px;font-size:14px}.av.xs{width:28px;height:28px;font-size:12px}.av.md{width:40px;height:40px;font-size:18px}.av.xl{width:84px;height:84px;font-size:36px}
+.avbtn{border:0;background:none;padding:0;border-radius:50%;cursor:pointer;display:grid}
+.mecard{display:flex;align-items:center;gap:14px}.mecard .upl{cursor:pointer}
+.chathd{display:flex;align-items:center;gap:10px}.chathd h2{margin:0}
+.brow{display:flex;align-items:flex-end;gap:6px}.brow.me{justify-content:flex-end}.brow .bub{max-width:78%}
+.brow .avsp{width:28px;flex:none}
