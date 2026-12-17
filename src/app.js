@@ -1081,7 +1081,7 @@ function cMeals(c){
   ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
   ${(()=>{const v=picksMac(m,d.picks);return v?`<p class="msum">בארוחה הזו: <b>${nf(v.kcal)} קק״ל</b> · חלבון ${Math.round(v.p)} · פחמימה ${Math.round(v.c)} · שומן ${Math.round(v.f)} ג׳</p>`:''})()}
   <div class="photo">${d.photo?`<img src="${esc(d.photo)}" alt="תמונת הארוחה"><button class="lnk" data-a="rmPhoto" data-m="${m.id}">הסרת התמונה</button>`:`<label class="btn g upl">צילום או העלאת תמונה של הארוחה<input type="file" accept="image/*" hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
-  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
+  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
 }
 function cMe(c){return `<h2>${esc(c.name)}</h2>${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
@@ -1230,6 +1230,14 @@ const A={
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  pushOn:()=>enablePush(),
+ delMeal:d=>{const c=curC(),m=c&&c.nutrition.find(x=>x.id===d.m);if(!m)return;
+  ask(`למחוק את הדיווח על ${m.name} מהיום? הוא יימחק גם אצל ערן, כולל התמונה.`,async()=>{
+   const logs=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()),ids=logs.map(l=>l.id);if(!ids.length)return;
+   await flush();
+   const r=await SB.rpc('delete_meal_logs',{p_ids:ids});if(r.error){console.error(r.error);return toast('לא הצלחנו למחוק. בדקו את החיבור ונסו שוב')}
+   const paths=(r.data||[]).filter(Boolean);if(paths.length)SB.storage.from('photos').remove(paths).then(()=>{},()=>{});
+   S.mlogs=S.mlogs.filter(l=>!ids.includes(l.id));const dr=draft(c.id,m.id);dr.photoSent='';save();render();toast('הדיווח נמחק');
+  },'מחיקה')},
  viewPh:d=>{const c=curC();if(!c)return;const list=phList(c.id);let i=list.findIndex(x=>x.key===d.k);if(i<0){list.unshift({key:d.k,label:'תמונה',date:today(),pos:'photo',w:''});i=0}V.modal={k:'photo',list,i};render()},
  phNav:d=>{const m=V.modal;if(!m||m.k!=='photo')return;m.i=Math.min(m.list.length-1,Math.max(0,m.i+(+d.v)));render()},
  dlPh:()=>{const m=V.modal;if(m&&m.k==='photo'){const c=curC();dlPhoto(m.list[m.i],c&&c.name)}},
@@ -1382,6 +1390,7 @@ function subscribe(){
  chan=SB.channel('live-'+ME.id);
  if(ME.role==='trainer')chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{toast(p.new.text);buzz(20);refresh()});
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onMsg(p.new));
+ chan.on('postgres_changes',{event:'DELETE',schema:'public',table:'meal_logs'},p=>{const id=p.old&&p.old.id;if(!id)return;S.mlogs=S.mlogs.filter(l=>l.id!==id);if(ME.role==='trainer')S.notifs=S.notifs.filter(n=>n.ref!==id);if(!typing()&&!V.modal)render()});
  chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=S.msgs.find(x=>x.id===p.new.id);if(m&&p.new.read_at&&!m.read){m.read=true;if(!typing())render()}});
  chan.subscribe();
 }

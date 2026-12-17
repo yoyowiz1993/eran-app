@@ -41,6 +41,7 @@ export const SB={
    D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
    D.notifications.push(withDefaults('notifications',{client_id:D.session,type:'draft',ref:D.session,text:name+' · הצטרפות – תוכנית אוטומטית ממתינה לאישור'}));save();return {error:null}}
   if(fn==='mark_msgs_read'){(D.messages||[]).filter(m=>m.client_id===a.p_client&&m.sender!==D.session&&!m.read_at).forEach(m=>m.read_at=now());save();return {error:null}}
+  if(fn==='delete_meal_logs'){const ids=a.p_ids;const gone=(D.meal_logs||[]).filter(m=>ids.includes(m.id)&&m.client_id===D.session);D.meal_logs=D.meal_logs.filter(m=>!gone.includes(m));D.notifications=(D.notifications||[]).filter(n=>!(n.type==='meal'&&ids.includes(n.ref)));save();return {data:gone.map(m=>m.photo_path),error:null}}
   if(fn==='push_public_key')return {data:'BPW1WxgHycmAvycA6qp-Mcm36mUjwO0aYKhwJyfIzoW3j600OLaHX7GU8KRWfJ5bnzA5Z9Y3vWgAgr3m5XyGq4U',error:null};
   if(fn==='save_push_sub'||fn==='drop_push_sub'){(D.push||(D.push=[])).push([fn,a.p_endpoint]);save();return {error:null}}
   if(fn==='mark_seen'){const c=D.clients.find(x=>x.id===D.session);if(c)c.seen_approval=true;save();return {error:null}}
@@ -56,6 +57,8 @@ export const SB={
  },
  storage:{from:b=>({
   upload:async(path,blob)=>{const buf=await blob.arrayBuffer();let s='';new Uint8Array(buf).forEach(x=>s+=String.fromCharCode(x));D.files[b+'/'+path]='data:'+(blob.type||'image/jpeg')+';base64,'+btoa(s);save();return {data:{path},error:null}},
+  remove:async paths=>{paths.forEach(p=>delete D.files[b+'/'+p]);save();return {data:paths,error:null}},
+  createSignedUrl:async p=>({data:{signedUrl:D.files[b+'/'+p]||null},error:null}),
   createSignedUrls:async paths=>({data:paths.map(p=>({signedUrl:D.files[b+'/'+p]||null}))})
  })},
  channel:()=>({on(){return this},subscribe(){return this}})
