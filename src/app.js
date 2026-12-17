@@ -1104,7 +1104,7 @@ function modal(){
 function saveAct(c,patch){let a=actDay(c.id);if(!a){a={cid:c.id,date:today(),steps:0,items:[]};S.acts.push(a)}Object.assign(a,patch);put('activity_days',{client_id:c.id,day:a.date,steps:a.steps,items:a.items,updated_at:new Date().toISOString()},'client_id,day');save();render()}
 const ask=(msg,fn,yes)=>{V.modal={k:'confirm',msg,fn,yes};render()};
 
-function render(){app.innerHTML=views[V.scr]()+modal();hydrate();if(V.scrollEnd){V.scrollEnd=false;requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}}
+function render(){app.innerHTML=views[V.scr]()+modal()+updBar();hydrate();if(V.scrollEnd){V.scrollEnd=false;requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}}
 
 /* ---------- actions ---------- */
 const go=(o)=>{Object.assign(V,o);render();window.scrollTo(0,0)};
@@ -1230,6 +1230,7 @@ const A={
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  pushOn:()=>enablePush(),
+ doUpdate:async()=>{try{if(ME&&ME.role==='trainer')await sync()}catch(e){}save();location.reload()},
  delMeal:d=>{const c=curC(),m=c&&c.nutrition.find(x=>x.id===d.m);if(!m)return;
   ask(`למחוק את הדיווח על ${m.name} מהיום? הוא יימחק גם אצל ערן, כולל התמונה.`,async()=>{
    const logs=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()),ids=logs.map(l=>l.id);if(!ids.length)return;
@@ -1379,6 +1380,20 @@ setInterval(()=>{
 function autoDrafts(){let n=0;S.clients.forEach(c=>{if(!c.draft&&!c.plans.length&&!c.approved){c.draft=genDraft(c);n++}});if(n)save()}
 const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&app.contains(a)};
 let refreshing=false;
+/* ---- new app version: pick it up without logging out ---- */
+const BUILD=document.querySelector('script[type=module][src*="/assets/index-"]')?.getAttribute('src')||'';
+let NEWVER=false,verAt=0;
+const safeToReload=()=>!typing()&&!V.modal&&!REC&&!V.busy&&!V.rest&&!(V.scr==='c'&&S.active[V.cid]&&!V.min);
+async function checkVersion(force){
+ if(!BUILD||NEWVER||(!force&&Date.now()-verAt<60000))return;verAt=Date.now();
+ try{const h=await (await fetch('/?ver='+Date.now(),{cache:'no-store'})).text(),m=h.match(/\/assets\/index-[\w-]+\.js/);if(m&&m[0]!==BUILD){NEWVER=true;applyUpdate()}}catch(e){}
+}
+async function applyUpdate(){
+ if(!NEWVER)return;
+ if(safeToReload()){try{if(ME&&ME.role==='trainer')await sync()}catch(e){}save();location.reload();return}
+ render();
+}
+const updBar=()=>NEWVER?`<button class="updbar" data-a="doUpdate">${ic('download',16)} גרסה חדשה של האפליקציה מוכנה · לחצו לעדכון</button>`:'';
 async function refresh(){
  if(!ME||refreshing)return;refreshing=true;
  try{if(ME.role==='trainer')await sync();await loadActivity();if(ME.role==='trainer'){autoDrafts();if(!dirty())snapshot()}else flush();if(!typing()&&!V.modal)render()}
@@ -1419,7 +1434,10 @@ async function boot(){
  render();
 }
 SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){V={scr:'newpw'};render()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else{refresh();pushCheck()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else{if(NEWVER)applyUpdate();else checkVersion(true);refresh();pushCheck()}});
+// while open: check for a new version and fresh data every few minutes
+setInterval(()=>{if(document.hidden)return;checkVersion();if(ME&&!typing()&&!V.modal)refresh()},120000);
+setTimeout(()=>checkVersion(true),15000);
 window.addEventListener('online',()=>{flush();refresh()});
 // photo viewer: swipe and keyboard
 let phX=null;
