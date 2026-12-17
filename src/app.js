@@ -172,7 +172,7 @@ const IP={
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  play:'<path d="M8 5v14l11-7Z" fill="currentColor"/>',
  flame:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8Z"/>',
- list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+ download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
  chat:'<path d="M4 5h16v11H9l-5 4Z"/>',
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
  send:'<path d="M20 4 3 11l7 2.5L12.5 21Z"/><path d="M20 4 10 13.5"/>',
@@ -339,7 +339,26 @@ function genDraft(c){
 const cks=cid=>S.checkins.filter(k=>k.cid===cid).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.t-b.t);
 const dlong=ds=>new Date(ds+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'2-digit'});
 const daysSince=ds=>Math.floor((Date.now()-new Date(ds+'T12:00').getTime())/864e5);
-const pimg=(key,l)=>`<figure>${key?`<img data-pk="${esc(key)}" alt="${esc(l)}">`:'<div class="noimg">אין תמונה</div>'}<figcaption>${esc(l)}</figcaption></figure>`;
+const pimg=(key,l)=>`<figure>${key?`<button class="phbtn" data-a="viewPh" data-k="${esc(key)}" aria-label="פתיחת התמונה: ${esc(l)}"><img data-pk="${esc(key)}" alt="${esc(l)}"></button>`:'<div class="noimg">אין תמונה</div>'}<figcaption>${esc(l)}</figcaption></figure>`;
+// all weigh-in photos of a client, newest weigh-in first, in front/side/back/scale order
+function phList(cid){return cks(cid).slice().reverse().flatMap(k=>PH.filter(([p])=>k.ph[p]).map(([p,l])=>({key:k.ph[p],label:l,date:k.date,pos:p,w:k.w})))}
+function phViewer(m){
+ const it=m.list[m.i];if(!it)return '';
+ return `<div class="phv" role="dialog" aria-modal="true" aria-label="תמונה מהשקילה">
+ <div class="phv-top"><button class="icon" data-a="closeModal" aria-label="סגירה">✕</button><span class="grow"><b>${esc(it.label)}</b> · ${dlong(it.date)}${it.w?` · ${esc(it.w)} ק״ג`:''}<span class="mut tiny0" style="display:block">${m.i+1} מתוך ${m.list.length}</span></span>
+ <button class="btn s" data-a="dlPh" aria-label="הורדת התמונה לטלפון">${ic('download',18)} הורדה</button></div>
+ <div class="phv-img" id="phvimg"><img data-pk="${esc(it.key)}" alt="${esc(it.label)} ${dlong(it.date)}"></div>
+ <div class="phv-nav"><button class="icon" data-a="phNav" data-v="-1" ${m.i===0?'disabled':''} aria-label="התמונה הקודמת">→</button><button class="icon" data-a="phNav" data-v="1" ${m.i===m.list.length-1?'disabled':''} aria-label="התמונה הבאה">←</button></div></div>`;
+}
+async function dlPhoto(it,cname){
+ try{
+  let u=IMG[it.key];if(!u){const r=await SB.storage.from('photos').createSignedUrl(it.key,300);if(r.error)throw r.error;u=r.data.signedUrl}
+  const blob=await (await fetch(u)).blob(),name=`${(cname||'שקילה').replace(/[^\p{L}\p{N} _-]/gu,'').trim()}-${it.date}-${it.pos}.jpg`;
+  const file=new File([blob],name,{type:blob.type||'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){try{await navigator.share({files:[file],title:name});return}catch(e){if(e&&e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('התמונה ירדה')
+ }catch(e){console.error(e);toast('לא הצלחנו להוריד את התמונה. נסו שוב')}
+}
 const sgn=x=>(x>0?'+':'')+x.toFixed(1);
 function ckCard(k,prev,isNew){
  const dl=prev?k.w-prev.w:null;
@@ -1068,6 +1087,7 @@ function cMe(c){return `<h2>${esc(c.name)}</h2>${pushCard(true)}${remCard(c)}<p 
 /* modal */
 function modal(){
  const m=V.modal;if(!m)return'';
+ if(m.k==='photo')return phViewer(m);
  const wrap=x=>`<div class="mod"><div class="mbox" role="dialog" aria-modal="true">${x}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  if(m.k==='invite'&&!m.code)return wrap(`<h3>הזמנת מתאמן חדש</h3><p class="mut">ייווצר קישור אישי. המתאמן ממלא שאלון ונכנס ישר לאפליקציה.</p><form data-f="inviteCreate"><label>שם המתאמן <span class="mut">(לא חובה)</span><input name="name"></label><button class="btn wide">יצירת קישור הזמנה</button></form>`);
  if(m.k==='invite'){const L=linkFor(m.code),inv=S.invites.find(i=>i.code===m.code);
@@ -1209,6 +1229,9 @@ const A={
  runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o);i>=0?a.splice(i,1):a.splice(0,a.length,o);save();render()},
  pushOn:()=>enablePush(),
+ viewPh:d=>{const c=curC();if(!c)return;const list=phList(c.id);let i=list.findIndex(x=>x.key===d.k);if(i<0){list.unshift({key:d.k,label:'תמונה',date:today(),pos:'photo',w:''});i=0}V.modal={k:'photo',list,i};render()},
+ phNav:d=>{const m=V.modal;if(!m||m.k!=='photo')return;m.i=Math.min(m.list.length-1,Math.max(0,m.i+(+d.v)));render()},
+ dlPh:()=>{const m=V.modal;if(m&&m.k==='photo'){const c=curC();dlPhoto(m.list[m.i],c&&c.name)}},
  prOpen:d=>{V.prOpen=V.prOpen===d.id?null:d.id;render()},
  openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.msgDraft='';V.scrollEnd=true;render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
@@ -1388,5 +1411,11 @@ async function boot(){
 SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){V={scr:'newpw'};render()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else{refresh();pushCheck()}});
 window.addEventListener('online',()=>{flush();refresh()});
+// photo viewer: swipe and keyboard
+let phX=null;
+document.addEventListener('touchstart',e=>{if(V.modal&&V.modal.k==='photo'&&e.target.closest('#phvimg'))phX=e.touches[0].clientX},{passive:true});
+document.addEventListener('touchend',e=>{if(phX==null)return;const dx=e.changedTouches[0].clientX-phX;phX=null;if(Math.abs(dx)>50)A.phNav({v:dx>0?1:-1})});
+document.addEventListener('keydown',e=>{if(!(V.modal&&V.modal.k==='photo'))return;if(e.key==='Escape'){V.modal=null;render()}else if(e.key==='ArrowLeft')A.phNav({v:1});else if(e.key==='ArrowRight')A.phNav({v:-1})});
 boot();
 }
+

@@ -338,3 +338,12 @@ body::before{opacity:.045}
 .gdef{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-top:10px}
 .gdef .meter{background:color-mix(in srgb,var(--ink) 12%,transparent)}.gdef .meter i{background:var(--ok)}.gdef .meter i.sur{background:var(--carb)}
 .gdef b{font-size:15px;color:var(--ok)}.gdef b.sur{color:var(--carb)}.gdef b small{color:var(--mut);font-weight:600}
+/* weigh-in photo viewer */
+.phbtn{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:inherit}.phbtn img{display:block}
+.phv{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;color:#fff}
+.phv-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(#000c,#0000)}
+.phv-top .icon{width:42px;height:42px;border-radius:50%;background:#ffffff1f;color:#fff}.phv-top .mut{color:#fffa}
+.phv-img{flex:1;display:grid;place-items:center;overflow:hidden;touch-action:pan-y}
+.phv-img img{max-width:100%;max-height:100%;object-fit:contain}
+.phv-nav{display:flex;justify-content:space-between;padding:10px 16px calc(14px + env(safe-area-inset-bottom))}
+.phv-nav .icon{width:50px;height:50px;border-radius:50%;background:#ffffff1f;color:#fff;font-size:20px}.phv-nav .icon:disabled{opacity:.25}
