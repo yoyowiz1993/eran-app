@@ -41,7 +41,7 @@ const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||''});
 const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,items:Array.isArray(r.items)?r.items:[]});
-const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{}});
+const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,media:r.media_path||'',mk:r.media_kind||'',rep:r.reply_to||null,ref:r.ref&&typeof r.ref==='object'?r.ref:null,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{}});
 const mapK=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),w:+r.weight,ph:r.photos||{}});
 const mapN=r=>({id:r.id,cid:r.client_id,type:r.type,ref:r.ref,t:ts(r.created_at),read:r.read,text:r.text});
 const mapI=r=>({code:r.code,name:r.name,t:ts(r.created_at),used:!!r.used_by});
@@ -146,8 +146,10 @@ async function signAll(bucket,paths,cache){
 }
 async function hydrate(){
  const imgs=[...app.querySelectorAll('img[data-pk]')],vids=[...app.querySelectorAll('video[data-vk]')];
- const auds=[...app.querySelectorAll('audio[data-ak]')],avs=[...app.querySelectorAll('img[data-av]')];
- try{await Promise.all([signAll('photos',imgs.map(i=>i.dataset.pk),IMG),signAll('videos',vids.map(v=>v.dataset.vk),VURL),signAll('voice',auds.map(a=>a.dataset.ak),AURL),signAll('avatars',avs.map(a=>a.dataset.av),AVU)])}catch(e){}
+ const auds=[...app.querySelectorAll('audio[data-ak]')],avs=[...app.querySelectorAll('img[data-av]')],cis=[...app.querySelectorAll('img[data-ck]')],cvs=[...app.querySelectorAll('video[data-cv]')];
+ try{await Promise.all([signAll('photos',imgs.map(i=>i.dataset.pk),IMG),signAll('videos',vids.map(v=>v.dataset.vk),VURL),signAll('voice',auds.map(a=>a.dataset.ak),AURL),signAll('avatars',avs.map(a=>a.dataset.av),AVU),signAll('chat',cis.map(a=>a.dataset.ck),IMG),signAll('chat',cvs.map(a=>a.dataset.cv),VURL)])}catch(e){}
+ for(const im of cis){const u=IMG[im.dataset.ck];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
+ for(const v of cvs){const u=VURL[v.dataset.cv];if(u){if(v.src!==u)v.src=u}else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
  for(const a of avs){const u=AVU[a.dataset.av];if(u)a.src=u;else a.closest('.av')&&a.closest('.av').classList.add('noav')}
  for(const a of auds){const u=AURL[a.dataset.ak];if(u)a.src=u}
  for(const im of imgs){const k=im.dataset.pk,u=k.startsWith('data:')?k:IMG[k];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
@@ -365,15 +367,15 @@ const pimg=(key,l)=>`<figure>${key?`<button class="phbtn" data-a="viewPh" data-k
 function phList(cid){return cks(cid).slice().reverse().flatMap(k=>PH.filter(([p])=>k.ph[p]).map(([p,l])=>({key:k.ph[p],label:l,date:k.date,pos:p,w:k.w})))}
 function phViewer(m){
  const it=m.list[m.i];if(!it)return '';
- return `<div class="phv" role="dialog" aria-modal="true" aria-label="תמונה מהשקילה">
+ return `<div class="phv" role="dialog" aria-modal="true" aria-label="${it.b==='chat'?'תמונה מהצ׳אט':'תמונה מהשקילה'}">
  <div class="phv-top"><button class="icon" data-a="closeModal" aria-label="סגירה">✕</button><span class="grow"><b>${esc(it.label)}</b> · ${dlong(it.date)}${it.w?` · ${esc(it.w)} ק״ג`:''}<span class="mut tiny0" style="display:block">${m.i+1} מתוך ${m.list.length}</span></span>
  <button class="btn s" data-a="dlPh" aria-label="הורדת התמונה לטלפון">${ic('download',18)} הורדה</button></div>
- <div class="phv-img" id="phvimg"><img data-pk="${esc(it.key)}" alt="${esc(it.label)} ${dlong(it.date)}"></div>
+ <div class="phv-img" id="phvimg"><img ${it.b==='chat'?'data-ck':'data-pk'}="${esc(it.key)}" alt="${esc(it.label)} ${dlong(it.date)}"></div>
  <div class="phv-nav"><button class="icon" data-a="phNav" data-v="-1" ${m.i===0?'disabled':''} aria-label="התמונה הקודמת">→</button><button class="icon" data-a="phNav" data-v="1" ${m.i===m.list.length-1?'disabled':''} aria-label="התמונה הבאה">←</button></div></div>`;
 }
 async function dlPhoto(it,cname){
  try{
-  let u=IMG[it.key];if(!u){const r=await SB.storage.from('photos').createSignedUrl(it.key,300);if(r.error)throw r.error;u=r.data.signedUrl}
+  let u=IMG[it.key];if(!u){const r=await SB.storage.from(it.b||'photos').createSignedUrl(it.key,300);if(r.error)throw r.error;u=r.data.signedUrl}
   const blob=await (await fetch(u)).blob(),name=`${(cname||'שקילה').replace(/[^\p{L}\p{N} _-]/gu,'').trim()}-${it.date}-${it.pos}.jpg`;
   const file=new File([blob],name,{type:blob.type||'image/jpeg'});
   if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){try{await navigator.share({files:[file],title:name});return}catch(e){if(e&&e.name==='AbortError')return}}
@@ -385,7 +387,7 @@ function ckCard(k,prev,isNew){
  const dl=prev?k.w-prev.w:null;
  return `<div class="card log ${isNew?'new':''}"><div class="row"><b class="grow">שקילה · ${dlong(k.date)}</b>${isNew?'<span class="badge">חדש</span>':''}</div>
  <div class="row"><span class="wbig">${esc(k.w)} ק״ג</span>${dl!=null?`<span class="mut" dir="ltr">${sgn(dl)}</span>`:''}</div>
- <div class="thumbs">${PH.map(([p,l])=>pimg(k.ph[p],l)).join('')}</div></div>`;
+ <div class="thumbs">${PH.map(([p,l])=>pimg(k.ph[p],l)).join('')}</div>${ME&&ME.role==='client'?`<button class="lnk" data-a="ask" data-k="checkin" data-id="${k.id}">${ic('chat',16)} שאלה לערן על השקילה</button>`:''}</div>`;
 }
 function chart(ks){
  const W=600,H=230,pl=48,pr=20,pt=30,pb=36;
@@ -824,7 +826,7 @@ function restOv(){
 }
 function sumOv(){
  const m=V.sum;if(!m)return'';
- return `<div class="ov sum" role="dialog" aria-label="סיכום אימון"><div class="trophy">${ic('flame',48)}</div><h1 class="h1">כל הכבוד!</h1><p>${esc(m.name)} · נשלח לערן</p><div class="sgrid"><div><b class="num">${m.min}</b>דקות</div><div><b class="num">${m.sets}</b>סטים</div><div><b class="num">${m.vol.toLocaleString('he-IL')}</b>ק״ג נפח</div></div>${m.prs&&m.prs.length?`<div class="prnew"><b>${ic('flame',18)} ${m.prs.length===1?'שיא אישי חדש!':m.prs.length+' שיאים אישיים חדשים!'}</b>${m.prs.map(x=>`<div>${esc(x.name)} · <span>${setTxt(x.set)}</span></div>`).join('')}</div>`:''}<button class="btn wide" style="max-width:380px" data-a="sumClose">סגירה</button></div>`;
+ return `<div class="ov sum" role="dialog" aria-label="סיכום אימון"><div class="trophy">${ic('flame',48)}</div><h1 class="h1">כל הכבוד!</h1><p>${esc(m.name)} · נשלח לערן</p><div class="sgrid"><div><b class="num">${m.min}</b>דקות</div><div><b class="num">${m.sets}</b>סטים</div><div><b class="num">${m.vol.toLocaleString('he-IL')}</b>ק״ג נפח</div></div>${m.prs&&m.prs.length?`<div class="prnew"><b>${ic('flame',18)} ${m.prs.length===1?'שיא אישי חדש!':m.prs.length+' שיאים אישיים חדשים!'}</b>${m.prs.map(x=>`<div>${esc(x.name)} · <span>${setTxt(x.set)}</span></div>`).join('')}</div>`:''}${m.lid?`<button class="btn g wide" style="max-width:380px" data-a="ask" data-k="workout" data-id="${m.lid}">${ic('chat',18)} שאלה או הערה לערן על האימון</button>`:''}<button class="btn wide" style="max-width:380px" data-a="sumClose">סגירה</button></div>`;
 }
 
 /* client home */
@@ -972,9 +974,9 @@ function reactRow(m){const vs=Object.values(m.re||{});if(!vs.length)return '';co
  return `<button class="reacts" data-a="reactOpen" data-id="${m.id}" aria-label="תגובות: ${Object.keys(g).join(' ')}">${Object.entries(g).map(([e,n])=>`<span class="${e===mine?'mine':''}">${e}${n>1?`<small>${n}</small>`:''}</span>`).join('')}</button>`}
 function reactSheet(m){const msg=S.msgs.find(x=>x.id===m.id);if(!msg)return '';const mine=(msg.re||{})[ME.id];
  return `<div class="mod sheet"><button class="mbg" data-a="closeModal" aria-label="סגירה" tabindex="-1"></button><div class="mbox rsheet" role="dialog" aria-modal="true" aria-label="תגובה להודעה">
- <p class="rprev">${msg.audio?'🎤 הודעה קולית':esc(msg.body.slice(0,120))}</p>
+ <p class="rprev">${esc(msgPrev(msg).slice(0,120))}</p>
  <div class="emos">${EMO.map(e=>`<button class="${e===mine?'on':''}" data-a="react" data-e="${e}" aria-label="תגובה ${e}${e===mine?' (לחיצה מסירה)':''}">${e}</button>`).join('')}</div>
- ${msg.body?`<button class="btn g wide" data-a="copyMsg">העתקת הטקסט</button>`:''}${mine?`<button class="lnk" data-a="react" data-e="${mine}">הסרת התגובה שלי</button>`:''}</div></div>`}
+ <button class="btn wide" data-a="replyTo">↩︎ תשובה להודעה</button>${msg.body?`<button class="btn g wide" data-a="copyMsg">העתקת הטקסט</button>`:''}${mine?`<button class="lnk" data-a="react" data-e="${mine}">הסרת התגובה שלי</button>`:''}</div></div>`}
 async function setReact(id,emoji){
  const m=S.msgs.find(x=>x.id===id);if(!m||m.pending)return;
  const prev=(m.re||{})[ME.id],next=prev===emoji?null:emoji;m.re={...(m.re||{})};if(next)m.re[ME.id]=next;else delete m.re[ME.id];
@@ -982,37 +984,77 @@ async function setReact(id,emoji){
  const r=await SB.rpc('react_msg',{p_id:id,p_emoji:next});
  if(r.error){console.error(r.error);if(prev)m.re[ME.id]=prev;else delete m.re[ME.id];render();toast('התגובה לא נשמרה. נסו שוב')}
 }
+const msgPrev=m=>m.audio?'🎤 הודעה קולית':m.mk==='image'?'📷 תמונה'+(m.body?' · '+m.body:''):m.mk==='video'?'🎥 סרטון'+(m.body?' · '+m.body:''):m.ref?'📎 '+(m.ref.t||'')+(m.body?' · '+m.body:''):m.body;
+const whoName=(uid,cid)=>uid===ME.id?'את/ה':uid===cid?first((cl(cid)||{}).name||'מתאמן'):'ערן';
+const refIcon=k=>k==='meal'?'🍽️':k==='workout'?'🏋️':k==='checkin'?'⚖️':'📎';
+const refCard=(r,act)=>`<${act?`button class="refc" ${act}`:'div class="refc"'}><span class="ri">${refIcon(r.k)}</span><span class="grow"><b>${esc(r.t||'')}</b>${r.s?`<small>${esc(r.s)}</small>`:''}</span></${act?'button':'div'}>`;
+const QR_DEF=['כל הכבוד! 💪','תעלה משקל באימון הבא','מעולה, ממשיכים ככה 🔥','שלח לי סרטון של הסט הבא','קיבלתי, אחזור אליך בהמשך היום','תזכורת: שקילה ותמונות מחר בבוקר'];
+const qrList=()=>S.qr&&S.qr.length?S.qr.map(x=>x.body):QR_DEF;
+function chatExtra(cid){
+ const r=V.reply&&S.msgs.find(x=>x.id===V.reply),P=V.pend,ref=V.chatRef;
+ let h='';
+ if(r)h+=`<div class="cx"><span class="qbar"></span><span class="grow"><b>תשובה ל${r.from===ME.id?'הודעה שלך':whoName(r.from,cid)}</b><small class="ell">${esc(msgPrev(r).slice(0,90))}</small></span><button class="icon" data-a="replyX" aria-label="ביטול התשובה">✕</button></div>`;
+ if(P)h+=`<div class="cx">${P.kind==='image'?`<img class="cxth" src="${P.url}" alt="תמונה לשליחה">`:`<video class="cxth" src="${P.url}" muted playsinline></video>`}<span class="grow"><b>${P.kind==='image'?'תמונה':'סרטון'} מוכנ${P.kind==='image'?'ה':''} לשליחה</b><small>אפשר להוסיף טקסט ולשלוח</small></span><button class="icon" data-a="pendX" aria-label="הסרה">✕</button></div>`;
+ if(ref)h+=`<div class="cx">${refCard(ref)}<button class="icon" data-a="refX" aria-label="הסרה">✕</button></div>`;
+ if(V.qrOpen&&ME.role==='trainer')h+=`<div class="cx qrp"><div class="qrs">${qrList().map((t,i)=>`<button class="chip" data-a="qrSend" data-i="${i}">${esc(t)}</button>`).join('')}</div><button class="lnk small" data-a="qrEdit">עריכת התשובות המהירות</button></div>`;
+ return h?`<div class="cxw">${h}</div>`:'';
+}
 function chatThread(cid,title){
  const ms=msgsOf(cid);let last='';
  const rows=ms.map(m=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
   const prevM=ms[ms.indexOf(m)-1],grpStart=!me&&(!prevM||prevM.from!==m.from||sep);
-  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${m.pending?' pend':''}" data-mid="${m.id}">${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div>${reactRow(m)}</div></div>`}).join('');
+  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${m.pending?' pend':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=S.msgs.find(x=>x.id===m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה"></button>`:m.mk==='video'?`<video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>`:''}${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div>${reactRow(m)}</div></div>`}).join('');
  const other=ME.role==='trainer'?cid:trainerId(),oname=ME.role==='trainer'?(cl(cid)||{}).name:'ערן';
- return `<div class="chat"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
- <div class="composer">${REC?`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i>מקליט <b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`
- :`<textarea id="msgtxt" rows="1" maxlength="2000" placeholder="הודעה…" aria-label="הודעה">${esc(V.msgDraft||'')}</textarea><button class="icon mic" data-a="recStart" aria-label="הקלטת הודעה קולית">${ic('mic',22)}</button><button class="icon snd" data-a="sendMsg" aria-label="שליחה">${ic('send',22)}</button>`}</div>`;
+ return `<div class="chat${(V.reply||V.pend||V.chatRef||V.qrOpen)?' hasx':''}"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
+ <div class="composer">${REC?'':chatExtra(cid)}${REC?`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i>מקליט <b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`
+ :`<label class="icon att" aria-label="צירוף תמונה או סרטון">${ic('camera',22)}<input type="file" accept="image/*,video/*" hidden data-ch="chatFile"></label>${ME.role==='trainer'?`<button class="icon qrb${V.qrOpen?' on':''}" data-a="qrToggle" aria-label="תשובות מהירות">⚡</button>`:''}<textarea id="msgtxt" rows="1" maxlength="2000" placeholder="${V.pend?'הוספת כיתוב…':'הודעה…'}" aria-label="הודעה">${esc(V.msgDraft||'')}</textarea><button class="icon mic" data-a="recStart" aria-label="הקלטת הודעה קולית">${ic('mic',22)}</button><button class="icon snd" data-a="sendMsg" aria-label="שליחה">${ic('send',22)}</button>`}</div>`;
 }
 function cChat(c){markRead(c.id);return chatThread(c.id,'צ׳אט עם ערן')}
 function tChat(){
  if(V.chat){const c=cl(V.chat);if(c){markRead(c.id);return `<button class="back" data-a="chatBack">→ כל השיחות</button>`+chatThread(c.id,esc(c.name))}}
  const list=S.clients.map(c=>{const ms=msgsOf(c.id),l=ms[ms.length-1];return {c,l,u:unreadMsgs(c.id)}}).sort((a,b)=>(b.l?b.l.t:0)-(a.l?a.l.t:0));
- return `<h2>הודעות</h2>${list.map(({c,l,u})=>`<button class="card row crow" data-a="openChat" data-id="${c.id}">${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b><span class="mut ell">${l?(l.from===ME.id?'את/ה: ':'')+(l.audio?'🎤 הודעה קולית':esc(l.body)):'אין הודעות עדיין'}</span></span>${u?`<i class="badge">${u}</i>`:l?`<span class="mut tiny0">${hm(l.t)}</span>`:''}</button>`).join('')||'<p class="empty">עדיין אין מתאמנים.</p>'}`;
+ return `<h2>הודעות</h2>${list.map(({c,l,u})=>`<button class="card row crow" data-a="openChat" data-id="${c.id}">${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b><span class="mut ell">${l?(l.from===ME.id?'את/ה: ':'')+esc(msgPrev(l)):'אין הודעות עדיין'}</span></span>${u?`<i class="badge">${u}</i>`:l?`<span class="mut tiny0">${hm(l.t)}</span>`:''}</button>`).join('')||'<p class="empty">עדיין אין מתאמנים.</p>'}`;
 }
 let readT=null;
 function markRead(cid){const mine=S.msgs.filter(m=>m.cid===cid&&m.from!==ME.id&&!m.read);if(!mine.length||document.hidden)return;mine.forEach(m=>m.read=true);clearTimeout(readT);readT=setTimeout(()=>SB.rpc('mark_msgs_read',{p_client:cid}).then(()=>{},()=>{}),400)}
 const chatCid=()=>ME.role==='trainer'?V.chat:ME.id;
 async function postMsg(body,voice){
- const cid=chatCid();if(!cid)return;const id=newId();
- const m={id,cid,from:ME.id,body,audio:'',dur:voice?voice.dur:0,t:Date.now(),read:false,pending:true};
+ const cid=chatCid();if(!cid)return;const id=newId(),P=voice?null:V.pend,ref=voice?null:V.chatRef,rep=V.reply||null;
+ const m={id,cid,from:ME.id,body,audio:'',dur:voice?voice.dur:0,t:Date.now(),read:false,pending:true,media:'',mk:'',rep,ref:ref||null,re:{}};
  if(voice){const ext=/mp4|aac|m4a/.test(voice.type)?'m4a':/ogg/.test(voice.type)?'ogg':'webm';m.audio=`${cid}/${id}.${ext}`;AURL[m.audio]=URL.createObjectURL(voice.blob)}
+ if(P){m.mk=P.kind;m.media=`${cid}/${id}.${P.ext}`;(P.kind==='image'?IMG:VURL)[m.media]=P.url}
+ V.reply=null;if(!voice){V.pend=null;V.chatRef=null}
  S.msgs.push(m);V.scrollEnd=true;render();
  try{
   if(voice){const up=await SB.storage.from('voice').upload(m.audio,voice.blob,{contentType:voice.type.split(';')[0]||'audio/webm'});if(up.error)throw up.error}
-  const r=await SB.from('messages').insert({id,client_id:cid,body,audio_path:m.audio||null,dur:m.dur||null});if(r.error&&r.error.code!=='23505')throw r.error;
+  if(P){V.upl=id;const up=await SB.storage.from('chat').upload(m.media,P.blob,{contentType:P.type});V.upl=null;if(up.error)throw up.error}
+  const r=await SB.from('messages').insert({id,client_id:cid,body,audio_path:m.audio||null,dur:m.dur||null,media_path:m.media||null,media_kind:m.mk||null,reply_to:rep,ref:ref||null});if(r.error&&r.error.code!=='23505')throw r.error;
   m.pending=false;
- }catch(e){console.error(e);S.msgs=S.msgs.filter(x=>x!==m);if(!voice)V.msgDraft=body;toast('ההודעה לא נשלחה. בדקו את החיבור ונסו שוב')}
+ }catch(e){console.error(e);V.upl=null;S.msgs=S.msgs.filter(x=>x!==m);if(!voice){V.msgDraft=body;if(P)V.pend=P;if(ref)V.chatRef=ref}V.reply=rep;toast(P&&P.kind==='video'?'הסרטון לא נשלח. בדקו את החיבור ונסו שוב':'ההודעה לא נשלחה. בדקו את החיבור ונסו שוב')}
  render();
 }
+function chatPhoto(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(b=>b?res(b):rej(),'image/jpeg',.82)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+async function pickChatFile(file){
+ if(!file)return;const vid=/^video\//.test(file.type),img=/^image\//.test(file.type);
+ if(!vid&&!img)return toast('אפשר לשלוח רק תמונה או סרטון');
+ if(V.pend)URL.revokeObjectURL(V.pend.url);
+ if(img){try{const b=await chatPhoto(file);V.pend={kind:'image',blob:b,type:'image/jpeg',ext:'jpg',url:URL.createObjectURL(b)}}catch(e){return toast('לא הצלחנו לפתוח את התמונה')}}
+ else{if(file.size>50*1024*1024)return toast('הסרטון גדול מדי (עד 50MB). נסו סרטון קצר יותר');const t=file.type==='video/quicktime'?'video/quicktime':/webm/.test(file.type)?'video/webm':'video/mp4';V.pend={kind:'video',blob:file,type:t,ext:t==='video/quicktime'?'mov':t==='video/webm'?'webm':'mp4',url:URL.createObjectURL(file)}}
+ const ta=document.getElementById('msgtxt');if(ta)V.msgDraft=ta.value;render();const t2=document.getElementById('msgtxt');if(t2)t2.focus();
+}
+// share a meal / workout / weigh-in into the chat
+function refFor(k,id){
+ if(k==='meal'){const l=S.mlogs.find(x=>x.id===id);if(!l)return null;return {k,id,t:'ארוחה: '+l.mealName,s:`${dlong(l.date)} · ${hm(l.t)}${l.picks._m?` · ${nf(l.picks._m.kcal)} קק״ל`:''}`}}
+ if(k==='workout'){const l=S.wlogs.find(x=>x.id===id);if(!l)return null;const n=l.entries.reduce((a,e)=>a+e.sets.length,0);return {k,id,t:'אימון: '+l.planName,s:`${dlong(today(l.end))} · ${Math.max(1,Math.round((l.end-l.start)/60000))} דק׳ · ${n} סטים`}}
+ if(k==='checkin'){const x=S.checkins.find(c=>c.id===id);if(!x)return null;return {k,id,t:'שקילה · '+dlong(x.date),s:`${x.w} ק״ג`}}
+ return null;
+}
+function askEran(k,id){const r=refFor(k,id);if(!r)return toast('לא מצאנו את הדיווח');V.chatRef=r;V.sum=null;V.modal=null;go({tab:'chat'});V.scrollEnd=true;render();setTimeout(()=>{const t=document.getElementById('msgtxt');if(t)t.focus()},50)}
+async function loadQr(){if(ME.role!=='trainer')return;const r=await SB.from('quick_replies').select('id,body,pos').order('pos');if(!r.error){S.qr=r.data||[];S.qrLoaded=true;render()}}
+async function qrSeed(){if(S.qr&&S.qr.length||!S.qrLoaded)return;const rows=QR_DEF.map((body,pos)=>({id:newId(),body,pos}));const r=await SB.from('quick_replies').insert(rows);if(!r.error)S.qr=rows}
+function qrSheet(){return `<div class="mod sheet"><button class="mbg" data-a="closeModal" aria-label="סגירה" tabindex="-1"></button><div class="mbox" role="dialog" aria-modal="true" aria-label="תשובות מהירות"><h3>תשובות מהירות</h3><p class="mut">לחיצה על ⚡ בצ׳אט שולחת אחת מהן מיד.</p>
+ ${qrList().map((t,i)=>`<div class="row qrrow"><span class="grow">${esc(t)}</span><button class="icon" data-a="qrDel" data-i="${i}" aria-label="מחיקה">✕</button></div>`).join('')}
+ <form class="addf" data-f="qrAdd"><input name="t" maxlength="300" placeholder="תשובה חדשה…" required aria-label="תשובה חדשה"><button class="btn s">הוספה</button></form><button class="btn g wide" data-a="closeModal">סיום</button></div></div>`}
 async function recStart(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return toast('הדפדפן הזה לא תומך בהקלטה');
  try{
@@ -1119,7 +1161,7 @@ function cMeals(c){
   ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${pickN(m,k)>1?`<span class="pickc ${d.picks[k].length>=pickN(m,k)?'ok':''}">בחרו ${pickN(m,k)} · ${d.picks[k].length}/${pickN(m,k)}</span>`:''}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
   ${(()=>{const v=picksMac(m,d.picks);return v?`<p class="msum">בארוחה הזו: <b>${nf(v.kcal)} קק״ל</b> · חלבון ${Math.round(v.p)} · פחמימה ${Math.round(v.c)} · שומן ${Math.round(v.f)} ג׳</p>`:''})()}
   <div class="photo">${d.photo?`<img src="${esc(d.photo)}" alt="תמונת הארוחה"><button class="lnk" data-a="rmPhoto" data-m="${m.id}">הסרת התמונה</button>`:`<label class="btn g upl">צילום או העלאת תמונה של הארוחה<input type="file" accept="image/*" hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
-  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
+  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן על הארוחה</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
 }
 function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
@@ -1128,6 +1170,7 @@ function modal(){
  const m=V.modal;if(!m)return'';
  if(m.k==='photo')return phViewer(m);
  if(m.k==='react')return reactSheet(m);
+ if(m.k==='qr')return qrSheet();
  if(m.k==='me')return `<div class="mod"><div class="mbox" role="dialog" aria-modal="true"><h3>הפרופיל שלי</h3>${meCard()}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  const wrap=x=>`<div class="mod"><div class="mbox" role="dialog" aria-modal="true">${x}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  if(m.k==='invite'&&!m.code)return wrap(`<h3>הזמנת מתאמן חדש</h3><p class="mut">ייווצר קישור אישי. המתאמן ממלא שאלון ונכנס ישר לאפליקציה.</p><form data-f="inviteCreate"><label>שם המתאמן <span class="mut">(לא חובה)</span><input name="name"></label><button class="btn wide">יצירת קישור הזמנה</button></form>`);
@@ -1259,7 +1302,7 @@ const A={
   const l={id:newId(),cid:c.id,plan:run.plan,planName:p.name,start:run.start,end:Date.now(),entries};
   S.wlogs.push(l);put('workout_logs',{id:l.id,client_id:c.id,plan_id:l.plan,plan_name:l.planName,started_at:new Date(l.start).toISOString(),ended_at:new Date(l.end).toISOString(),entries});notify(c.id,'workout',l.id,`${c.name} · סיום אימון: ${p.name} (${n}/${tot} סטים)${prs.length?` · ${prs.length===1?'שיא אישי חדש':prs.length+' שיאים אישיים חדשים'} 🏆`:''}`);
   const vol=Math.round(entries.reduce((a,e)=>a+e.sets.reduce((b,x)=>b+(+x.w||0)*(+x.r||0),0),0));
-  V.sum={name:p.name,min:Math.max(1,Math.round(runSecs(run)/60)),sets:n,vol,prs};V.min=false;
+  V.sum={lid:l.id,name:p.name,min:Math.max(1,Math.round(runSecs(run)/60)),sets:n,vol,prs};V.min=false;
   delete S.active[c.id];V.rest=null;V.exOpen=null;save();render();window.scrollTo(0,0);cheer('האימון נשלח לערן');
  },
  cancelRun:()=>ask('לבטל את האימון? הסטים שסומנו לא יישמרו.',()=>{delete S.active[V.cid];V.rest=null;V.min=false},'כן, לבטל'),
@@ -1290,8 +1333,19 @@ const A={
  prOpen:d=>{V.prOpen=V.prOpen===d.id?null:d.id;render()},
  openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.msgDraft='';V.scrollEnd=true;render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
- sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body)return;V.msgDraft='';postMsg(body)},
- recStart:()=>recStart(),recSend:()=>recStop(true),recCancel:()=>recStop(false),
+ sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(V.upl)return toast('רגע, הקובץ הקודם עוד עולה');V.msgDraft='';postMsg(body)},
+ replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
+ replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
+ jumpMsg:d=>{const el=document.getElementById('msg-'+d.id);if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
+ viewChat:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m)return;const list=msgsOf(m.cid).filter(x=>x.mk==='image'&&x.media&&!x.pending).map(x=>({key:x.media,label:'תמונה מהצ׳אט',date:today(x.t),pos:'chat',w:'',b:'chat'}));let i=list.findIndex(x=>x.key===m.media);if(i<0){list.push({key:m.media,label:'תמונה מהצ׳אט',date:today(m.t),pos:'chat',w:'',b:'chat'});i=list.length-1}V.modal={k:'photo',list,i};render()},
+ openRef:d=>{const m=S.msgs.find(x=>x.id===d.id),r=m&&m.ref;if(!r)return;if(ME.role==='trainer'){go({cid:m.cid,ctab:r.k==='checkin'?'progress':'log'})}else go({tab:r.k==='checkin'?'progress':r.k==='meal'?'meals':'home'})},
+ ask:d=>askEran(d.k,d.id),
+ qrToggle:()=>{const t=document.getElementById('msgtxt');if(t)V.msgDraft=t.value;V.qrOpen=!V.qrOpen;render()},
+ qrSend:d=>{const t=qrList()[+d.i];if(!t)return;V.qrOpen=false;postMsg(t)},
+ qrEdit:()=>{V.qrOpen=false;V.modal={k:'qr'};render()},
+ qrDel:async d=>{await qrSeed();const x=S.qr[+d.i];if(!x)return;S.qr.splice(+d.i,1);render();const r=await SB.from('quick_replies').delete().eq('id',x.id);if(r.error){toast('לא נשמר. נסו שוב');loadQr()}},
+ recStart:()=>recStart(),
+recSend:()=>recStop(true),recCancel:()=>recStop(false),
  delAct:d=>{const c=curC(),a=actDay(c.id);if(!a)return;saveAct(c,{items:a.items.filter((x,i)=>i!==+d.i)})},
  rmPhoto:d=>{draft(V.cid,d.m).photo='';save();render()},
  sendMeal:async d=>{
@@ -1322,6 +1376,7 @@ function prevW(cid,pid,eid,si){
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,720/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.72))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
 const CH={
+ chatFile:(d,el)=>{const f=el.files&&el.files[0];el.value='';pickChatFile(f)},
  avatar:(d,el)=>{const f=el.files&&el.files[0];el.value='';if(f)setAvatar(f)},
  planName:(d,el)=>{plan(tgt(),d.p).name=el.value.trim()||'תוכנית ללא שם';save()},
  item:(d,el)=>{plan(tgt(),d.p).items[+d.i][d.k]=Math.max(0,+el.value||0);save()},
@@ -1349,6 +1404,7 @@ const CH={
  photo:async(d,el)=>{const f=el.files&&el.files[0];if(!f)return;try{draft(V.cid,d.m).photo=await shrink(f);save();render()}catch(e){toast('לא הצלחנו לקרוא את התמונה')}}
 };
 const F={
+ qrAdd:async(d,fd)=>{const t=String(fd.get('t')||'').trim();if(!t)return;await qrSeed();const row={id:newId(),body:t,pos:(S.qr||[]).length};S.qr=(S.qr||[]).concat([row]);render();const r=await SB.from('quick_replies').insert(row);if(r.error){toast('לא נשמר. נסו שוב');loadQr()}},
  prefs:(d,fd)=>{const c=curC(),row={client_id:c.id,weigh_day:+fd.get('weigh_day'),weigh_hour:+fd.get('weigh_hour'),workout_days:fd.getAll('wd').map(Number),workout_hour:+fd.get('workout_hour'),meal_hour:+fd.get('meal_hour'),on_weigh:fd.get('on_weigh')==='1',on_workout:fd.get('on_workout')==='1',on_meal:fd.get('on_meal')==='1',on_weekly:fd.get('on_weekly')==='1',updated_at:new Date().toISOString()};
   S.prefs=S.prefs.filter(x=>x.client_id!==c.id).concat([row]);put('client_prefs',row,'client_id');save();render();cheer('התזכורות נשמרו')},
  steps:(d,fd)=>{const c=curC(),n=Math.round(+fd.get('steps')||0);if(n<0||n>100000)return toast('מספר צעדים לא תקין');saveAct(c,{steps:n});toast('הצעדים עודכנו')},
@@ -1469,7 +1525,7 @@ async function boot(){
  try{
   const p=must(await SB.from('profiles').select('*').eq('id',session.user.id).single());
   ME={id:p.id,role:p.role,name:p.name,email:session.user.email,avatar:p.avatar||''};
-  loadLocal();await loadBanks();await loadActivity();
+  loadLocal();await loadBanks();await loadActivity();loadQr();
   if(ME.role==='trainer'){snapshot();autoDrafts();subscribe();V={scr:'t',tab:'clients'}}
   else if(cl(ME.id)){V={scr:'c',cid:ME.id,tab:'home'};flush();subscribe();const r=S.active[ME.id];if(r){V.min=true;if(Date.now()-r.start>3*3600000)V.modal={k:'openRun'}}}
   else if(code){V={scr:'join',code,hasSession:true};return loadInvite(code)}
@@ -1489,7 +1545,11 @@ window.addEventListener('online',()=>{flush();refresh()});
 // chat: long-press (or right-click / double-tap) a message to react
 let lpT=null,lpXY=null,lastTap={id:null,t:0};
 app.addEventListener('pointerdown',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio,button'))return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpT=null;buzz(15);V.modal={k:'react',id:b.dataset.mid};render()},450)});
-app.addEventListener('pointermove',e=>{if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10){clearTimeout(lpT);lpT=null}});
+let swB=null;
+app.addEventListener('pointermove',e=>{if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10){clearTimeout(lpT);lpT=null}
+ if(!lpXY||e.pointerType==='mouse')return;const b=e.target.closest('.bub[data-mid]');const dx=e.clientX-lpXY[0],dy=e.clientY-lpXY[1];
+ if(!swB&&b&&dx>14&&Math.abs(dy)<12)swB=b;if(swB){const x=Math.max(0,Math.min(80,dx));swB.style.transform=`translateX(${x}px)`;swB.classList.toggle('swok',x>=60)}});
+['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,()=>{const b=swB;swB=null;lpXY=null;if(!b)return;const ok=b.classList.contains('swok');b.style.transform='';b.classList.remove('swok');if(ok&&!b.classList.contains('pend')){buzz(12);V.reply=b.dataset.mid;const t=document.getElementById('msgtxt');if(t)V.msgDraft=t.value;render();const t2=document.getElementById('msgtxt');if(t2)t2.focus()}},true));
 ['pointerup','pointercancel','scroll'].forEach(ev=>window.addEventListener(ev,()=>{clearTimeout(lpT);lpT=null},true));
 app.addEventListener('contextmenu',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio'))return;e.preventDefault();clearTimeout(lpT);lpT=null;V.modal={k:'react',id:b.dataset.mid};render()});
 app.addEventListener('dblclick',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio,button'))return;e.preventDefault();setReact(b.dataset.mid,'❤️')});
@@ -1497,7 +1557,7 @@ app.addEventListener('dblclick',e=>{const b=e.target.closest('.bub[data-mid]');i
 let phX=null;
 document.addEventListener('touchstart',e=>{if(V.modal&&V.modal.k==='photo'&&e.target.closest('#phvimg'))phX=e.touches[0].clientX},{passive:true});
 document.addEventListener('touchend',e=>{if(phX==null)return;const dx=e.changedTouches[0].clientX-phX;phX=null;if(Math.abs(dx)>50)A.phNav({v:dx>0?1:-1})});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&V.modal&&V.modal.k!=='photo'&&['react','me'].includes(V.modal.k)){V.modal=null;render();return}if(!(V.modal&&V.modal.k==='photo'))return;if(e.key==='Escape'){V.modal=null;render()}else if(e.key==='ArrowLeft')A.phNav({v:1});else if(e.key==='ArrowRight')A.phNav({v:-1})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&V.modal&&V.modal.k!=='photo'&&['react','me','qr'].includes(V.modal.k)){V.modal=null;render();return}if(!(V.modal&&V.modal.k==='photo'))return;if(e.key==='Escape'){V.modal=null;render()}else if(e.key==='ArrowLeft')A.phNav({v:1});else if(e.key==='ArrowRight')A.phNav({v:-1})});
 boot();
 }
 
