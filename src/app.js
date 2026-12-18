@@ -138,11 +138,14 @@ function notify(cid,type,ref,text){put('notifications',{client_id:cid,type,ref,t
 /* ---------- photos and videos from storage ---------- */
 const IMG={},VURL={};
 const AURL={},AVU={};
+// signed links last 6h; we renew them 30 min before they run out (the app can stay open for days)
+const SEXP={},SIGN_S=21600;
+const linkOk=(p,cache)=>p in cache&&(/^(blob|data):/.test(cache[p]||'')||(SEXP[p]||0)>Date.now()+18e5);
 async function signAll(bucket,paths,cache){
- const need=[...new Set(paths)].filter(p=>p&&!(p in cache)&&!p.startsWith('data:'));
+ const need=[...new Set(paths)].filter(p=>p&&!p.startsWith('data:')&&!linkOk(p,cache));
  if(!need.length)return;
- const {data}=await SB.storage.from(bucket).createSignedUrls(need,3600);
- (data||[]).forEach((d,i)=>{cache[need[i]]=d&&d.signedUrl||''});
+ const {data}=await SB.storage.from(bucket).createSignedUrls(need,SIGN_S);
+ (data||[]).forEach((d,i)=>{const u=d&&d.signedUrl||'';if(u||!(need[i] in cache))cache[need[i]]=u;if(u)SEXP[need[i]]=Date.now()+SIGN_S*1000});
 }
 async function hydrate(){
  const imgs=[...app.querySelectorAll('img[data-pk]')],vids=[...app.querySelectorAll('video[data-vk]')];
@@ -151,7 +154,7 @@ async function hydrate(){
  for(const im of cis){const u=IMG[im.dataset.ck];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
  for(const v of cvs){const u=VURL[v.dataset.cv];if(u){if(v.src!==u)v.src=u}else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
  for(const a of avs){const u=AVU[a.dataset.av];if(u)a.src=u;else a.closest('.av')&&a.closest('.av').classList.add('noav')}
- for(const a of auds){const u=AURL[a.dataset.ak];if(u)a.src=u}
+ for(const a of auds){const u=AURL[a.dataset.ak];if(u&&a.getAttribute('src')!==u)a.src=u}
  for(const im of imgs){const k=im.dataset.pk,u=k.startsWith('data:')?k:IMG[k];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
  for(const v of vids){const u=VURL[v.dataset.vk];if(u)v.src=u;else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
 }
@@ -1542,6 +1545,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeo
 setInterval(()=>{if(document.hidden)return;checkVersion();if(ME&&!typing()&&!V.modal)refresh()},120000);
 setTimeout(()=>checkVersion(true),15000);
 window.addEventListener('online',()=>{flush();refresh()});
+// a media file failed (e.g. link expired while the app sat open): get a new link once and retry
+document.addEventListener('error',e=>{const el=e.target;if(!el||!el.dataset||el.dataset.rt)return;
+ const k=el.dataset.ak||el.dataset.cv||el.dataset.ck||el.dataset.vk||el.dataset.pk;if(!k)return;
+ const c=el.dataset.ak?AURL:(el.dataset.cv||el.dataset.vk)?VURL:IMG;if(/^(blob|data):/.test(c[k]||''))return;
+ el.dataset.rt='1';delete SEXP[k];delete c[k];hydrate()},true);
 // chat: long-press (or right-click / double-tap) a message to react
 let lpT=null,lpXY=null,lastTap={id:null,t:0};
 app.addEventListener('pointerdown',e=>{const b=e.target.closest('.bub[data-mid]');if(!b||e.target.closest('audio,button'))return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpT=null;buzz(15);V.modal={k:'react',id:b.dataset.mid};render()},450)});
