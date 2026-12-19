@@ -395,3 +395,14 @@ button.refc{cursor:pointer}.refc .ri{font-size:22px}.refc b{display:block;font-s
 .composer .att{cursor:pointer;display:grid;place-items:center}.composer .qrb{font-size:20px}.composer .qrb.on{background:var(--acs)}
 .chat.hasx .thread{padding-bottom:110px}
 .qrrow{padding:10px 0;border-bottom:1px solid var(--line)}.lnks{gap:16px;justify-content:space-between;flex-wrap:wrap}
+
+/* water */
+.water .wtop{align-items:baseline}.water h3{margin:0}.wbig{font-size:22px;font-weight:800}.wbig small{font-size:13px;color:var(--mut);font-weight:600}
+.water .wm{margin:10px 0 8px}.water .wm i{background:linear-gradient(90deg,#38bdf8,#0ea5e9)}
+.gls{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}
+.gl{display:grid;place-items:center;width:34px;height:38px;padding:0;border:0;border-radius:10px;background:none;color:var(--mut);cursor:pointer}
+.gl .wf{fill:transparent;transition:fill .2s}.gl.on{color:#38bdf8}.gl.on .wf{fill:#38bdf8}.gl.xtra.on{color:#0ea5e9}
+span.gl{cursor:default}
+.wbtns{gap:8px;flex-wrap:nowrap}.wbtns .btn{flex:1;min-width:0;flex-direction:column;gap:1px;line-height:1.15;padding:7px 6px;white-space:nowrap}.wbtns .btn.g{flex:0 0 48px;font-size:22px}.wbtns small{opacity:.8;font-size:11px;font-weight:600}
+.glx{align-self:center;font-weight:700;color:#0ea5e9;font-size:13px;padding-inline:4px}
+.wmsg{margin:10px 0 0;font-size:14px}.water.done{border-color:#38bdf866}

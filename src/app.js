@@ -35,17 +35,17 @@ const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
 
 /* ---------- database mapping ---------- */
 const ts=v=>v?Date.parse(v):null;
-const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval});
+const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,waterGoal:+r.water_goal||0,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval});
 const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec,core:r.core!==false});
 const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false});
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||''});
-const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,items:Array.isArray(r.items)?r.items:[]});
+const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,water:+r.water_ml||0,items:Array.isArray(r.items)?r.items:[]});
 const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,media:r.media_path||'',mk:r.media_kind||'',rep:r.reply_to||null,ref:r.ref&&typeof r.ref==='object'?r.ref:null,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{}});
 const mapK=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),w:+r.weight,ph:r.photos||{}});
 const mapN=r=>({id:r.id,cid:r.client_id,type:r.type,ref:r.ref,t:ts(r.created_at),read:r.read,text:r.text});
 const mapI=r=>({code:r.code,name:r.name,t:ts(r.created_at),used:!!r.used_by});
-const clientRow=c=>({plans:c.plans,nutrition:c.nutrition,targets:c.targets||null,draft:c.draft||null,approved_at:c.approved?new Date(c.approved).toISOString():null,seen_approval:c.seen!==false});
+const clientRow=c=>({plans:c.plans,nutrition:c.nutrition,targets:c.targets||null,water_goal:c.waterGoal||null,draft:c.draft||null,approved_at:c.approved?new Date(c.approved).toISOString():null,seen_approval:c.seen!==false});
 const exRow=e=>({id:e.id,name:e.name,muscle:e.muscle||'',cue:e.cue||'',link:e.link||'',video_path:e.vk||null,place:e.place||[],eq:e.eq||'none',pat:e.pat||'push',lvl:e.lvl||1,stress:e.stress||[],sec:!!e.sec,core:e.core!==false});
 const foodRow=f=>({id:f.id,name:f.name,cat:f.cat,kcal:f.kcal,p:f.p,c:f.c,f:f.f,meals:f.meals,tags:f.tags||[],un:f.un||'',unp:f.unp||'',ug:f.ug||0,core:f.core!==false});
 const must=r=>{if(r.error)throw r.error;return r.data};
@@ -496,7 +496,7 @@ function glance(c){
  const ks=cks(c.id),lk=ks[ks.length-1],wdays=lk?daysSince(lk.date):null;
  const wd=weekDef(c),wg=weekGoals(c,weekStart()),meals=c.nutrition.length;
  const mealsToday=new Set(S.mlogs.filter(l=>l.cid===c.id&&l.date===today()).map(l=>l.meal)).size;
- Object.assign(g,{idle,wdays,wd,wg,meals,mealsToday,streak:streak(c)});
+ Object.assign(g,{idle,wdays,wd,wg,meals,mealsToday,streak:streak(c),water:waterOn(c),wgoal:waterGoal(c)});
  if(idle>=3){g.flags.push(`לא תיעד ${idle} ימים`);g.score+=30+idle}
  if(wdays==null?daysSince(today(c.approved))>=7:wdays>=8){g.flags.push(wdays==null?'עוד לא נשקל':'השקילה באיחור');g.score+=15}
  if(wd.logged.length>=2&&wd.tot<0&&wd.goal>0){g.flags.push('עודף קלורי השבוע');g.score+=12}
@@ -510,13 +510,13 @@ function glanceRow(c,g){
  const chip=(t,cls='')=>`<span class="gc ${cls}">${t}</span>`;
  return `<button class="card glance ${g.flags.length?'warn':''}" data-a="openClient" data-id="${c.id}"><div class="row">${head}<span class="mut tiny0" style="display:block">${g.la?'פעילות אחרונה '+fmt(g.la):'עדיין אין פעילות'}</span></span>${g.u?`<i class="badge">${g.u}</i>`:''}</div>
  ${g.flags.length?`<div class="gflags">${g.flags.map(f=>`<span>${f}</span>`).join('')}</div>`:''}
- <div class="gchips">${g.streak?chip('🔥 '+g.streak):''}${chip(`אימונים ${g.wg.wo}/${g.wg.woT}`,g.wg.wo>=g.wg.woT?'ok':'')}${g.meals?chip(`ארוחות היום ${g.mealsToday}/${g.meals}`,g.mealsToday>=g.meals?'ok':''):''}${chip(g.wdays==null?'אין שקילה':g.wdays===0?'נשקל היום':`נשקל לפני ${g.wdays} ימים`,g.wdays!=null&&g.wdays<7?'ok':'')}</div>
+ <div class="gchips">${g.streak?chip('🔥 '+g.streak):''}${chip(`אימונים ${g.wg.wo}/${g.wg.woT}`,g.wg.wo>=g.wg.woT?'ok':'')}${g.meals?chip(`ארוחות היום ${g.mealsToday}/${g.meals}`,g.mealsToday>=g.meals?'ok':''):''}${g.water?chip(`💧 ${lit(g.water)}/${lit(g.wgoal)} ל׳`,g.water>=g.wgoal?'ok':''):''}${chip(g.wdays==null?'אין שקילה':g.wdays===0?'נשקל היום':`נשקל לפני ${g.wdays} ימים`,g.wdays!=null&&g.wdays<7?'ok':'')}</div>
  ${wd.goal&&wd.logged.length?`<div class="gdef"><span class="mut tiny0">${wd.tot<0?'עודף':'גירעון'} שבועי</span><span class="meter mm"><i class="${wd.tot<0?'sur':''}" style="width:${wd.tot<0?100:pct}%"></i></span><b class="num ${wd.tot<0?'sur':''}">${nf(Math.abs(wd.tot))}<small> / ${nf(wd.wGoal)}</small></b></div>`:''}</button>`;
 }
 function tToday(c){
  if(!(c.approved&&c.plans.length))return '<p class="empty">התוכנית של המתאמן עדיין לא אושרה.</p>';
  const b=burned(c),wk=weekDays(c);
- return `${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${goalsCard(c,wk,wk.filter(d=>d.w).length)}
+ return `${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${waterCard(c,true)}${goalsCard(c,wk,wk.filter(d=>d.w).length)}
  <div class="card"><h3>פעילות היום</h3>${b.stepN?`<div class="ln"><span>${nf(b.stepN)} צעדים</span><span class="num">≈ ${nf(b.steps)}</span></div>`:'<p class="mut" style="margin:4px 0 0">לא הוזנו צעדים היום.</p>'}
  ${b.wk.map(x=>`<div class="ln"><span>${esc(x.name)} · ${x.min} דק׳ <span class="mut">(מהאפליקציה)</span></span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}
  ${b.items.map(x=>`<div class="ln"><span>${esc((ACTS[x.k]||['פעילות'])[0])} · ${x.min} דק׳</span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}</div>
@@ -848,7 +848,7 @@ function cHome(c){
  ${c.approved&&!c.seen?`<div class="card row newplan"><span class="okic">${ic('flame',18)}</span><span class="grow"><b>התוכנית שלך מוכנה!</b><span class="mut" style="display:block">ערן אישר את תוכנית האימונים והתפריט שלך.</span></span><button class="btn s" data-a="seen">יאללה</button></div>`:''}
  ${np?`<div class="hero2"><span class="kick">האימון הבא שלך</span><h2>${esc(np.name)}</h2><p>${np.items.length} תרגילים · כ-${estMin(np)} דקות</p>${S.active[c.id]?`<button class="btn wide" data-a="openRun">${ic('play',18)} חזרה לאימון הפעיל</button>`:''}<button class="btn wide${S.active[c.id]?' hide':''}" data-a="start" data-p="${np.id}">${ic('play',18)} התחלת אימון</button></div>`:`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
  ${goalsCard(c,wk,wc)}
- ${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${actCard(c)}
+ ${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${waterCard(c)}${actCard(c)}
  <div class="two">
   <button class="card tile" data-a="tab" data-t="meals"><span class="mut">ארוחות היום</span><span class="num big2">${dm}<small> / ${meals}</small></span><span class="meter"><i style="width:${meals?100*dm/meals:0}%"></i></span></button>
   <button class="card tile" data-a="tab" data-t="progress"><span class="mut">משקל</span><span class="num big2">${esc(lk?lk.w:(c.q.weight||'–'))}<small> ק״ג</small></span>${ks.length>1?spark(ks.slice(-8)):''}</button>
@@ -1089,6 +1089,23 @@ const ACTS={walk:['הליכה מהירה',4.3],run:['ריצה',9],bike:['רכי�
 const MK=['kcal','p','c','f'];
 const curW=c=>{const ks=cks(c.id);return +(ks.length?ks[ks.length-1].w:c.q.weight)||70};
 const actDay=(cid,d=today())=>S.acts.find(a=>a.cid===cid&&a.date===d);
+// water: default goal 35 ml per kg, rounded to a glass (250 ml), 1.5–4.5 L; Eran can override per client
+const waterAuto=c=>Math.min(4500,Math.max(1500,Math.round(curW(c)*35/250)*250));
+const waterGoal=c=>c.waterGoal||waterAuto(c);
+const waterOn=(c,d=today())=>(actDay(c.id,d)||{}).water||0;
+const lit=ml=>(Math.round(ml/50)/20).toLocaleString('he-IL',{maximumFractionDigits:2});
+function waterCard(c,trainer){
+ const w=waterOn(c),g=waterGoal(c),n=Math.max(1,Math.round(g/250)),full=Math.floor(w/250),pct=Math.min(100,100*w/g),done=w>=g;
+ const xt=Math.max(0,Math.ceil(w/250)-n),glasses=Array.from({length:n+Math.min(4,xt)},(_,i)=>`<${trainer?'span':`button data-a="waterSet" data-v="${(i+1)*250===w?i*250:(i+1)*250}" aria-label="${i+1} כוסות"`} class="gl${i<full?' on':''}${i>=n?' xtra':''}">${GLASS}</${trainer?'span':'button'}>`).join('');
+ const wk=Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()+i-6);return waterOn(c,today(t.getTime()))}),avg=wk.filter(x=>x).length?Math.round(wk.reduce((a,b)=>a+b,0)/wk.filter(x=>x).length):0;
+ return `<div class="card water${done?' done':''}"><div class="row wtop"><h3 class="grow">💧 מים היום</h3><span class="num wbig">${lit(w)}<small> / ${lit(g)} ל׳</small></span></div>
+ <span class="meter wm"><i style="width:${pct}%"></i></span>
+ <div class="gls" role="group" aria-label="כוסות מים">${glasses}${xt>4?`<span class="glx">+${xt-4}</span>`:''}</div>
+ ${trainer?'':`<div class="row wbtns"><button class="btn s g" data-a="waterAdd" data-v="-250" ${w?'':'disabled'} aria-label="הורדת כוס">−</button><button class="btn s" data-a="waterAdd" data-v="250"><span>+ כוס</span><small>250 מ״ל</small></button><button class="btn s" data-a="waterAdd" data-v="500"><span>+ בקבוק</span><small>500 מ״ל</small></button><button class="btn s" data-a="waterAdd" data-v="750"><span>+ גדול</span><small>750 מ״ל</small></button></div>`}
+ <p class="mut wmsg">${done?'עמדת ביעד המים של היום 🎉':w?`עוד ${lit(g-w)} ל׳ ליעד`:trainer?'עוד לא סומנו מים היום.':'כל כוס שתית? לחצו כדי לסמן.'}${avg?` · ממוצע 7 ימים ${lit(avg)} ל׳`:''}</p>
+ ${trainer?`<form data-f="waterGoal" class="row ac"><label class="grow">יעד מים יומי (ליטר)<input name="l" type="number" inputmode="decimal" step="0.25" min="0.5" max="8" value="${c.waterGoal?c.waterGoal/1000:''}" placeholder="${lit(waterAuto(c))} (אוטומטי לפי משקל)"></label><button class="btn s">שמירה</button></form>`:''}</div>`;
+}
+const GLASS='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 3h14l-1.6 17.2A2 2 0 0 1 15.4 22H8.6a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path class="wf" d="M6.2 9h11.6l-1.1 11.1a1 1 0 0 1-1 .9H8.3a1 1 0 0 1-1-.9z"/></svg>';
 function optFull(o){if(typeof o==='string')return null;const fd=foodById(o.f);return fd?{kcal:o.g*fd.kcal/100,p:o.g*fd.p/100,c:o.g*fd.c/100,f:o.g*fd.f/100}:null}
 function picksMac(m,picks){const t={kcal:0,p:0,c:0,f:0};let any=false;CATS.forEach(([k])=>(picks[k]||[]).forEach(x=>{const o=(m.cats[k]||[]).find(o=>optText(o)===x),v=o&&optFull(o);if(v){any=true;MK.forEach(q=>t[q]+=v[q])}}));return any?t:null}
 function eaten(c){const t={kcal:0,p:0,c:0,f:0,n:0};c.nutrition.forEach(m=>{const d=S.drafts[dKey(c.id,m.id)];let v=null;
@@ -1158,7 +1175,7 @@ const photoSig=ph=>ph?ph.length+':'+ph.slice(-40):'';
 const mealChanged=(d,sent)=>pickSig(d.picks)!==pickSig(sent.picks)||(!!d.photo&&photoSig(d.photo)!==(d.photoSent||''));
 function cMeals(c){
  const tg=c.targets;
- return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}<p class="mut">בכל קטגוריה בחרו אפשרות אחת. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
+ return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}${waterCard(c)}<p class="mut">בכל קטגוריה בחרו אפשרות אחת. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
  ${c.nutrition.map(m=>{const d=draft(c.id,m.id);const sent=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];
   return `<div class="card"><div class="row"><h3 class="grow">${esc(m.name)}</h3>${sent?`<span class="okt">נשלח ב-${hm(sent.t)}</span>`:''}</div>
   ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${pickN(m,k)>1?`<span class="pickc ${d.picks[k].length>=pickN(m,k)?'ok':''}">בחרו ${pickN(m,k)} · ${d.picks[k].length}/${pickN(m,k)}</span>`:''}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
@@ -1187,7 +1204,7 @@ function modal(){
  if(m.k==='confirm')return wrap(`<h3>${esc(m.msg)}</h3><div class="row" style="margin-top:16px"><button class="btn" data-a="yes">${esc(m.yes||'כן, למחוק')}</button><button class="btn g" data-a="closeModal">ביטול</button></div>`);
  return '';
 }
-function saveAct(c,patch){let a=actDay(c.id);if(!a){a={cid:c.id,date:today(),steps:0,items:[]};S.acts.push(a)}Object.assign(a,patch);put('activity_days',{client_id:c.id,day:a.date,steps:a.steps,items:a.items,updated_at:new Date().toISOString()},'client_id,day');save();render()}
+function saveAct(c,patch){let a=actDay(c.id);if(!a){a={cid:c.id,date:today(),steps:0,water:0,items:[]};S.acts.push(a)}Object.assign(a,patch);put('activity_days',{client_id:c.id,day:a.date,steps:a.steps,water_ml:a.water||0,items:a.items,updated_at:new Date().toISOString()},'client_id,day');save();render()}
 const ask=(msg,fn,yes)=>{V.modal={k:'confirm',msg,fn,yes};render()};
 
 function render(){app.innerHTML=views[V.scr]()+modal()+updBar();hydrate();if(V.scrollEnd){V.scrollEnd=false;requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}}
@@ -1336,6 +1353,8 @@ const A={
  prOpen:d=>{V.prOpen=V.prOpen===d.id?null:d.id;render()},
  openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.msgDraft='';V.scrollEnd=true;render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
+ waterAdd:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,w+(+d.v)));if(n===w)return;buzz(8);const g=waterGoal(c);saveAct(c,{water:n});if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
+ waterSet:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,+d.v));buzz(8);saveAct(c,{water:n});const g=waterGoal(c);if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
  sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(V.upl)return toast('רגע, הקובץ הקודם עוד עולה');V.msgDraft='';postMsg(body)},
  replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
  replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
@@ -1407,6 +1426,7 @@ const CH={
  photo:async(d,el)=>{const f=el.files&&el.files[0];if(!f)return;try{draft(V.cid,d.m).photo=await shrink(f);save();render()}catch(e){toast('לא הצלחנו לקרוא את התמונה')}}
 };
 const F={
+ waterGoal:(d,fd)=>{const c=curC(),v=String(fd.get('l')||'').trim();let ml=0;if(v){ml=Math.round(+v*4)*250;if(!(ml>=500&&ml<=8000))return toast('יעד בין 0.5 ל-8 ליטר')}c.waterGoal=ml;save();render();toast(ml?`יעד המים עודכן ל-${lit(ml)} ל׳`:'היעד חזר לאוטומטי לפי משקל')},
  qrAdd:async(d,fd)=>{const t=String(fd.get('t')||'').trim();if(!t)return;await qrSeed();const row={id:newId(),body:t,pos:(S.qr||[]).length};S.qr=(S.qr||[]).concat([row]);render();const r=await SB.from('quick_replies').insert(row);if(r.error){toast('לא נשמר. נסו שוב');loadQr()}},
  prefs:(d,fd)=>{const c=curC(),row={client_id:c.id,weigh_day:+fd.get('weigh_day'),weigh_hour:+fd.get('weigh_hour'),workout_days:fd.getAll('wd').map(Number),workout_hour:+fd.get('workout_hour'),meal_hour:+fd.get('meal_hour'),on_weigh:fd.get('on_weigh')==='1',on_workout:fd.get('on_workout')==='1',on_meal:fd.get('on_meal')==='1',on_weekly:fd.get('on_weekly')==='1',updated_at:new Date().toISOString()};
   S.prefs=S.prefs.filter(x=>x.client_id!==c.id).concat([row]);put('client_prefs',row,'client_id');save();render();cheer('התזכורות נשמרו')},
