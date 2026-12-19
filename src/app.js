@@ -1100,7 +1100,7 @@ function waterCard(c,trainer){
  const wk=Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()+i-6);return waterOn(c,today(t.getTime()))}),avg=wk.filter(x=>x).length?Math.round(wk.reduce((a,b)=>a+b,0)/wk.filter(x=>x).length):0;
  return `<div class="card water${done?' done':''}"><div class="row wtop"><h3 class="grow">💧 מים היום</h3><span class="num wbig">${lit(w)}<small> / ${lit(g)} ל׳</small></span></div>
  <span class="meter wm"><i style="width:${pct}%"></i></span>
- <div class="gls" role="group" aria-label="כוסות מים">${glasses}${xt>4?`<span class="glx">+${xt-4}</span>`:''}</div>
+ <div class="gls" role="group" aria-label="כוסות מים">${glasses}${xt>4?`<span class="glx" dir="ltr">+${xt-4}</span>`:''}</div>
  ${trainer?'':`<div class="row wbtns"><button class="btn s g" data-a="waterAdd" data-v="-250" ${w?'':'disabled'} aria-label="הורדת כוס">−</button><button class="btn s" data-a="waterAdd" data-v="250"><span>+ כוס</span><small>250 מ״ל</small></button><button class="btn s" data-a="waterAdd" data-v="500"><span>+ בקבוק</span><small>500 מ״ל</small></button><button class="btn s" data-a="waterAdd" data-v="750"><span>+ גדול</span><small>750 מ״ל</small></button></div>`}
  <p class="mut wmsg">${done?'עמדת ביעד המים של היום 🎉':w?`עוד ${lit(g-w)} ל׳ ליעד`:trainer?'עוד לא סומנו מים היום.':'כל כוס שתית? לחצו כדי לסמן.'}${avg?` · ממוצע 7 ימים ${lit(avg)} ל׳`:''}</p>
  ${trainer?`<form data-f="waterGoal" class="row ac"><label class="grow">יעד מים יומי (ליטר)<input name="l" type="number" inputmode="decimal" step="0.25" min="0.5" max="8" value="${c.waterGoal?c.waterGoal/1000:''}" placeholder="${lit(waterAuto(c))} (אוטומטי לפי משקל)"></label><button class="btn s">שמירה</button></form>`:''}</div>`;
