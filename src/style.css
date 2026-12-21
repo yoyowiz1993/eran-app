@@ -406,3 +406,13 @@ span.gl{cursor:default}
 .wbtns{gap:8px;flex-wrap:nowrap}.wbtns .btn{flex:1;min-width:0;flex-direction:column;gap:1px;line-height:1.15;padding:7px 6px;white-space:nowrap}.wbtns .btn.g{flex:0 0 48px;font-size:22px}.wbtns small{opacity:.8;font-size:11px;font-weight:600}
 .glx{align-self:center;font-weight:700;color:#0ea5e9;font-size:13px;padding-inline:4px}
 .wmsg{margin:10px 0 0;font-size:14px}.water.done{border-color:#38bdf866}
+
+/* several meal photos */
+.mphotos{margin-top:12px}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mgrid.log{margin-top:12px}.mgrid.log.one{grid-template-columns:1fr}.mgrid.log.one .mth{aspect-ratio:4/3}
+.mth{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--card2);border:0;padding:0;display:block;cursor:pointer}
+.mth img{width:100%;height:100%;object-fit:cover;display:block}
+.mx{position:absolute;top:4px;inset-inline-end:4px;width:28px;height:28px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:14px;display:grid;place-items:center;cursor:pointer}
+.madd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);background:none;color:var(--mut);font-size:13px;font-weight:600}
+.mphotos .tiny{margin:6px 0 0}
