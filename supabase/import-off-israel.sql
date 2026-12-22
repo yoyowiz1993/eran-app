@@ -46,7 +46,7 @@ begin
         and kcal between 0 and 950 and pr between 0 and 100 and ca between 0 and 100 and fa between 0 and 100
         and pr + ca + fa <= 105
         -- energy must roughly match the macros (drops obvious data-entry errors)
-        and abs(kcal - (pr*4 + ca*4 + fa*9)) <= greatest(40, kcal * 0.35)
+        and abs(kcal - (pr*4 + ca*4 + fa*9)) <= greatest(60, kcal * 0.5)
     ), ins as (
       insert into public.products (barcode, name, brand, kcal, p, c, f, serving_g, source, created_by)
       select distinct on (code) code, name, brand, round(kcal::numeric, 1), round(pr::numeric, 1), round(ca::numeric, 1), round(fa::numeric, 1),

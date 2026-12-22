@@ -38,7 +38,7 @@ begin
       update public.off_job set page = page + 1, req = null, tries = 0, added = added + coalesce(n, 0), updated_at = now() where id = 1;
     else
       delete from net._http_response where id = j.req;
-      if j.tries >= 12 then
+      if j.tries >= 40 then
         update public.off_job set done = true, req = null, note = 'stopped: page ' || j.page || ' kept failing (' || st || ')', updated_at = now() where id = 1;
         perform cron.unschedule('eran-off-import');
         return;
@@ -58,5 +58,6 @@ begin
 end $$;
 revoke all on function public.off_step() from public, anon, authenticated;
 
+update public.off_job set page = 1, tries = 0, req = null, done = false, note = null where id = 1;
 select cron.schedule('eran-off-import', '20 seconds', 'select public.off_step()');
 select 'scheduled' as status;
