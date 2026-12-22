@@ -1399,13 +1399,15 @@ const ask=(msg,fn,yes)=>{V.modal={k:'confirm',msg,fn,yes};render()};
 // chat: keep the view pinned to the newest message while the person is at the bottom,
 // also while photos, videos, voice notes and avatars finish loading and change the height
 const inThread=()=>V.tab==='chat'&&(V.scr==='c'||(V.scr==='t'&&!!V.chat));
-const atBottom=()=>window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-140;
+const VV=window.visualViewport;
+const atBottom=()=>window.scrollY+(VV?VV.offsetTop+VV.height:window.innerHeight)>=document.documentElement.scrollHeight-140;
 const toBottom=()=>window.scrollTo(0,document.documentElement.scrollHeight);
 let PIN=false,pinT=null;
 function pinNow(){if(!inThread()||!PIN)return;toBottom();clearTimeout(pinT);pinT=setTimeout(()=>{if(inThread()&&PIN)toBottom()},60)}
 function render(){
- const was=inThread(),y=window.scrollY;if(was&&!V.scrollEnd)PIN=atBottom();
+ const was=inThread(),y=window.scrollY,ae=document.activeElement,typing=ae&&ae.id==='msgtxt',sel=typing?[ae.selectionStart,ae.selectionEnd]:null;if(was&&!V.scrollEnd)PIN=atBottom();
  app.innerHTML=views[V.scr]()+modal()+updBar();hydrate();
+ if(typing){const t=document.getElementById('msgtxt');if(t){try{t.focus({preventScroll:true});if(sel&&t.value.length>=sel[1])t.setSelectionRange(sel[0],sel[1])}catch(e){}}}
  if(!inThread()){PIN=false;if(V.scrollEnd)V.scrollEnd=false;return}
  if(V.scrollEnd||!was){V.scrollEnd=false;PIN=true}
  if(PIN){toBottom();requestAnimationFrame(pinNow)}else if(was)window.scrollTo(0,y);
@@ -1416,6 +1418,9 @@ document.addEventListener('load',e=>{const t=e.target;if(t&&t.closest&&t.closest
 document.addEventListener('loadedmetadata',e=>{const t=e.target;if(t&&t.closest&&t.closest('.thread'))pinNow()},true);
 if('ResizeObserver' in window)new ResizeObserver(()=>pinNow()).observe(app);
 window.addEventListener('resize',()=>pinNow());
+if(VV){VV.addEventListener('resize',()=>pinNow())}
+// tapping send (or the mic) keeps the keyboard open, like WhatsApp, so the screen doesn't shift
+['pointerdown','mousedown'].forEach(ev=>document.addEventListener(ev,e=>{const b=e.target.closest&&e.target.closest('[data-a="sendMsg"]');if(b&&document.activeElement&&document.activeElement.id==='msgtxt')e.preventDefault()},true));
 
 /* ---------- actions ---------- */
 const go=(o)=>{Object.assign(V,o);render();window.scrollTo(0,0)};
