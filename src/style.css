@@ -416,3 +416,20 @@ span.gl{cursor:default}
 .mx{position:absolute;top:4px;inset-inline-end:4px;width:28px;height:28px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:14px;display:grid;place-items:center;cursor:pointer}
 .madd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);background:none;color:var(--mut);font-size:13px;font-weight:600}
 .mphotos .tiny{margin:6px 0 0}
+
+/* add food + scanner */
+.mod.full.food{align-items:stretch}.mod.full.food .mbox{max-width:560px;width:100%;margin:0 auto;min-height:100%;border-radius:0;overflow-y:auto;padding-top:calc(12px + env(safe-area-inset-top))}
+.fhd{gap:8px;margin-bottom:12px}.fhd h3{margin:0;font-size:19px}.fhd .icon{font-size:20px}
+.food .two,.extra .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.food .two .btn,.extra .two .btn{gap:6px}
+.fq{width:100%;margin:8px 0 12px;font-size:17px}
+.fitem{width:100%;text-align:start;gap:10px;padding:12px 14px;margin-bottom:8px;font:inherit;color:inherit;cursor:pointer}.fitem small{display:block;margin-top:2px}
+.badge.g{background:var(--acs);color:var(--ac2);font-size:11px;white-space:nowrap}
+.qrow{display:flex;gap:10px;align-items:center;margin:16px 0 8px}.qrow input{width:110px;font-size:24px;font-weight:800;text-align:center}
+.seg{display:flex;flex:1;border:1px solid var(--line);border-radius:12px;overflow:hidden}.seg button{flex:1;padding:10px 6px;border:0;background:none;color:var(--mut);font:inherit;font-weight:600;font-size:14px;cursor:pointer}.seg button.on{background:var(--acs);color:var(--ink)}
+.fsum{font-size:15px;margin:6px 0 14px}.note{background:var(--acs);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 10px}
+.extra .fl{align-items:center;gap:8px}.extra .fl small{display:block}.extra .fl .icon{width:32px;height:32px}
+.scanov{position:fixed;inset:0;z-index:300;background:#000;color:#fff;display:flex;flex-direction:column;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom))}
+.scbar{display:flex;align-items:center;gap:10px}.scbar .icon{color:#fff;background:#ffffff22}
+.scv{position:relative;flex:1;min-height:0;border-radius:18px;overflow:hidden;background:#111}.scv video{width:100%;height:100%;object-fit:cover}
+.scl{position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff5a2b;box-shadow:0 0 12px #ff5a2b;animation:scl 1.6s ease-in-out infinite alternate}@keyframes scl{from{transform:translateY(-60px)}to{transform:translateY(60px)}}
+.scmsg{text-align:center;margin:0;font-size:14px;opacity:.85}.scman{display:flex;gap:8px}.scman input{flex:1;direction:ltr;text-align:center;font-size:17px}.scph{color:#fff;border-color:#ffffff44}

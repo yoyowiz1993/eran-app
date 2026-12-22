@@ -1,11 +1,11 @@
 // In-browser stand-in for Supabase, used only by the automated test build.
 const K='mock-db';
 const load=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
-let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],activity_days:[],messages:[],quick_replies:[],client_prefs:[],notifications:[],files:{}};
+let D=load()||{users:[],session:null,profiles:[],invites:[],clients:[],exercises:[],foods:[],settings:[{id:1,cfg:{cut:20,bulk:10,prot:2,fat:25}}],workout_logs:[],meal_logs:[],checkins:[],activity_days:[],messages:[],quick_replies:[],products:[],food_logs:[],client_prefs:[],notifications:[],files:{}};
 const save=()=>localStorage.setItem(K,JSON.stringify(D));
 const uuid=()=>crypto.randomUUID();
 const now=()=>new Date().toISOString();
-const defaults={quick_replies:{},messages:{created_at:now,read_at:null,media_path:null,media_kind:null,reply_to:null,ref:null},client_prefs:{},activity_days:{},exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
+const defaults={products:{created_by:D.session,created_at:now,brand:'',serving_name:'',source:'user'},food_logs:{created_at:now,client_id:D.session},quick_replies:{},messages:{created_at:now,read_at:null,media_path:null,media_kind:null,reply_to:null,ref:null},client_prefs:{},activity_days:{},exercises:{video_path:null,link:'',cue:'',muscle:'',created_at:now},foods:{created_at:now},invites:{created_at:now,used_by:null},workout_logs:{},meal_logs:{created_at:now},checkins:{created_at:now},notifications:{read:false,created_at:now}};
 function withDefaults(t,r){const d=defaults[t]||{};const o={id:uuid()};for(const k in d)o[k]=typeof d[k]==='function'?d[k]():d[k];return {...o,...r}}
 class Q{
  constructor(t){this.t=t;this.f=[];this.op='select';this.ord=null;this.lim=null;this.one=null}
@@ -25,9 +25,9 @@ class Q{
   const T=D[this.t]||(D[this.t]=[]);
   if(this.op==='select'){let r=T.filter(x=>this.f.every(f=>f(x)));if(this.ord){const [c,d]=this.ord;r=[...r].sort((a,b)=>(a[c]>b[c]?1:a[c]<b[c]?-1:0)*(d?-1:1))}if(this.lim)r=r.slice(0,this.lim);
    if(this.one)return r.length?{data:r[0],error:null}:this.one==='maybe'?{data:null,error:null}:{data:null,error:{message:'no rows'}};return {data:JSON.parse(JSON.stringify(r)),error:null}}
-  if(this.op==='insert'){for(const r of this.rows){if(r.id&&T.some(x=>x.id===r.id))return {error:{code:'23505',message:'dup'}};if(this.t==='exercises'||this.t==='foods'){if(T.some(x=>x.name===r.name))return {error:{code:'23505',message:'dup name'}}}T.push(withDefaults(this.t,this.t==='messages'?{...r,sender:D.session}:r))}save();return {error:null}}
+  if(this.op==='insert'){for(const r of this.rows){if(r.id&&T.some(x=>x.id===r.id))return {error:{code:'23505',message:'dup'}};if(this.t==='exercises'||this.t==='foods'){if(T.some(x=>x.name===r.name))return {error:{code:'23505',message:'dup name'}}}const nr=withDefaults(this.t,this.t==='messages'?{...r,sender:D.session}:r);if(this.t==='products'&&!nr.id)nr.id=crypto.randomUUID();if(this.t==='products'&&nr.barcode&&T.some(x=>x.barcode===nr.barcode))return {error:{code:'23505',message:'dup barcode'}};T.push(nr);this.last=nr}save();return this.one?{data:this.last,error:null}:{error:null}}
   if(this.op==='upsert'){for(const r of this.rows){const keys=this.conf?this.conf.split(','):[this.t==='invites'?'code':'id'];const ex=T.find(x=>keys.every(k=>x[k]===r[k]));if(ex)Object.assign(ex,r);else T.push(withDefaults(this.t,r))}save();return {error:null}}
-  if(this.op==='update'){T.filter(x=>this.f.every(f=>f(x))).forEach(x=>Object.assign(x,this.v));save();return {error:null}}
+  if(this.op==='update'){const hit=T.filter(x=>this.f.every(f=>f(x)));hit.forEach(x=>Object.assign(x,this.v));save();return this.one?{data:hit[0]||null,error:null}:{error:null}}
   if(this.op==='delete'){D[this.t]=T.filter(x=>!this.f.every(f=>f(x)));save();return {error:null}}
  }
 }
@@ -41,6 +41,7 @@ export const SB={
    D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
    D.notifications.push(withDefaults('notifications',{client_id:D.session,type:'draft',ref:D.session,text:name+' · הצטרפות – תוכנית אוטומטית ממתינה לאישור'}));save();return {error:null}}
   if(fn==='mark_msgs_read'){(D.messages||[]).filter(m=>m.client_id===a.p_client&&m.sender!==D.session&&!m.read_at).forEach(m=>m.read_at=now());save();return {error:null}}
+  if(fn==='delete_food_log'){D.food_logs=(D.food_logs||[]).filter(x=>!(x.id===a.p_id&&x.client_id===D.session));D.notifications=(D.notifications||[]).filter(n=>!(n.type==='food'&&n.ref===a.p_id));save();return {data:null,error:null}}
   if(fn==='delete_meal_logs'){const ids=a.p_ids;const gone=(D.meal_logs||[]).filter(m=>ids.includes(m.id)&&m.client_id===D.session);D.meal_logs=D.meal_logs.filter(m=>!gone.includes(m));D.notifications=(D.notifications||[]).filter(n=>!(n.type==='meal'&&ids.includes(n.ref)));save();return {data:[...new Set(gone.flatMap(m=>[...(m.photo_paths||[]),m.photo_path]))],error:null}}
   if(fn==='react_msg'){const m=(D.messages||[]).find(x=>x.id===a.p_id);if(!m)return {error:{message:'nf'}};m.reactions={...(m.reactions||{})};if(a.p_emoji)m.reactions[D.session]=a.p_emoji;else delete m.reactions[D.session];save();return {error:null}}
   if(fn==='set_avatar'){const pr=D.profiles.find(x=>x.id===D.session);if(pr)pr.avatar=a.p_path;save();return {error:null}}

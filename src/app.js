@@ -37,17 +37,19 @@ const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
 const ts=v=>v?Date.parse(v):null;
 const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,waterGoal:+r.water_goal||0,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval});
 const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec,core:r.core!==false});
-const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false});
+const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false,barcode:r.barcode||''});
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||'',photos:Array.isArray(r.photo_paths)&&r.photo_paths.length?r.photo_paths:r.photo_path?[r.photo_path]:[]});
 const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,water:+r.water_ml||0,items:Array.isArray(r.items)?r.items:[]});
 const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,media:r.media_path||'',mk:r.media_kind||'',rep:r.reply_to||null,ref:r.ref&&typeof r.ref==='object'?r.ref:null,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{}});
+const mapP=r=>({id:r.id,barcode:r.barcode||'',name:r.name,brand:r.brand||'',kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,sg:+r.serving_g||0,sn:r.serving_name||'',src:r.source,by:r.created_by});
+const mapFL=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),meal:r.meal||'',name:r.name,g:+r.grams,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,pid:r.product_id||null,barcode:r.barcode||''});
 const mapK=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),w:+r.weight,ph:r.photos||{}});
 const mapN=r=>({id:r.id,cid:r.client_id,type:r.type,ref:r.ref,t:ts(r.created_at),read:r.read,text:r.text});
 const mapI=r=>({code:r.code,name:r.name,t:ts(r.created_at),used:!!r.used_by});
 const clientRow=c=>({plans:c.plans,nutrition:c.nutrition,targets:c.targets||null,water_goal:c.waterGoal||null,draft:c.draft||null,approved_at:c.approved?new Date(c.approved).toISOString():null,seen_approval:c.seen!==false});
 const exRow=e=>({id:e.id,name:e.name,muscle:e.muscle||'',cue:e.cue||'',link:e.link||'',video_path:e.vk||null,place:e.place||[],eq:e.eq||'none',pat:e.pat||'push',lvl:e.lvl||1,stress:e.stress||[],sec:!!e.sec,core:e.core!==false});
-const foodRow=f=>({id:f.id,name:f.name,cat:f.cat,kcal:f.kcal,p:f.p,c:f.c,f:f.f,meals:f.meals,tags:f.tags||[],un:f.un||'',unp:f.unp||'',ug:f.ug||0,core:f.core!==false});
+const foodRow=f=>({id:f.id,name:f.name,cat:f.cat,kcal:f.kcal,p:f.p,c:f.c,f:f.f,meals:f.meals,tags:f.tags||[],un:f.un||'',unp:f.unp||'',ug:f.ug||0,core:f.core!==false,barcode:f.barcode||null});
 const must=r=>{if(r.error)throw r.error;return r.data};
 const all=(t,o,asc=true)=>SB.from(t).select('*').order(o,{ascending:asc});
 
@@ -56,11 +58,11 @@ async function loadBanks(){
  S.pool=must(ex).map(mapEx);S.foods=must(fd).map(mapFood);const c=must(st);if(c)S.cfg=c.cfg;
 }
 async function loadActivity(){
- const [c,w,m,k,a,ms,pf,pr]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar')]);
+ const [c,w,m,k,a,ms,pf,pr,fl,pd]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),all('products','created_at')]);
  const fresh=must(c).map(mapClient);
  // keep the trainer's own unsynced edits: replace only clients we don't hold yet, or when nothing is pending
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
- S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
+ S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);S.products=pd.error?(S.products||[]):(pd.data||[]).map(mapP);if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
   const [n,i]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at')]);
   S.notifs=must(n).map(mapN);S.invites=must(i).map(mapI);
@@ -182,6 +184,8 @@ const IP={
  flame:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8Z"/>',
  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>',
  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+ scan:'<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M13.5 9v6M16 9v6"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
  chat:'<path d="M4 5h16v11H9l-5 4Z"/>',
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
  send:'<path d="M20 4 3 11l7 2.5L12.5 21Z"/><path d="M20 4 10 13.5"/>',
@@ -582,7 +586,7 @@ function mealTotal(m){
 }
 function cLog(c){
  const fresh=V.fresh||[];
- const items=[...S.wlogs.filter(l=>l.cid===c.id).map(l=>({t:l.end,h:wlogCard(l,fresh.includes(l.id))})),...S.mlogs.filter(l=>l.cid===c.id).map(l=>({t:l.t,h:mlogCard(l,fresh.includes(l.id))})),...cks(c.id).map((k,i,a)=>({t:k.t,h:ckCard(k,a[i-1],fresh.includes(k.id))}))].sort((a,b)=>b.t-a.t);
+ const items=[...S.wlogs.filter(l=>l.cid===c.id).map(l=>({t:l.end,h:wlogCard(l,fresh.includes(l.id))})),...S.mlogs.filter(l=>l.cid===c.id).map(l=>({t:l.t,h:mlogCard(l,fresh.includes(l.id))})),...cks(c.id).map((k,i,a)=>({t:k.t,h:ckCard(k,a[i-1],fresh.includes(k.id))})),...flogDays(c.id).map(g=>({t:g.t,h:flogCard(g)}))].sort((a,b)=>b.t-a.t);
  return items.map(i=>i.h).join('')||'<p class="empty">עדיין אין דיווחים מהמתאמן.</p>';
 }
 function tPool(){
@@ -626,7 +630,7 @@ function exForm(e){
  <div class="row"><button class="btn">שמירה</button><button type="button" class="btn g" data-a="cancelEx">ביטול</button><span class="grow"></span><button type="button" class="lnk" data-a="delEx" data-id="${e.id}">מחיקת התרגיל</button></div></form>`;
 }
 function poolFood(){
- return `<div class="hd"><p class="mut grow" style="margin:0">ערכים ל-100 גרם. מכאן נבנה התפריט האוטומטי, והכמויות מחושבות לכל מתאמן.</p><button class="btn s" data-a="newFood">+ מזון</button></div>
+ return `<div class="hd"><p class="mut grow" style="margin:0">ערכים ל-100 גרם. מכאן נבנה התפריט האוטומטי, והכמויות מחושבות לכל מתאמן.</p><button class="btn s g" data-a="bankScan">${ic('scan',16)} ברקוד</button><button class="btn s" data-a="newFood">+ מזון</button></div>
  ${srch('חיפוש מזון…')}
  ${CATS.map(([k,l])=>`<h3 class="cl" data-grp style="margin-top:20px"><i class="cdot" style="background:var(--${k})"></i>${l} <span class="mut">(${S.foods.filter(f=>f.cat===k).length})</span></h3>${S.foods.filter(f=>f.cat===k).map(f=>V.fedit===f.id?foodForm(f):`<div class="card row" data-s="${esc(f.name.toLowerCase())}"><span class="grow"><b>${esc(f.name)}</b><span class="mut" style="display:block">${f.kcal} קק״ל · חלבון ${f.p} · פחמימה ${f.c} · שומן ${f.f} · ${[...f.meals].map(m=>MEALK[m]).join('/')}${f.tags.length?' · '+f.tags.map(t=>TAGL[t]).join(', '):''}${f.core===false?' · בחירה ידנית בלבד':''}</span></span><button class="btn s g" data-a="editFood" data-id="${f.id}">עריכה</button></div>`).join('')}`).join('')}`;
 }
@@ -1111,7 +1115,8 @@ function picksMac(m,picks){const t={kcal:0,p:0,c:0,f:0};let any=false;CATS.forEa
 function eaten(c){const t={kcal:0,p:0,c:0,f:0,n:0};c.nutrition.forEach(m=>{const d=S.drafts[dKey(c.id,m.id)];let v=null;
   if(d&&CATS.some(([k])=>d.picks[k].length))v=picksMac(m,d.picks);
   else{const l=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];if(l)v=l.picks._m||picksMac(m,l.picks)}
-  if(v){t.n++;MK.forEach(q=>t[q]+=v[q])}});MK.forEach(q=>t[q]=Math.round(t[q]));return t}
+  if(v){t.n++;MK.forEach(q=>t[q]+=v[q])}});flogsOn(c.id).forEach(x=>MK.forEach(q=>t[q]+=x[q]));MK.forEach(q=>t[q]=Math.round(t[q]));return t}
+const flogsOn=(cid,d=today())=>(S.flogs||[]).filter(x=>x.cid===cid&&x.date===d).sort((a,b)=>a.t-b.t);
 // full-day estimate: resting burn for the whole day + steps + activities + app workouts of that day
 function burned(c,d=today()){
  const w=curW(c),bmr=calcTargets({...c.q,weight:w}).bmr;
@@ -1126,7 +1131,7 @@ const nf=n=>Math.round(n).toLocaleString('he-IL');
 function dayCard(c){
  const tg=c.targets,e=eaten(c),b=burned(c),bal=e.kcal-b.total,goalDef=tg&&tg.tdee?tg.tdee-tg.kcal:0;
  const bar=(k,l,v,t)=>`<div class="mrow"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}</span><span class="meter mm"><i style="width:${t?Math.min(100,100*v/t):0}%;background:var(--${k})"></i></span><span class="num">${v}${t?`<small> / ${t}</small>`:''} ג׳</span></div>`;
- return `<div class="card day"><div class="row"><h3 class="grow">היום שלי</h3><span class="mut tiny0">הערכה</span></div>
+ return `<div class="card day"><div class="row"><h3 class="grow">היום שלי</h3>${ME.role==='client'?`<button class="btn s g" data-a="foodAdd">${ic('plus',16)} מזון</button>`:'<span class="mut tiny0">הערכה</span>'}</div>
  <div class="dgrid"><div><span class="mut">אכלתי</span><b class="num">${nf(e.kcal)}</b><small class="mut">${tg?`מתוך ${nf(tg.kcal)} קק״ל`:'קק״ל'}</small></div><div><span class="mut">שריפה היום</span><b class="num">${nf(b.total)}</b><small class="mut">קק״ל, הערכה ליום</small></div>
  <div class="dfc ${bal>0?'sur':'def'}"><span class="mut">${bal>0?'עודף קלורי':'גירעון קלורי'} היום</span><b class="num">${nf(Math.abs(bal))}</b><small class="mut">${goalDef>0?`יעד גירעון: ${nf(goalDef)}`:goalDef<0?`יעד עודף: ${nf(-goalDef)}`:'יעד: איזון'}</small></div></div>
  ${tg?`<span class="meter"><i style="width:${Math.min(100,100*e.kcal/tg.kcal)}%"></i></span><p class="mut" style="margin:6px 0 10px">${e.kcal>tg.kcal?`${nf(e.kcal-tg.kcal)} קק״ל מעל היעד`:`נשארו ${nf(tg.kcal-e.kcal)} קק״ל ליעד`} · ${e.n} מתוך ${c.nutrition.length} ארוחות</p>`:''}
@@ -1136,7 +1141,7 @@ function dayCard(c){
 function eatenOn(c,d){
  if(d===today()){const e=eaten(c);return {kcal:e.kcal,n:e.n}}
  const by={};S.mlogs.filter(l=>l.cid===c.id&&l.date===d).sort((a,b)=>a.t-b.t).forEach(l=>{const m=c.nutrition.find(x=>x.id===l.meal),v=l.picks._m||(m&&picksMac(m,l.picks));if(v)by[l.meal]=v.kcal});
- const vs=Object.values(by);return {kcal:Math.round(vs.reduce((a,b)=>a+b,0)),n:vs.length};
+ const vs=Object.values(by),ex=flogsOn(c.id,d).reduce((a,x)=>a+x.kcal,0);return {kcal:Math.round(vs.reduce((a,b)=>a+b,0)+ex),n:vs.length+(ex&&!vs.length?1:0)};
 }
 // week runs Thursday → Wednesday (next Thursday starts a new week)
 const thuStart=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()-4+7)%7));return d.getTime()};
@@ -1174,6 +1179,139 @@ const draft=(cid,mid)=>{const d=S.drafts[dKey(cid,mid)]||(S.drafts[dKey(cid,mid)
 const pickSig=p=>CATS.map(([k])=>(p[k]||[]).slice().sort().join('|')).join('#');
 const photoSig=ph=>(Array.isArray(ph)?ph:ph?[ph]:[]).map(x=>x.length+':'+x.slice(-40)).join('|');
 const mealChanged=(d,sent)=>pickSig(d.picks)!==pickSig(sent.picks)||(d.photos.length>0&&photoSig(d.photos)!==(d.photoSent||''));
+/* ---------- foods outside the menu + barcode scanner ---------- */
+const r1=n=>Math.round(n*10)/10;
+const prodItem=x=>({key:'p:'+x.id,pid:x.id,name:x.name,brand:x.brand,kcal:x.kcal,p:x.p,c:x.c,f:x.f,sg:x.sg,sn:x.sn,barcode:x.barcode,mine:x.by===ME.id||ME.role==='trainer'});
+const bankItem=f=>({key:'f:'+f.id,fid:f.id,name:f.name,brand:'',kcal:f.kcal,p:f.p,c:f.c,f:f.f,sg:f.ug||0,sn:f.un||'',barcode:f.barcode||'',bank:true});
+const foodItems=()=>[...(S.products||[]).map(prodItem),...S.foods.filter(f=>f.name).map(bankItem)];
+const itemBy=k=>foodItems().find(x=>x.key===k);
+const norm=t=>String(t||'').toLowerCase().replace(/[\u0591-\u05C7"'״׳.,\-]/g,'').replace(/\s+/g,' ').trim();
+function findFood(q){const n=norm(q);if(!n)return [];const ws=n.split(' ');return foodItems().map(x=>{const h=norm(x.name+' '+x.brand);if(!ws.every(w=>h.includes(w)))return null;return {x,s:(h.startsWith(n)?0:1)+(x.bank?0:.5)}}).filter(Boolean).sort((a,b)=>a.s-b.s||a.x.name.length-b.x.name.length).slice(0,30).map(o=>o.x)}
+function recentFoods(cid){const seen=new Set(),out=[];[...(S.flogs||[])].filter(x=>x.cid===cid).sort((a,b)=>b.t-a.t).forEach(l=>{const it=l.pid?itemBy('p:'+l.pid):foodItems().find(x=>x.bank&&x.name===l.name);if(it&&!seen.has(it.key)){seen.add(it.key);out.push(it)}});return out.slice(0,8)}
+const per=(x,g)=>({kcal:x.kcal*g/100,p:x.p*g/100,c:x.c*g/100,f:x.f*g/100});
+const macTxt=v=>`${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}`;
+const itemRow=x=>`<button class="card row fitem" data-a="foodPick" data-k="${x.key}"><span class="grow"><b>${esc(x.name)}</b>${x.brand?` <span class="mut">· ${esc(x.brand)}</span>`:''}<small class="mut">${macTxt(x)} ל-100 ג׳${x.sg?` · ${esc(x.sn||'מנה')} ${r1(x.sg)} ג׳`:''}</small></span>${x.bank?'<span class="badge g">מהתפריט של ערן</span>':x.barcode?`<span class="mut">${ic('scan',16)}</span>`:''}</button>`;
+function extraCard(c){
+ const ls=flogsOn(c.id),t=ls.reduce((a,x)=>a+x.kcal,0);
+ return `<div class="card extra"><div class="row"><h3 class="grow">מחוץ לתפריט היום</h3>${ls.length?`<span class="num">${nf(t)} קק״ל</span>`:''}</div>
+ ${ls.length?ls.map(x=>`<div class="ln fl"><span class="grow"><b>${esc(x.name)}</b><small class="mut">${r1(x.g)} ג׳${x.meal?` · ${esc(x.meal)}`:''} · ${hm(x.t)}</small></span><span class="num">${nf(x.kcal)}</span><button class="icon" data-a="foodDel" data-id="${x.id}" aria-label="מחיקת ${esc(x.name)}">✕</button></div>`).join(''):'<p class="mut">אכלתם משהו שלא בתפריט? הוסיפו אותו כאן והוא ייכנס לחישוב של היום.</p>'}
+ <div class="row two"><button class="btn g" data-a="foodScan">${ic('scan',18)} סריקת ברקוד</button><button class="btn" data-a="foodAdd">${ic('plus',18)} הוספת מזון</button></div></div>`;
+}
+function flogDays(cid){const by={};(S.flogs||[]).filter(x=>x.cid===cid).forEach(x=>{(by[x.date]=by[x.date]||[]).push(x)});return Object.entries(by).map(([d,ls])=>({d,ls:ls.sort((a,b)=>a.t-b.t),t:Math.max(...ls.map(x=>x.t))}))}
+function flogCard(g){const t=g.ls.reduce((a,x)=>({kcal:a.kcal+x.kcal,p:a.p+x.p}),{kcal:0,p:0});
+ return `<div class="card log"><div class="row"><b class="grow">מחוץ לתפריט · ${dlong(g.d)}</b><span class="mut">${nf(t.kcal)} קק״ל · ח ${Math.round(t.p)}</span></div>${g.ls.map(x=>`<div class="ln"><span>${esc(x.name)} <span class="mut">${r1(x.g)} ג׳${x.meal?` · ${esc(x.meal)}`:''} · ${hm(x.t)}</span></span><span>${nf(x.kcal)} קק״ל</span></div>`).join('')}</div>`}
+function foodSheet(m){
+ const c=curC(),head=t=>`<div class="row fhd"><button class="icon" data-a="${m.step==='find'?'closeModal':'foodBack'}" aria-label="${m.step==='find'?'סגירה':'חזרה'}">${m.step==='find'?'✕':'→'}</button><h3 class="grow">${t}</h3></div>`;
+ let body='';
+ if(m.step==='find'){
+  const res=m.q?findFood(m.q):[],rec=!m.q&&c?recentFoods(c.id):[];
+  body=`${head(m.bank?'הוספה למאגר המזון':'הוספת מזון להיום')}<div class="row two"><button class="btn" data-a="foodScan">${ic('scan',18)} סריקת ברקוד</button><button class="btn g" data-a="foodNew">+ מזון חדש</button></div>
+  <input id="fq" class="fq" type="search" placeholder="חיפוש: במבה, יוגורט, שניצל…" value="${esc(m.q||'')}" aria-label="חיפוש מזון" autocomplete="off">
+  <div id="fres">${m.q?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(m.q)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):rec.length?`<p class="mut">אחרונים</p>${rec.map(itemRow).join('')}`:'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>'}</div>`;
+ }else if(m.step==='new'){
+  const v=m.pre||{};
+  body=`${head(v.id?'תיקון ערכים':'מזון חדש')}${m.note?`<p class="note">${esc(m.note)}</p>`:''}
+  <form data-f="foodSave" class="ff"><label>שם המוצר<input name="name" required maxlength="120" value="${esc(v.name||'')}" placeholder="למשל: במבה אסם"></label>
+  <label>מותג (לא חובה)<input name="brand" maxlength="80" value="${esc(v.brand||'')}"></label>
+  ${m.code||v.barcode?`<p class="mut">ברקוד: <bdi>${esc(m.code||v.barcode)}</bdi></p>`:''}
+  <p class="mut" style="margin:6px 0 0">ערכים ל-100 גרם (מהתווית)</p>
+  <div class="four"><label>קק״ל<input name="kcal" type="number" step="any" inputmode="decimal" min="0" max="950" required value="${v.kcal??''}"></label><label>חלבון<input name="p" type="number" step="any" inputmode="decimal" min="0" max="100" required value="${v.p??''}"></label><label>פחמימה<input name="c" type="number" step="any" inputmode="decimal" min="0" max="100" required value="${v.c??''}"></label><label>שומן<input name="f" type="number" step="any" inputmode="decimal" min="0" max="100" required value="${v.f??''}"></label></div>
+  <p class="mut" style="margin:10px 0 0">מנה / יחידה (לא חובה), למשל "שקית" 25 גרם</p>
+  <div class="four"><label style="grid-column:span 2">שם המנה<input name="sn" maxlength="40" value="${esc(v.sn||'')}" placeholder="שקית, יחידה, כוס"></label><label style="grid-column:span 2">גרם במנה<input name="sg" type="number" step="any" inputmode="decimal" min="1" max="3000" value="${v.sg||''}"></label></div>
+  <button class="btn wide">${v.id?'שמירת התיקון':'שמירה'}</button><p class="tiny">המוצר נשמר לכולם. בסריקה הבאה הוא יימצא מיד.</p></form>`;
+ }else if(m.step==='amount'){
+  const x=itemBy(m.key);if(!x){m.step='find';return foodSheet(m)}
+  const useSv=x.sg&&m.unit!=='g',qty=m.qty??(x.sg?1:100),g=useSv?qty*x.sg:qty,v=per(x,g);
+  const meals=[...(c?c.nutrition.map(n=>n.name):[]),'נשנוש','אחר'];
+  body=`${head(esc(x.name))}<p class="mut">${x.brand?esc(x.brand)+' · ':''}${macTxt(x)} ל-100 ג׳</p>
+  <div class="qrow"><input id="fqty" type="number" inputmode="decimal" step="any" min="0" value="${qty}" aria-label="כמות">
+  ${x.sg?`<div class="seg"><button class="${useSv?'on':''}" data-a="foodUnit" data-u="sv">${esc(x.sn||'מנה')} (${r1(x.sg)} ג׳)</button><button class="${useSv?'':'on'}" data-a="foodUnit" data-u="g">גרם</button></div>`:'<span class="mut">גרם</span>'}</div>
+  <p class="fsum" id="fsum">${r1(g)} ג׳ · <b>${macTxt(v)}</b></p>
+  <label>לאיזו ארוחה?<select id="fmeal">${meals.map(n=>`<option${(m.meal||'נשנוש')===n?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+  <button class="btn wide" data-a="foodLog">הוספה להיום</button>
+  ${x.mine&&x.pid?`<button class="lnk" data-a="foodFix">הערכים לא נכונים? תיקון</button>`:''}`;
+ }
+ return `<div class="mod full food"><div class="mbox" role="dialog" aria-modal="true" aria-label="הוספת מזון">${body}</div></div>`;
+}
+// Open Food Facts: free shared product database (has many Israeli products)
+async function offLookup(code){
+ try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
+  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_he,generic_name,brands,nutriments,serving_quantity,serving_size`,{signal:ctl.signal});clearTimeout(t);
+  if(!r.ok)return null;const j=await r.json();if(!j||j.status!==1||!j.product)return null;
+  const P=j.product,n=P.nutriments||{},num=k=>{const v=parseFloat(n[k]);return isFinite(v)?v:null};
+  let kcal=num('energy-kcal_100g');if(kcal==null&&num('energy_100g')!=null)kcal=num('energy_100g')/4.184;
+  const name=(P.product_name_he||P.product_name||P.generic_name||'').trim();
+  return {name,brand:String(P.brands||'').split(',')[0].trim(),kcal:kcal==null?'':r1(kcal),p:num('proteins_100g')??'',c:num('carbohydrates_100g')??'',f:num('fat_100g')??'',sg:+P.serving_quantity>0?r1(+P.serving_quantity):'',sn:''};
+ }catch(e){return null}
+}
+async function lookupCode(code){
+ const pr=(S.products||[]).find(x=>x.barcode===code);if(pr)return {item:prodItem(pr)};
+ const bf=S.foods.find(f=>f.barcode===code);if(bf)return {item:bankItem(bf)};
+ try{const r=await SB.from('products').select('*').eq('barcode',code).maybeSingle();if(r.data){const p=mapP(r.data);S.products=(S.products||[]).concat([p]);return {item:prodItem(p)}}}catch(e){}
+ const off=await offLookup(code);return {off};
+}
+async function onScan(code){
+ const m=V.modal&&V.modal.k==='food'?V.modal:(V.modal={k:'food',step:'find',bank:false});
+ toast('מחפשים את המוצר…');const r=await lookupCode(code);
+ if(m.bank)return bankFromScan(code,r);
+ if(r.item){Object.assign(m,{step:'amount',key:r.item.key,qty:null,unit:null});buzz(15)}
+ else if(r.off&&(r.off.name||r.off.kcal!=='')){Object.assign(m,{step:'new',code,pre:r.off,note:'מצאנו את המוצר במאגר הפתוח. בדקו שהערכים תואמים לתווית ושמרו.'})}
+ else Object.assign(m,{step:'new',code,pre:{},note:'מוצר חדש. מלאו פעם אחת את הערכים מהתווית, ובפעם הבאה הוא יימצא מיד.'});
+ render();
+}
+function bankFromScan(code,r){
+ V.modal=null;const ex=S.foods.find(f=>f.barcode===code);
+ if(ex){V.tab='pool';V.ptab='food';V.fedit=ex.id;render();return toast('המוצר כבר במאגר שלך')}
+ const v=r.item||r.off||{};const P=+v.p||0,C=+v.c||0,Fa=+v.f||0,cat=P*4>=C*4&&P*4>=Fa*9?'protein':Fa*9>C*4?'fat':'carb';
+ const f={id:newId(),name:v.name||'',cat,kcal:+v.kcal||0,p:P,c:C,f:Fa,meals:'bld',tags:[],un:v.sn||'',unp:'',ug:+v.sg||0,core:false,barcode:code};
+ S.foods.unshift(f);V.tab='pool';V.ptab='food';V.fnew=f.id;V.fedit=f.id;render();window.scrollTo(0,0);
+ toast(v.name?'הערכים מולאו מהסריקה. בדקו, בחרו ארוחות ושמרו':'מוצר חדש. מלאו את הערכים מהתווית ושמרו');
+}
+// camera scanner: its own layer, so app renders don't stop the camera
+let SCAN=null;
+async function openScanner(onCode){
+ closeScanner();
+ const el=document.createElement('div');el.className='scanov';el.setAttribute('role','dialog');el.setAttribute('aria-label','סריקת ברקוד');
+ el.innerHTML=`<div class="scbar"><button class="icon" data-sc="x" aria-label="סגירה">✕</button><b class="grow">כוונו את המצלמה לברקוד</b></div><div class="scv"><video playsinline muted autoplay></video><i class="scl"></i></div>
+ <p class="scmsg">מחפש ברקוד…</p><form class="scman"><input inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="או הקלידו את המספר שמתחת לברקוד" aria-label="מספר ברקוד"><button class="btn s">חיפוש</button></form>
+ <label class="btn g wide scph">צילום של הברקוד במקום<input type="file" accept="image/*" hidden></label>`;
+ document.body.appendChild(el);
+ const done=code=>{code=String(code||'').replace(/\D/g,'');if(code.length<6)return;closeScanner();onCode(code)};
+ SCAN={el,ctl:null,stream:null,alive:true};
+ el.querySelector('[data-sc=x]').onclick=()=>closeScanner();
+ el.querySelector('.scman').onsubmit=e=>{e.preventDefault();const v=e.target.querySelector('input').value;if(v.replace(/\D/g,'').length<6)return toast('מספר ברקוד קצר מדי');done(v)};
+ el.querySelector('.scph input').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const msg=el.querySelector('.scmsg');msg.textContent='קורא את התמונה…';
+  try{const code=await decodeImage(f);if(code)done(code);else msg.textContent='לא זיהינו ברקוד בתמונה. נסו מקרוב ובאור טוב, או הקלידו את המספר.'}catch(err){msg.textContent='לא זיהינו ברקוד בתמונה. נסו שוב או הקלידו את המספר.'}};
+ const video=el.querySelector('video'),msg=el.querySelector('.scmsg');
+ try{
+  if('BarcodeDetector' in window){
+   const fm=await BarcodeDetector.getSupportedFormats().catch(()=>[]);
+   if(fm.includes('ean_13')){
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    if(!SCAN||!SCAN.alive){st.getTracks().forEach(t=>t.stop());return}
+    SCAN.stream=st;video.srcObject=st;await video.play().catch(()=>{});
+    const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e'].filter(x=>fm.includes(x))});
+    const tick=async()=>{if(!SCAN||!SCAN.alive)return;try{const r=await det.detect(video);if(r&&r[0]){buzz(30);return done(r[0].rawValue)}}catch(e){}setTimeout(tick,180)};tick();return;
+   }
+  }
+  const [{BrowserMultiFormatReader},{DecodeHintType,BarcodeFormat}]=await Promise.all([import('@zxing/browser'),import('@zxing/library')]);
+  if(!SCAN||!SCAN.alive)return;
+  const hints=new Map([[DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.EAN_13,BarcodeFormat.EAN_8,BarcodeFormat.UPC_A,BarcodeFormat.UPC_E]],[DecodeHintType.TRY_HARDER,true]]);
+  const reader=new BrowserMultiFormatReader(hints,{delayBetweenScanAttempts:120});
+  SCAN.ctl=await reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false},video,(res,err,ctl)=>{if(res){buzz(30);ctl.stop();done(res.getText())}});
+  if(!SCAN||!SCAN.alive)SCAN&&SCAN.ctl&&SCAN.ctl.stop();
+ }catch(e){console.error(e);msg.textContent=/NotAllowed|Permission/i.test(e&&e.name||'')?'אין גישה למצלמה. אפשר לאשר גישה בהגדרות, לצלם את הברקוד או להקליד את המספר.':'המצלמה לא זמינה. אפשר לצלם את הברקוד או להקליד את המספר.'}
+}
+function closeScanner(){if(!SCAN)return;SCAN.alive=false;try{SCAN.ctl&&SCAN.ctl.stop()}catch(e){}try{SCAN.stream&&SCAN.stream.getTracks().forEach(t=>t.stop())}catch(e){}SCAN.el.remove();SCAN=null}
+async function decodeImage(file){
+ const u=URL.createObjectURL(file);
+ try{
+  if('BarcodeDetector' in window){try{const img=await createImageBitmap(file);const r=await new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}).detect(img);if(r&&r[0])return r[0].rawValue}catch(e){}}
+  const [{BrowserMultiFormatReader},{DecodeHintType,BarcodeFormat}]=await Promise.all([import('@zxing/browser'),import('@zxing/library')]);
+  const reader=new BrowserMultiFormatReader(new Map([[DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.EAN_13,BarcodeFormat.EAN_8,BarcodeFormat.UPC_A,BarcodeFormat.UPC_E]],[DecodeHintType.TRY_HARDER,true]]));
+  const r=await reader.decodeFromImageUrl(u);return r&&r.getText();
+ }catch(e){return null}finally{URL.revokeObjectURL(u)}
+}
 function cMeals(c){
  const tg=c.targets;
  return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}${waterCard(c)}<p class="mut">בכל קטגוריה בחרו אפשרות אחת. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
@@ -1182,7 +1320,7 @@ function cMeals(c){
   ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${pickN(m,k)>1?`<span class="pickc ${d.picks[k].length>=pickN(m,k)?'ok':''}">בחרו ${pickN(m,k)} · ${d.picks[k].length}/${pickN(m,k)}</span>`:''}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
   ${(()=>{const v=picksMac(m,d.picks);return v?`<p class="msum">בארוחה הזו: <b>${nf(v.kcal)} קק״ל</b> · חלבון ${Math.round(v.p)} · פחמימה ${Math.round(v.c)} · שומן ${Math.round(v.f)} ג׳</p>`:''})()}
   <div class="mphotos">${d.photos.length?`<div class="mgrid">${d.photos.map((u,i)=>`<div class="mth"><img src="${esc(u)}" alt="תמונה ${i+1} של הארוחה"><button class="mx" data-a="rmPhoto" data-m="${m.id}" data-i="${i}" aria-label="הסרת תמונה ${i+1}">✕</button></div>`).join('')}${d.photos.length<MAXPH?`<label class="mth madd" aria-label="הוספת תמונה">${ic('camera',22)}<span>הוספה</span><input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`:''}</div><p class="tiny">${d.photos.length} מתוך ${MAXPH} תמונות</p>`:`<label class="btn g upl">${ic('camera',18)} צילום או העלאת תמונות של הארוחה<input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
-  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן על הארוחה</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}`;
+  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן על הארוחה</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}${extraCard(c)}`;
 }
 function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
@@ -1191,6 +1329,7 @@ function modal(){
  const m=V.modal;if(!m)return'';
  if(m.k==='photo')return phViewer(m);
  if(m.k==='react')return reactSheet(m);
+ if(m.k==='food')return foodSheet(m);
  if(m.k==='qr')return qrSheet();
  if(m.k==='me')return `<div class="mod"><div class="mbox" role="dialog" aria-modal="true"><h3>הפרופיל שלי</h3>${meCard()}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  const wrap=x=>`<div class="mod"><div class="mbox" role="dialog" aria-modal="true">${x}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
@@ -1357,6 +1496,21 @@ const A={
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
  waterAdd:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,w+(+d.v)));if(n===w)return;buzz(8);const g=waterGoal(c);saveAct(c,{water:n});if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
  waterSet:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,+d.v));buzz(8);saveAct(c,{water:n});const g=waterGoal(c);if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
+ foodAdd:()=>{closeScanner();V.modal={k:'food',step:'find',q:'',bank:false};render();setTimeout(()=>{const i=document.getElementById('fq');if(i)i.focus()},60)},
+ foodScan:()=>{if(!V.modal||V.modal.k!=='food')V.modal={k:'food',step:'find',q:'',bank:false};render();openScanner(onScan)},
+ bankScan:()=>{V.modal={k:'food',step:'find',q:'',bank:true};openScanner(onScan)},
+ foodNew:()=>{const m=V.modal;Object.assign(m,{step:'new',code:'',pre:{name:m.q||''},note:''});render()},
+ foodBack:()=>{const m=V.modal;if(!m)return;m.step=m.step==='new'&&m.key?'amount':'find';m.note='';render()},
+ foodPick:d=>{const m=V.modal;Object.assign(m,{step:'amount',key:d.k,qty:null,unit:null});render()},
+ foodUnit:d=>{const m=V.modal,x=itemBy(m.key);const q=+(document.getElementById('fqty')||{}).value||0;if(x&&x.sg){m.qty=d.u==='g'&&m.unit!=='g'?r1(q*x.sg):d.u==='sv'&&m.unit==='g'?r1(q/x.sg):q}m.meal=(document.getElementById('fmeal')||{}).value;m.unit=d.u;render()},
+ foodFix:()=>{const m=V.modal,x=itemBy(m.key);if(!x)return;Object.assign(m,{step:'new',code:'',pre:{id:x.pid,name:x.name,brand:x.brand,kcal:x.kcal,p:x.p,c:x.c,f:x.f,sg:x.sg,sn:x.sn,barcode:x.barcode},note:''});render()},
+ foodLog:async()=>{const m=V.modal,c=curC(),x=itemBy(m.key);if(!x||!c)return;const q=+(document.getElementById('fqty')||{}).value;if(!(q>0))return toast('הכניסו כמות');
+  const useSv=x.sg&&m.unit!=='g',g=r1(useSv?q*x.sg:q);if(g>5000)return toast('כמות גדולה מדי');const v=per(x,g),meal=(document.getElementById('fmeal')||{}).value||'';
+  const l={id:newId(),cid:c.id,date:today(),t:Date.now(),meal,name:x.name+(x.brand&&!x.name.includes(x.brand)?' '+x.brand:''),g,kcal:Math.round(v.kcal),p:r1(v.p),c:r1(v.c),f:r1(v.f),pid:x.pid||null,barcode:x.barcode||''};
+  S.flogs=(S.flogs||[]).concat([l]);put('food_logs',{id:l.id,client_id:c.id,day:l.date,meal,name:l.name,grams:g,kcal:l.kcal,p:l.p,c:l.c,f:l.f,product_id:l.pid,barcode:l.barcode||null});
+  notify(c.id,'food',l.id,`${c.name} · מחוץ לתפריט: ${l.name} ${g} ג׳ (${nf(l.kcal)} קק״ל)${meal?` · ${meal}`:''}`);
+  V.modal=null;save();render();toast(`נוסף: ${l.name} · ${nf(l.kcal)} קק״ל`)},
+ foodDel:d=>{const c=curC(),l=(S.flogs||[]).find(x=>x.id===d.id);if(!l)return;ask(`למחוק את "${l.name}" מהיום?`,async()=>{await flush();const r=await SB.rpc('delete_food_log',{p_id:l.id});if(r.error){console.error(r.error);return toast('לא הצלחנו למחוק. נסו שוב')}S.flogs=S.flogs.filter(x=>x.id!==l.id);render();toast('נמחק')},'מחיקה')},
  sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(V.upl)return toast('רגע, הקובץ הקודם עוד עולה');V.msgDraft='';postMsg(body)},
  replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
  replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
@@ -1428,6 +1582,19 @@ const CH={
  photo:async(d,el)=>{const fs=[...(el.files||[])];el.value='';if(!fs.length)return;const dr=draft(V.cid,d.m),room=MAXPH-dr.photos.length;if(room<=0)return toast(`אפשר עד ${MAXPH} תמונות לארוחה`);let bad=0;for(const f of fs.slice(0,room)){try{dr.photos.push(await shrink(f))}catch(e){bad++}}if(fs.length>room)toast(`נוספו ${room} תמונות. אפשר עד ${MAXPH} לארוחה`);else if(bad)toast('חלק מהתמונות לא נקראו');try{save()}catch(e){}render()}
 };
 const F={
+ foodSave:async(d,fd)=>{const m=V.modal;if(!m)return;const num=k=>{const v=String(fd.get(k)||'').trim();return v===''?null:+v};
+  const row={name:String(fd.get('name')||'').trim(),brand:String(fd.get('brand')||'').trim(),kcal:num('kcal'),p:num('p')??0,c:num('c')??0,f:num('f')??0,serving_g:num('sg'),serving_name:String(fd.get('sn')||'').trim()};
+  if(!row.name||row.kcal==null||!(row.kcal>=0&&row.kcal<=950)||[row.p,row.c,row.f].some(v=>!(v>=0&&v<=100)))return toast('בדקו את הערכים: קק״ל עד 950, חלבון/פחמימה/שומן עד 100 ל-100 גרם');
+  if(row.p+row.c+row.f>100.5)return toast('חלבון + פחמימה + שומן לא יכולים לעבור 100 גרם ל-100 גרם');
+  if(row.serving_g!=null&&!(row.serving_g>=1&&row.serving_g<=3000))row.serving_g=null;
+  const id=m.pre&&m.pre.id;let r;
+  if(id)r=await SB.from('products').update({...row,updated_at:new Date().toISOString()}).eq('id',id).select().single();
+  else{row.barcode=m.code||null;row.source=m.note&&/פתוח/.test(m.note)?'off':'user';r=await SB.from('products').insert(row).select().single();
+   if(r.error&&r.error.code==='23505'&&row.barcode)r=await SB.from('products').select('*').eq('barcode',row.barcode).single()}
+  if(r.error||!r.data){console.error(r.error);return toast('לא נשמר. בדקו את החיבור ונסו שוב')}
+  const p=mapP(r.data);S.products=(S.products||[]).filter(x=>x.id!==p.id).concat([p]);
+  if(m.bank){return bankFromScan(m.code,{item:prodItem(p)})}
+  Object.assign(m,{step:'amount',key:'p:'+p.id,qty:null,unit:null,note:''});render();toast(id?'הערכים תוקנו':'המוצר נשמר')},
  waterGoal:(d,fd)=>{const c=curC(),v=String(fd.get('l')||'').trim();let ml=0;if(v){ml=Math.round(+v*4)*250;if(!(ml>=500&&ml<=8000))return toast('יעד בין 0.5 ל-8 ליטר')}c.waterGoal=ml;save();render();toast(ml?`יעד המים עודכן ל-${lit(ml)} ל׳`:'היעד חזר לאוטומטי לפי משקל')},
  qrAdd:async(d,fd)=>{const t=String(fd.get('t')||'').trim();if(!t)return;await qrSeed();const row={id:newId(),body:t,pos:(S.qr||[]).length};S.qr=(S.qr||[]).concat([row]);render();const r=await SB.from('quick_replies').insert(row);if(r.error){toast('לא נשמר. נסו שוב');loadQr()}},
  prefs:(d,fd)=>{const c=curC(),row={client_id:c.id,weigh_day:+fd.get('weigh_day'),weigh_hour:+fd.get('weigh_hour'),workout_days:fd.getAll('wd').map(Number),workout_hour:+fd.get('workout_hour'),meal_hour:+fd.get('meal_hour'),on_weigh:fd.get('on_weigh')==='1',on_workout:fd.get('on_workout')==='1',on_meal:fd.get('on_meal')==='1',on_weekly:fd.get('on_weekly')==='1',updated_at:new Date().toISOString()};
@@ -1494,7 +1661,10 @@ const F={
 
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;unlock();const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b)}});
 app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(el.dataset,el)});
-app.addEventListener('input',e=>{const el=e.target;if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
+app.addEventListener('input',e=>{const el=e.target;if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
+ if(el.id==='fqty'&&V.modal&&V.modal.k==='food'){const m=V.modal,x=itemBy(m.key),q=+el.value||0;m.qty=el.value===''?'':q;if(!x)return;const g=x.sg&&m.unit!=='g'?q*x.sg:q,o=document.getElementById('fsum');if(o)o.innerHTML=`${r1(g)} ג׳ · <b>${macTxt(per(x,g))}</b>`;return}
+ if(el.id==='fmeal'&&V.modal){V.modal.meal=el.value;return}
+ if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
 app.addEventListener('submit',e=>{const f=F[e.target.dataset.f];if(f){e.preventDefault();f(e.target.dataset,new FormData(e.target),e.target)}});
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join-'))boot()});
 
