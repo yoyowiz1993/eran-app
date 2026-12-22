@@ -1396,7 +1396,26 @@ function modal(){
 function saveAct(c,patch){let a=actDay(c.id);if(!a){a={cid:c.id,date:today(),steps:0,water:0,items:[]};S.acts.push(a)}Object.assign(a,patch);put('activity_days',{client_id:c.id,day:a.date,steps:a.steps,water_ml:a.water||0,items:a.items,updated_at:new Date().toISOString()},'client_id,day');save();render()}
 const ask=(msg,fn,yes)=>{V.modal={k:'confirm',msg,fn,yes};render()};
 
-function render(){app.innerHTML=views[V.scr]()+modal()+updBar();hydrate();if(V.scrollEnd){V.scrollEnd=false;requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}}
+// chat: keep the view pinned to the newest message while the person is at the bottom,
+// also while photos, videos, voice notes and avatars finish loading and change the height
+const inThread=()=>V.tab==='chat'&&(V.scr==='c'||(V.scr==='t'&&!!V.chat));
+const atBottom=()=>window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-140;
+const toBottom=()=>window.scrollTo(0,document.documentElement.scrollHeight);
+let PIN=false,pinT=null;
+function pinNow(){if(!inThread()||!PIN)return;toBottom();clearTimeout(pinT);pinT=setTimeout(()=>{if(inThread()&&PIN)toBottom()},60)}
+function render(){
+ const was=inThread(),y=window.scrollY;if(was&&!V.scrollEnd)PIN=atBottom();
+ app.innerHTML=views[V.scr]()+modal()+updBar();hydrate();
+ if(!inThread()){PIN=false;if(V.scrollEnd)V.scrollEnd=false;return}
+ if(V.scrollEnd||!was){V.scrollEnd=false;PIN=true}
+ if(PIN){toBottom();requestAnimationFrame(pinNow)}else if(was)window.scrollTo(0,y);
+}
+window.addEventListener('scroll',()=>{if(inThread())PIN=atBottom()},{passive:true});
+// media loading inside the thread grows the page: stay at the bottom if we were there
+document.addEventListener('load',e=>{const t=e.target;if(t&&t.closest&&t.closest('.thread'))pinNow()},true);
+document.addEventListener('loadedmetadata',e=>{const t=e.target;if(t&&t.closest&&t.closest('.thread'))pinNow()},true);
+if('ResizeObserver' in window)new ResizeObserver(()=>pinNow()).observe(app);
+window.addEventListener('resize',()=>pinNow());
 
 /* ---------- actions ---------- */
 const go=(o)=>{Object.assign(V,o);render();window.scrollTo(0,0)};
