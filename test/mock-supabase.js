@@ -13,6 +13,7 @@ class Q{
  order(c,o){this.ord=[c,o&&o.ascending===false];return this}
  limit(n){this.lim=n;return this}
  eq(c,v){this.f.push(r=>r[c]===v);return this}
+ or(expr){const parts=expr.split(',').map(x=>{const [c,op,...v]=x.split('.');return {c,op,v:v.join('.')}});this.f.push(r=>parts.some(({c,op,v})=>op==='ilike'?String(r[c]||'').toLowerCase().includes(v.replace(/%/g,'').toLowerCase()):String(r[c])===v));return this}
  in(c,vs){this.f.push(r=>vs.includes(r[c]));return this}
  single(){this.one='single';return this}
  maybeSingle(){this.one='maybe';return this}

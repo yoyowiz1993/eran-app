@@ -58,11 +58,11 @@ async function loadBanks(){
  S.pool=must(ex).map(mapEx);S.foods=must(fd).map(mapFood);const c=must(st);if(c)S.cfg=c.cfg;
 }
 async function loadActivity(){
- const [c,w,m,k,a,ms,pf,pr,fl,pd]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),all('products','created_at')]);
+ const [c,w,m,k,a,ms,pf,pr,fl,pd]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000)]);
  const fresh=must(c).map(mapClient);
  // keep the trainer's own unsynced edits: replace only clients we don't hold yet, or when nothing is pending
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
- S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);S.products=pd.error?(S.products||[]):(pd.data||[]).map(mapP);if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
+ S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
   const [n,i]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at')]);
   S.notifs=must(n).map(mapN);S.invites=must(i).map(mapI);
@@ -1187,6 +1187,18 @@ const foodItems=()=>[...(S.products||[]).map(prodItem),...S.foods.filter(f=>f.na
 const itemBy=k=>foodItems().find(x=>x.key===k);
 const norm=t=>String(t||'').toLowerCase().replace(/[\u0591-\u05C7"'״׳.,\-]/g,'').replace(/\s+/g,' ').trim();
 function findFood(q){const n=norm(q);if(!n)return [];const ws=n.split(' ');return foodItems().map(x=>{const h=norm(x.name+' '+x.brand);if(!ws.every(w=>h.includes(w)))return null;return {x,s:(h.startsWith(n)?0:1)+(x.bank?0:.5)}}).filter(Boolean).sort((a,b)=>a.s-b.s||a.x.name.length-b.x.name.length).slice(0,30).map(o=>o.x)}
+let fsT=null,fsQ='';
+function remoteFind(q){
+ clearTimeout(fsT);const t=norm(q);if(t.length<2)return;fsQ=q;
+ fsT=setTimeout(async()=>{
+  const w=t.split(' ').filter(x=>x.length>1).slice(0,3);if(!w.length)return;
+  let qy=SB.from('products').select('*').limit(40);w.forEach(x=>{const e=x.replace(/[%_,()]/g,'');qy=qy.or(`name.ilike.%${e}%,brand.ilike.%${e}%`)});
+  const r=await qy;if(r.error||fsQ!==q)return;
+  const have=new Set((S.products||[]).map(x=>x.id));const add=(r.data||[]).filter(x=>!have.has(x.id)).map(mapP);if(!add.length)return;
+  S.products=(S.products||[]).concat(add);
+  const box=document.getElementById('fres'),inp=document.getElementById('fq');if(box&&inp&&inp.value===q){const res=findFood(q);box.innerHTML=res.length?res.map(itemRow).join(''):box.innerHTML}
+ },280);
+}
 function recentFoods(cid){const seen=new Set(),out=[];[...(S.flogs||[])].filter(x=>x.cid===cid).sort((a,b)=>b.t-a.t).forEach(l=>{const it=l.pid?itemBy('p:'+l.pid):foodItems().find(x=>x.bank&&x.name===l.name);if(it&&!seen.has(it.key)){seen.add(it.key);out.push(it)}});return out.slice(0,8)}
 const per=(x,g)=>({kcal:x.kcal*g/100,p:x.p*g/100,c:x.c*g/100,f:x.f*g/100});
 const macTxt=v=>`${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}`;
@@ -1661,7 +1673,7 @@ const F={
 
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;unlock();const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b)}});
 app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(el.dataset,el)});
-app.addEventListener('input',e=>{const el=e.target;if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
+app.addEventListener('input',e=>{const el=e.target;if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;remoteFind(el.value);const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
  if(el.id==='fqty'&&V.modal&&V.modal.k==='food'){const m=V.modal,x=itemBy(m.key),q=+el.value||0;m.qty=el.value===''?'':q;if(!x)return;const g=x.sg&&m.unit!=='g'?q*x.sg:q,o=document.getElementById('fsum');if(o)o.innerHTML=`${r1(g)} ג׳ · <b>${macTxt(per(x,g))}</b>`;return}
  if(el.id==='fmeal'&&V.modal){V.modal.meal=el.value;return}
  if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
