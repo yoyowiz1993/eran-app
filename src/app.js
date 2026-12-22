@@ -29,8 +29,8 @@ let ME=null;
 let S={pool:[],foods:[],cfg:{cut:20,bulk:10,prot:2,fat:25},clients:[],invites:[],wlogs:[],mlogs:[],checkins:[],acts:[],msgs:[],prefs:[],people:{},notifs:[],drafts:{},active:{},out:[]};
 let V={scr:'loading'};
 const LK=()=>'etp-local-'+(ME?ME.id:'anon');
-function loadLocal(){try{const l=JSON.parse(localStorage.getItem(LK())||'{}');S.drafts=l.drafts||{};S.active=l.active||{};S.out=l.out||[]}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LK(),JSON.stringify({drafts:S.drafts,active:S.active,out:S.out}))}catch(e){}}
+function loadLocal(){try{const l=JSON.parse(localStorage.getItem(LK())||'{}');S.drafts=l.drafts||{};S.active=l.active||{};S.out=l.out||[];S.mdr=l.mdr||{}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LK(),JSON.stringify({drafts:S.drafts,active:S.active,out:S.out,mdr:S.mdr||{}}))}catch(e){}}
 const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
 
 /* ---------- database mapping ---------- */
@@ -1035,11 +1035,11 @@ function chatThread(cid,title){
  const ms=msgsOf(cid);let last='';
  const rows=ms.map(m=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
   const prevM=ms[ms.indexOf(m)-1],grpStart=!me&&(!prevM||prevM.from!==m.from||sep);
-  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${m.pending?' pend':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=S.msgs.find(x=>x.id===m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה"></button>`:m.mk==='video'?`<video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>`:''}${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${hm(m.t)}${me?(m.pending?' · נשלח…':m.read?' · נקרא':''):''}</span></div>${reactRow(m)}</div></div>`}).join('');
+  return sep+`<div class="brow ${me?'me':'them'}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${m.pending?' pend':''}${m.failed?' fail':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=S.msgs.find(x=>x.id===m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה">${m.pending?'<span class="upl" aria-label="עולה…"></span>':''}</button>`:m.mk==='video'?`<div class="cvw"><video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>${m.pending?'<span class="upl" aria-label="עולה…"></span>':''}</div>`:''}${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}</p>`:''}<span class="bt">${msgMeta(m)}</span></div>${reactRow(m)}</div></div>`}).join('');
  const other=ME.role==='trainer'?cid:trainerId(),oname=ME.role==='trainer'?(cl(cid)||{}).name:'ערן';
  return `<div class="chat${(V.reply||V.pend||V.chatRef||V.qrOpen)?' hasx':''}"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
- <div class="composer">${REC?'':chatExtra(cid)}${REC?`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i>מקליט <b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`
- :`<label class="icon att" aria-label="צירוף תמונה או סרטון">${ic('camera',22)}<input type="file" accept="image/*,video/*" hidden data-ch="chatFile"></label>${ME.role==='trainer'?`<button class="icon qrb${V.qrOpen?' on':''}" data-a="qrToggle" aria-label="תשובות מהירות">⚡</button>`:''}<textarea id="msgtxt" rows="1" maxlength="2000" placeholder="${V.pend?'הוספת כיתוב…':'הודעה…'}" aria-label="הודעה">${esc(V.msgDraft||'')}</textarea><button class="icon mic" data-a="recStart" aria-label="הקלטת הודעה קולית">${ic('mic',22)}</button><button class="icon snd" data-a="sendMsg" aria-label="שליחה">${ic('send',22)}</button>`}</div>`;
+ <div class="composer">${REC?'':chatExtra(cid)}${REC?(REC.hold?`<span class="grow rec hold" id="rechold"><i></i><b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b><span class="lv" id="reclv">${'<s></s>'.repeat(18)}</span><span class="slx">‹ החליקו לביטול</span></span><button class="icon mic on" aria-label="משחררים לשליחה">${ic('mic',22)}</button>`:`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i><b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b><span class="lv" id="reclv">${'<s></s>'.repeat(18)}</span></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`)
+ :`<label class="icon att" aria-label="צירוף תמונה או סרטון">${ic('camera',22)}<input type="file" accept="image/*,video/*" hidden data-ch="chatFile"></label>${ME.role==='trainer'?`<button class="icon qrb${V.qrOpen?' on':''}" data-a="qrToggle" aria-label="תשובות מהירות">⚡</button>`:''}<textarea id="msgtxt" rows="1" maxlength="2000" placeholder="${V.pend?'הוספת כיתוב…':'הודעה…'}" aria-label="הודעה">${esc(getDraft(cid))}</textarea><span class="sendmic${getDraft(cid).trim()||V.pend||V.chatRef?' has':''}" id="sendmic"><button class="icon mic" id="micbtn" aria-label="הקלטה: לחיצה להקלטה, או החזקה ושחרור לשליחה">${ic('mic',22)}</button><button class="icon snd" data-a="sendMsg" aria-label="שליחה">${ic('send',22)}</button></span>`}</div>`;
 }
 function cChat(c){markRead(c.id);return chatThread(c.id,'צ׳אט עם ערן')}
 function tChat(){
@@ -1055,16 +1055,35 @@ async function postMsg(body,voice){
  const m={id,cid,from:ME.id,body,audio:'',dur:voice?voice.dur:0,t:Date.now(),read:false,pending:true,media:'',mk:'',rep,ref:ref||null,re:{}};
  if(voice){const ext=/mp4|aac|m4a/.test(voice.type)?'m4a':/ogg/.test(voice.type)?'ogg':'webm';m.audio=`${cid}/${id}.${ext}`;AURL[m.audio]=URL.createObjectURL(voice.blob)}
  if(P){m.mk=P.kind;m.media=`${cid}/${id}.${P.ext}`;(P.kind==='image'?IMG:VURL)[m.media]=P.url}
- V.reply=null;if(!voice){V.pend=null;V.chatRef=null}
- S.msgs.push(m);V.scrollEnd=true;render();
- try{
-  if(voice){const up=await SB.storage.from('voice').upload(m.audio,voice.blob,{contentType:voice.type.split(';')[0]||'audio/webm'});if(up.error)throw up.error}
-  if(P){V.upl=id;const up=await SB.storage.from('chat').upload(m.media,P.blob,{contentType:P.type});V.upl=null;if(up.error)throw up.error}
-  const r=await SB.from('messages').insert({id,client_id:cid,body,audio_path:m.audio||null,dur:m.dur||null,media_path:m.media||null,media_kind:m.mk||null,reply_to:rep,ref:ref||null});if(r.error&&r.error.code!=='23505')throw r.error;
-  m.pending=false;
- }catch(e){console.error(e);V.upl=null;S.msgs=S.msgs.filter(x=>x!==m);if(!voice){V.msgDraft=body;if(P)V.pend=P;if(ref)V.chatRef=ref}V.reply=rep;toast(P&&P.kind==='video'?'הסרטון לא נשלח. בדקו את החיבור ונסו שוב':'ההודעה לא נשלחה. בדקו את החיבור ונסו שוב')}
- render();
+ m._pl={voice,P};V.reply=null;if(!voice){V.pend=null;V.chatRef=null}
+ setDraft(cid,'');S.msgs.push(m);V.scrollEnd=true;buzz(8);render();
+ deliver(m);
 }
+// uploads + insert; on failure the message stays on screen, marked, with "try again"
+async function deliver(m){
+ const {voice,P}=m._pl||{};m.pending=true;m.failed=false;
+ try{
+  if(!navigator.onLine)throw new Error('offline');
+  if(voice&&!m._up){const up=await SB.storage.from('voice').upload(m.audio,voice.blob,{contentType:voice.type.split(';')[0]||'audio/webm',upsert:true});if(up.error)throw up.error;m._up=true}
+  if(P&&!m._up){const up=await SB.storage.from('chat').upload(m.media,P.blob,{contentType:P.type,upsert:true});if(up.error)throw up.error;m._up=true}
+  const r=await SB.from('messages').insert({id:m.id,client_id:m.cid,body:m.body,audio_path:m.audio||null,dur:m.dur||null,media_path:m.media||null,media_kind:m.mk||null,reply_to:m.rep,ref:m.ref||null});if(r.error&&r.error.code!=='23505')throw r.error;
+  m.pending=false;delete m._pl;cacheSave();
+ }catch(e){console.error(e);m.pending=false;m.failed=true}
+ patchMsg(m)||render();
+}
+function retryFailed(){S.msgs.filter(m=>m.failed&&m.from===ME.id).forEach(m=>{patchMsg(Object.assign(m,{failed:false,pending:true}));deliver(m)})}
+window.addEventListener('online',()=>{if(ME)retryFailed()});
+// update just one message's status in place (no full redraw = no flicker or jump)
+function patchMsg(m){const el=document.getElementById('msg-'+m.id);if(!el)return false;if(!m.pending)el.querySelectorAll('.upl').forEach(x=>x.remove());el.classList.toggle('pend',!!m.pending);el.classList.toggle('fail',!!m.failed);const bt=el.querySelector('.bt');if(bt)bt.innerHTML=msgMeta(m);return true}
+const TICK1='<svg class="tk" width="16" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M1.5 6l3 3 6.5-7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TICK2='<svg class="tk" width="18" height="11" viewBox="0 0 18 11" aria-hidden="true"><path d="M1 6l3 3 6.5-7.5M7.5 9l.5.5L14.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CLOCK='<svg class="tk" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 3.4V6l1.8 1.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+let mdrT=null;
+function setDraft(cid,t){S.mdr=S.mdr||{};if(t)S.mdr[cid]=t;else delete S.mdr[cid];clearTimeout(mdrT);mdrT=setTimeout(saveLocal,400)}
+const getDraft=cid=>(S.mdr||{})[cid]||'';
+function msgMeta(m){const me=m.from===ME.id;
+ if(me&&m.failed)return `<button class="retry" data-a="retryMsg" data-id="${m.id}">לא נשלח · לחצו לשליחה שוב</button>`;
+ return `${hm(m.t)}${me?` <span class="st${m.read?' rd':''}" aria-label="${m.pending?'נשלח…':m.read?'נקרא':'נשלח'}">${m.pending?CLOCK:m.read?TICK2:TICK1}</span>`:''}`}
 function chatPhoto(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(b=>b?res(b):rej(),'image/jpeg',.82)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 async function pickChatFile(file){
  if(!file)return;const vid=/^video\//.test(file.type),img=/^image\//.test(file.type);
@@ -1072,7 +1091,7 @@ async function pickChatFile(file){
  if(V.pend)URL.revokeObjectURL(V.pend.url);
  if(img){try{const b=await chatPhoto(file);V.pend={kind:'image',blob:b,type:'image/jpeg',ext:'jpg',url:URL.createObjectURL(b)}}catch(e){return toast('לא הצלחנו לפתוח את התמונה')}}
  else{if(file.size>50*1024*1024)return toast('הסרטון גדול מדי (עד 50MB). נסו סרטון קצר יותר');const t=file.type==='video/quicktime'?'video/quicktime':/webm/.test(file.type)?'video/webm':'video/mp4';V.pend={kind:'video',blob:file,type:t,ext:t==='video/quicktime'?'mov':t==='video/webm'?'webm':'mp4',url:URL.createObjectURL(file)}}
- const ta=document.getElementById('msgtxt');if(ta)V.msgDraft=ta.value;render();const t2=document.getElementById('msgtxt');if(t2)t2.focus();
+ render();const t2=document.getElementById('msgtxt');if(t2)t2.focus();
 }
 // share a meal / workout / weigh-in into the chat
 function refFor(k,id){
@@ -1087,22 +1106,36 @@ async function qrSeed(){if(S.qr&&S.qr.length||!S.qrLoaded)return;const rows=QR_D
 function qrSheet(){return `<div class="mod sheet"><button class="mbg" data-a="closeModal" aria-label="סגירה" tabindex="-1"></button><div class="mbox" role="dialog" aria-modal="true" aria-label="תשובות מהירות"><h3>תשובות מהירות</h3><p class="mut">לחיצה על ⚡ בצ׳אט שולחת אחת מהן מיד.</p>
  ${qrList().map((t,i)=>`<div class="row qrrow"><span class="grow">${esc(t)}</span><button class="icon" data-a="qrDel" data-i="${i}" aria-label="מחיקה">✕</button></div>`).join('')}
  <form class="addf" data-f="qrAdd"><input name="t" maxlength="300" placeholder="תשובה חדשה…" required aria-label="תשובה חדשה"><button class="btn s">הוספה</button></form><button class="btn g wide" data-a="closeModal">סיום</button></div></div>`}
-async function recStart(){
+async function recStart(hold){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return toast('הדפדפן הזה לא תומך בהקלטה');
  try{
   const st=await navigator.mediaDevices.getUserMedia({audio:true});
   const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   const mr=new MediaRecorder(st,type?{mimeType:type}:undefined),chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  REC={mr,st,chunks,t0:Date.now(),type:mr.mimeType||type||'audio/webm'};mr.start(250);buzz(15);
-  REC.tick=setInterval(()=>{if(!REC)return;const n=Math.round((Date.now()-REC.t0)/1000),el=document.getElementById('rect');if(el)el.textContent=mmss(n);if(n>=180){toast('הגעתם ל-3 דקות, ההקלטה נשלחת');recStop(true)}},300);
+  REC={mr,st,chunks,t0:Date.now(),type:mr.mimeType||type||'audio/webm',hold:!!hold&&!!HOLD,lv:[]};mr.start(250);buzz(15);
+  try{const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(st).connect(an);REC.ac=ac;REC.an=an;REC.buf=new Uint8Array(an.fftSize)}catch(e){}
+  if(hold&&!HOLD){/* finger lifted while the permission prompt was open: carry on as tap-to-record */REC.hold=false}
+  REC.tick=setInterval(()=>{if(!REC)return;const n=Math.round((Date.now()-REC.t0)/1000),el=document.getElementById('rect');if(el)el.textContent=mmss(n);recLevels();if(n>=180){toast('הגעתם ל-3 דקות, ההקלטה נשלחת');recStop(true)}},100);
   render();
- }catch(e){console.error(e);toast('אין גישה למיקרופון. אשרו הרשאת מיקרופון לאתר בהגדרות')}
+ }catch(e){console.error(e);HOLD=null;toast('אין גישה למיקרופון. אשרו הרשאת מיקרופון לאתר בהגדרות')}
 }
 function recStop(send){
- const R=REC;if(!R)return;REC=null;clearInterval(R.tick);
+ const R=REC;if(!R)return;REC=null;clearInterval(R.tick);try{R.ac&&R.ac.close()}catch(e){}
  R.mr.onstop=()=>{R.st.getTracks().forEach(t=>t.stop());if(!send)return render();const dur=Math.round((Date.now()-R.t0)/1000),blob=new Blob(R.chunks,{type:R.type});if(dur<1||!blob.size){render();return toast('ההקלטה קצרה מדי')}postMsg('',{blob,dur,type:R.type})};
  try{R.mr.stop()}catch(e){R.mr.onstop()}
 }
+function recLevels(){const R=REC;if(!R||!R.an)return;R.an.getByteTimeDomainData(R.buf);let mx=0;for(let i=0;i<R.buf.length;i++){const v=Math.abs(R.buf[i]-128);if(v>mx)mx=v}R.lv.push(Math.min(1,mx/64));if(R.lv.length>18)R.lv.shift();const box=document.getElementById('reclv');if(!box)return;const k=box.children;for(let i=0;i<k.length;i++){const v=R.lv[R.lv.length-k.length+i];k[i].style.height=(v===undefined?12:Math.max(12,Math.round(v*100)))+'%'}}
+// hold the mic to record, release to send, slide sideways to cancel; a quick tap = tap-to-record
+let HOLD=null;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#micbtn');if(!b||REC)return;e.preventDefault();HOLD={x:e.clientX,t:Date.now(),id:e.pointerId};recStart(true)},true);
+document.addEventListener('pointermove',e=>{if(!HOLD||!REC||!REC.hold)return;const dx=Math.abs(e.clientX-HOLD.x),el=document.getElementById('rechold');if(el){el.style.setProperty('--dx',Math.min(dx,120)+'px');el.classList.toggle('near',dx>60)}if(dx>110){HOLD=null;buzz([10,40,10]);recStop(false);toast('ההקלטה בוטלה')}},{passive:true});
+let NOCLICK=0;document.addEventListener('click',e=>{if(Date.now()<NOCLICK){e.preventDefault();e.stopPropagation()}},true);
+['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,e=>{const h=HOLD;if(!h)return;HOLD=null;NOCLICK=Date.now()+450;const quick=Date.now()-h.t<350;
+ if(!REC)return; // permission prompt still open → recStart turns it into tap mode
+ if(!REC.hold)return;
+ if(quick||ev==='pointercancel'){REC.hold=false;render();return} // quick tap: keep recording, show ✕ / send
+ recStop(true)},true));
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#micbtn,.mic.on'))e.preventDefault()},true);
 function onMsg(row){
  const m=mapMsg(row);if(S.msgs.some(x=>x.id===m.id))return;S.msgs.push(m);
  const open=(ME.role==='trainer'?V.scr==='t'&&V.tab==='chat'&&V.chat===m.cid:V.tab==='chat')&&!document.hidden;
@@ -1439,7 +1472,7 @@ function cheer(sub){
  document.body.appendChild(el);buzz([20,40,20,40,60]);
  clearTimeout(cheerT);cheerT=setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),350)},2800);
 }
-async function doLogout(){await sync();await dropPush();await SB.auth.signOut();location.hash='';location.reload()}
+async function doLogout(){await sync();if(ME)await IDB.del('boot-'+ME.id);await dropPush();await SB.auth.signOut();location.hash='';location.reload()}
 const A={
  logout:()=>{if(ME&&ME.role==='client'&&S.active[ME.id]){V.modal={k:'openRun',then:'logout'};return render()}ask('להתנתק מהאפליקציה?',doLogout,'כן, להתנתק')},
  toLogin:()=>{history.replaceState(null,'',location.pathname);V={scr:'login'};render()},
@@ -1585,7 +1618,8 @@ const A={
   notify(c.id,'food',l.id,`${c.name} · מחוץ לתפריט: ${l.name} ${g} ג׳ (${nf(l.kcal)} קק״ל)${meal?` · ${meal}`:''}`);
   V.modal=null;save();render();toast(`נוסף: ${l.name} · ${nf(l.kcal)} קק״ל`)},
  foodDel:d=>{const c=curC(),l=(S.flogs||[]).find(x=>x.id===d.id);if(!l)return;ask(`למחוק את "${l.name}" מהיום?`,async()=>{await flush();const r=await SB.rpc('delete_food_log',{p_id:l.id});if(r.error){console.error(r.error);return toast('לא הצלחנו למחוק. נסו שוב')}S.flogs=S.flogs.filter(x=>x.id!==l.id);render();toast('נמחק')},'מחיקה')},
- sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(V.upl)return toast('רגע, הקובץ הקודם עוד עולה');V.msgDraft='';postMsg(body)},
+ retryMsg:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m||!m._pl&&!m.failed)return;if(!m._pl)m._pl={};patchMsg(Object.assign(m,{failed:false,pending:true}));deliver(m)},
+ sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(t){t.value='';t.style.height=''}V.msgDraft='';postMsg(body)},
  replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
  replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
  jumpMsg:d=>{const el=document.getElementById('msg-'+d.id);if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
@@ -1738,7 +1772,7 @@ app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(e
 app.addEventListener('input',e=>{const el=e.target;if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;remoteFind(el.value);const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
  if(el.id==='fqty'&&V.modal&&V.modal.k==='food'){const m=V.modal,x=itemBy(m.key),q=+el.value||0;m.qty=el.value===''?'':q;if(!x)return;const g=x.sg&&m.unit!=='g'?q*x.sg:q,o=document.getElementById('fsum');if(o)o.innerHTML=`${r1(g)} ג׳ · <b>${macTxt(per(x,g))}</b>`;return}
  if(el.id==='fmeal'&&V.modal){V.modal.meal=el.value;return}
- if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
+ if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;setDraft(chatCid(),el.value);el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';const sm=document.getElementById('sendmic');if(sm)sm.classList.toggle('has',!!el.value.trim()||!!V.pend||!!V.chatRef);pinNow();return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
 app.addEventListener('submit',e=>{const f=F[e.target.dataset.f];if(f){e.preventDefault();f(e.target.dataset,new FormData(e.target),e.target)}});
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join-'))boot()});
 
@@ -1768,7 +1802,7 @@ async function applyUpdate(){
 const updBar=()=>NEWVER?`<button class="updbar" data-a="doUpdate">${ic('download',16)} גרסה חדשה של האפליקציה מוכנה · לחצו לעדכון</button>`:'';
 async function refresh(){
  if(!ME||refreshing)return;refreshing=true;
- try{if(ME.role==='trainer')await sync();await loadActivity();if(ME.role==='trainer'){autoDrafts();if(!dirty())snapshot()}else flush();if(!typing()&&!V.modal)render()}
+ try{if(ME.role==='trainer')await sync();await loadActivity();cacheSave();if(ME.role==='trainer'){autoDrafts();if(!dirty())snapshot()}else flush();if(!typing()&&!V.modal)render()}
  catch(e){console.error(e)}finally{refreshing=false}
 }
 let chan=null;
@@ -1778,7 +1812,7 @@ function subscribe(){
  if(ME.role==='trainer')chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{toast(p.new.text);buzz(20);refresh()});
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onMsg(p.new));
  chan.on('postgres_changes',{event:'DELETE',schema:'public',table:'meal_logs'},p=>{const id=p.old&&p.old.id;if(!id)return;S.mlogs=S.mlogs.filter(l=>l.id!==id);if(ME.role==='trainer')S.notifs=S.notifs.filter(n=>n.ref!==id);if(!typing()&&!V.modal)render()});
- chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=S.msgs.find(x=>x.id===p.new.id);if(!m)return;let ch=false;if(p.new.read_at&&!m.read){m.read=true;ch=true}if(p.new.reactions&&JSON.stringify(p.new.reactions)!==JSON.stringify(m.re)){const was=Object.keys(m.re||{}).length;m.re=p.new.reactions;ch=true;const o=Object.entries(m.re).find(([u])=>u!==ME.id);if(o&&m.from===ME.id&&Object.keys(m.re).length>=was&&document.hidden===false&&!(V.tab==='chat'))toast(`${o[1]} תגובה להודעה שלך`)}if(ch&&!typing()&&!REC&&!V.modal)render()});
+ chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=S.msgs.find(x=>x.id===p.new.id);if(!m)return;let ch=false,rd=false;if(p.new.read_at&&!m.read){m.read=true;rd=true}if(p.new.reactions&&JSON.stringify(p.new.reactions)!==JSON.stringify(m.re)){const was=Object.keys(m.re||{}).length;m.re=p.new.reactions;ch=true;const o=Object.entries(m.re).find(([u])=>u!==ME.id);if(o&&m.from===ME.id&&Object.keys(m.re).length>=was&&document.hidden===false&&!(V.tab==='chat'))toast(`${o[1]} תגובה להודעה שלך`)}if(ch&&!REC&&!V.modal)render();else if(rd)patchMsg(m);cacheSave()});
  chan.subscribe();
 }
 async function loadInvite(code){
@@ -1786,24 +1820,43 @@ async function loadInvite(code){
  const r=await SB.rpc('invite_info',{p_code:code});
  V.inv=r.data&&r.data[0]?{name:r.data[0].name,valid:r.data[0].valid}:null;render();
 }
+/* ---- instant start: the last state is kept on the phone (IndexedDB) and shown at once, then synced ---- */
+const IDB={db:null,open(){if(this.db)return this.db;this.db=new Promise((res,rej)=>{try{const r=indexedDB.open('etp-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return this.db},
+ async get(k){try{const db=await this.open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(null)})}catch(e){return null}},
+ async set(k,v){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})}catch(e){}},
+ async del(k){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}}};
+const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr'];
+let cacheT=null;
+function cacheSave(){if(!ME)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const snap={v:1,at:Date.now(),ME,S:{}};CACHE_KEYS.forEach(k=>{if(S[k]!==undefined)snap.S[k]=k==='msgs'?S.msgs.filter(m=>!m.pending&&!m.failed):S[k]});snap.S.products=(S.products||[]).slice(-600);IDB.set('boot-'+ME.id,snap)},800)}
+function startView(code){
+ if(ME.role==='trainer')V={scr:'t',tab:'clients'};
+ else if(cl(ME.id)){V={scr:'c',cid:ME.id,tab:'home'};const r=S.active[ME.id];if(r){V.min=true;if(Date.now()-r.start>3*3600000)V.modal={k:'openRun'}}}
+ else V={scr:'noclient'};
+ const q=new URLSearchParams(location.search);if(q.get('go')&&(V.scr==='t'||V.scr==='c')){render();openGo(q);history.replaceState(null,'',location.pathname)}
+}
 async function boot(){
  const {data:{session}}=await SB.auth.getSession();
  const h=location.hash.slice(1),code=h.startsWith('join-')?h.slice(5):null;
  if(!session){if(code){V={scr:'join',code,hasSession:false};return loadInvite(code)}V={scr:'login'};return render()}
- V={scr:'loading'};render();
+ // 1) instant: what this phone saw last time
+ let fromCache=false;
+ if(!code){const c=await IDB.get('boot-'+session.user.id);
+  if(c&&c.ME&&c.ME.id===session.user.id&&c.S&&Date.now()-c.at<14*864e5){ME=c.ME;Object.assign(S,c.S);loadLocal();fromCache=true;
+   if(ME.role==='trainer')snapshot();startView(code);render()}}
+ if(!fromCache){V={scr:'loading'};render()}
+ // 2) fresh from the server, quietly when we already show the cached screen
  try{
   const p=must(await SB.from('profiles').select('*').eq('id',session.user.id).single());
   ME={id:p.id,role:p.role,name:p.name,email:session.user.email,avatar:p.avatar||''};
-  loadLocal();await loadBanks();await loadActivity();loadQr();
-  if(ME.role==='trainer'){snapshot();autoDrafts();subscribe();V={scr:'t',tab:'clients'}}
-  else if(cl(ME.id)){V={scr:'c',cid:ME.id,tab:'home'};flush();subscribe();const r=S.active[ME.id];if(r){V.min=true;if(Date.now()-r.start>3*3600000)V.modal={k:'openRun'}}}
-  else if(code){V={scr:'join',code,hasSession:true};return loadInvite(code)}
-  else V={scr:'noclient'};
-  if(code)history.replaceState(null,'',location.pathname);
-  const q=new URLSearchParams(location.search);if(q.get('go')&&(V.scr==='t'||V.scr==='c')){render();openGo(q);history.replaceState(null,'',location.pathname)}
-  pushCheck();
- }catch(e){console.error(e);toast('לא הצלחנו לטעון את הנתונים. בדקו את החיבור');V={scr:'login'}}
- render();
+  if(!fromCache)loadLocal();
+  await loadBanks();await loadActivity();loadQr();
+  if(ME.role==='trainer'){if(!fromCache||!dirty())snapshot();autoDrafts();subscribe()}
+  else if(cl(ME.id)){flush();subscribe()}
+  if(code){if(ME.role!=='trainer'&&!cl(ME.id)){V={scr:'join',code,hasSession:true};return loadInvite(code)}history.replaceState(null,'',location.pathname)}
+  if(!fromCache||V.scr==='noclient'||(V.scr==='c'&&!cl(ME.id)))startView(code);
+  cacheSave();pushCheck();
+ }catch(e){console.error(e);if(fromCache){toast('אין חיבור כרגע. מוצג המידע האחרון שנשמר בטלפון');return}toast('לא הצלחנו לטעון את הנתונים. בדקו את החיבור');V={scr:'login'}}
+ if(!typing())render();
 }
 SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){V={scr:'newpw'};render()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else{if(NEWVER)applyUpdate();else checkVersion(true);refresh();pushCheck()}});

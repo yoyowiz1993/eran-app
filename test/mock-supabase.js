@@ -21,7 +21,7 @@ class Q{
  upsert(rows,o){this.op='upsert';this.rows=[].concat(rows);this.conf=o&&o.onConflict;return this}
  update(v){this.op='update';this.v=v;return this}
  delete(){this.op='delete';return this}
- then(res,rej){try{res(this.run())}catch(e){rej(e)}}
+ then(res,rej){const d=+localStorage.getItem('mock-delay')||0;const go=()=>{try{res(this.run())}catch(e){rej(e)}};d&&this.op!=='insert'&&this.op!=='update'&&this.op!=='delete'?setTimeout(go,d):go()}
  run(){
   const T=D[this.t]||(D[this.t]=[]);
   if(this.op==='select'){let r=T.filter(x=>this.f.every(f=>f(x)));if(this.ord){const [c,d]=this.ord;r=[...r].sort((a,b)=>(a[c]>b[c]?1:a[c]<b[c]?-1:0)*(d?-1:1))}if(this.lim)r=r.slice(0,this.lim);
