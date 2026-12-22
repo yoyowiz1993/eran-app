@@ -210,7 +210,9 @@ async function setAvatar(file){
   render();toast('תמונת הפרופיל עודכנה');
  }catch(e){console.error(e);toast('לא הצלחנו להעלות את התמונה. נסו שוב')}
 }
-function meCard(){return `<div class="card mecard">${av(ME.id,ME.name,'xl')}<div class="grow"><b>${esc(ME.name||'')}</b><span class="mut" style="display:block">תמונת פרופיל${ME.role==='trainer'?' שהמתאמנים רואים בצ׳אט':' שערן רואה'}</span>
+const BUILT=typeof __BUILT__!=='undefined'?__BUILT__:'';
+const verTxt=()=>{if(!BUILT)return '';const d=new Date(BUILT);return 'גרסה: '+d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric',timeZone:'Asia/Jerusalem'})+' '+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jerusalem'})};
+function meCard(){return `<div class="card mecard">${av(ME.id,ME.name,'xl')}<div class="grow"><b>${esc(ME.name||'')}</b><span class="mut" style="display:block">תמונת פרופיל${ME.role==='trainer'?' שהמתאמנים רואים בצ׳אט':' שערן רואה'}</span>${BUILT?`<span class="tiny mut" style="display:block;margin-top:2px">${verTxt()}</span>`:''}
  <div class="row" style="gap:8px;margin-top:8px"><label class="btn s upl">${ic('camera',16)} ${ME.avatar?'החלפת תמונה':'הוספת תמונה'}<input type="file" accept="image/*" data-ch="avatar" hidden></label>${ME.avatar?'<button class="lnk" data-a="rmAvatar">הסרה</button>':''}</div></div></div>`}
 function top(role){return `<header class="top"><div class="brand"><img src="/brand/wordart-sm.webp" alt="מתחזקים" width="74" height="36"></div><span class="role">${role}</span><button class="avbtn" data-a="myProfile" aria-label="תמונת הפרופיל שלי">${av(ME.id,ME.name,'sm')}</button><button class="icon" data-a="mode" aria-label="${MODE==='light'?'מצב כהה':'מצב בהיר'}">${ic(MODE==='light'?'moon':'sun',22)}</button><button class="icon" data-a="logout" aria-label="התנתקות">${ic('swap',22)}</button></header>`}
 function tabs(list,cur){return `<nav class="tabs">${list.map(([k,l,i,b])=>`<button data-a="tab" data-t="${k}" class="${cur===k?'on':''}"${cur===k?' aria-current="page"':''}>${ic(i,24)}<span>${l}</span>${b?`<i class="badge">${b}</i>`:''}</button>`).join('')}</nav>`}
@@ -1111,25 +1113,27 @@ function qrSheet(){return `<div class="mod sheet"><button class="mbg" data-a="cl
 async function recStart(hold){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return toast('הדפדפן הזה לא תומך בהקלטה');
  try{
+  document.querySelectorAll('audio').forEach(a=>{try{a.pause()}catch(e){}});try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
   const st=await navigator.mediaDevices.getUserMedia({audio:true});
   const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   const mr=new MediaRecorder(st,type?{mimeType:type}:undefined),chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);if(REC&&REC.chunks===chunks){REC.mx=Math.max(REC.mx||1,e.data.size);REC.lv.push(Math.min(1,e.data.size/REC.mx));if(REC.lv.length>18)REC.lv.shift()}}};
-  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
   REC={mr,st,chunks,t0:Date.now(),type:mr.mimeType||type||'audio/webm',hold:!!hold&&!!HOLD,lv:[]};mr.start(250);buzz(15);
   if(hold&&!HOLD){/* finger lifted while the permission prompt was open: carry on as tap-to-record */REC.hold=false}
   REC.tick=setInterval(()=>{if(!REC)return;const n=Math.round((Date.now()-REC.t0)/1000),el=document.getElementById('rect');if(el)el.textContent=mmss(n);recLevels();if(n>=180){toast('הגעתם ל-3 דקות, ההקלטה נשלחת');recStop(true)}},100);
   render();
- }catch(e){console.error(e);HOLD=null;audioPlay();toast('אין גישה למיקרופון. אשרו הרשאת מיקרופון לאתר בהגדרות')}
+ }catch(e){console.error(e);HOLD=null;audioAuto();toast('אין גישה למיקרופון. אשרו הרשאת מיקרופון לאתר בהגדרות')}
 }
 function recStop(send){
- const R=REC;if(!R)return;REC=null;clearInterval(R.tick);audioPlay();
+ const R=REC;if(!R)return;REC=null;clearInterval(R.tick);audioAuto();
  R.mr.onstop=()=>{R.st.getTracks().forEach(t=>t.stop());if(!send)return render();const dur=Math.round((Date.now()-R.t0)/1000),blob=new Blob(R.chunks,{type:R.type});if(Date.now()-R.t0<800||!blob.size){render();return toast('ההקלטה קצרה מדי')}postMsg('',{blob,dur,type:R.type})};
  try{R.mr.stop()}catch(e){R.mr.onstop()}
 }
 // after recording, put the phone back in normal playback mode (iPhone otherwise may keep audio muted/quiet)
 function audioPlay(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
 // set playback mode before playing (on the first touch), so voice notes play even with the phone on silent
-['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(!REC)audioPlay()},{capture:true,passive:true}));audioPlay();
+// 'playback' only while a voice note plays; it must never be set when the mic is needed (iPhone then refuses the microphone)
+document.addEventListener('play',e=>{if(e.target&&e.target.tagName==='AUDIO'&&!REC)audioPlay()},true);
+function audioAuto(){try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}}
 function recLevels(){const R=REC;if(!R)return;const box=document.getElementById('reclv');if(!box)return;const k=box.children;for(let i=0;i<k.length;i++){const v=R.lv[R.lv.length-k.length+i];k[i].style.height=(v===undefined?12:Math.max(12,Math.round(v*100)))+'%'}}
 // hold the mic to record, release to send, slide sideways to cancel; a quick tap = tap-to-record
 let HOLD=null;
