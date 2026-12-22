@@ -846,18 +846,43 @@ function weekDays(c){
 }
 function spark(ks){const ws=ks.map(k=>+k.w),lo=Math.min(...ws),hi=Math.max(...ws),r=hi-lo||1;return `<svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="${ws.map((w,i)=>`${4+i*112/(ws.length-1)},${4+(hi-w)/r*26}`).join(' ')}"/></svg>`}
 function cHome(c){
- const np=nextPlan(c),meals=c.nutrition.length,dm=c.nutrition.filter(m=>S.mlogs.some(l=>l.cid===c.id&&l.meal===m.id&&l.date===today())).length;
+ const np=nextPlan(c),dm=c.nutrition.filter(m=>S.mlogs.some(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()));
  const ks=cks(c.id),lk=ks[ks.length-1],due=!lk||daysSince(lk.date)>=7,wk=weekDays(c),wc=wk.filter(d=>d.w).length;
- return `<p class="mut" style="margin:0">${greet()},</p><h1 class="h1">${esc(first(c.name))}</h1>${pushCard(false)}
+ const tg=c.targets,e=eaten(c),b=burned(c),bal=b.total-e.kcal,wd=tg&&tg.tdee?weekDef(c):null;
+ const w=waterOn(c),wg=waterGoal(c),st=(actDay(c.id)||{}).steps||0,sg=10000;
+ const trainedToday=S.wlogs.some(l=>l.cid===c.id&&today(l.end)===today());
+ const pct=(v,t)=>t?Math.min(100,Math.round(100*v/t)):0;
+ const date=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'});
+ const first0=ks[0],wDiff=first0&&lk&&ks.length>1?Math.round((lk.w-first0.w)*10)/10:null,sk=streak(c);
+ const chk=(done,label,sub,act,now)=>`<button class="sk-li${done?' done':''}${now?' now':''}" ${act}><span class="sk-box" aria-hidden="true">${done?ic('check',16):''}</span><span class="grow">${label}</span><span class="sk-sub">${sub}</span></button>`;
+ const items=[...c.nutrition.map(m=>{const l=S.mlogs.find(x=>x.cid===c.id&&x.meal===m.id&&x.date===today());return chk(!!l,esc(m.name),l?hm(l.t):'','data-a="tab" data-t="meals"')}),
+  np?chk(trainedToday,trainedToday?'אימון היום':esc(np.name),trainedToday?'בוצע':'עכשיו',`data-a="${S.active[c.id]?'openRun':'start'}" data-p="${np.id}"`,!trainedToday):'',
+  chk(w>=wg,'מים',w>=wg?'יעד הושג':`עוד ${lit(wg-w)} ל׳`,'data-a="tab" data-t="meals"'),
+  due?chk(false,'שקילה שבועית','לא עודכן',`data-a="tab" data-t="progress"`):''].filter(Boolean);
+ const doneN=(items.join('').match(/sk-li done/g)||[]).length;
+ return `<div class="sk-hello"><span class="mut">${esc(date)}</span><h1>יאללה ${esc(first(c.name))},<br><em>מתחזקים היום</em></h1></div>${pushCard(false)}
  ${c.approved&&!c.seen?`<div class="card row newplan"><span class="okic">${ic('flame',18)}</span><span class="grow"><b>התוכנית שלך מוכנה!</b><span class="mut" style="display:block">ערן אישר את תוכנית האימונים והתפריט שלך.</span></span><button class="btn s" data-a="seen">יאללה</button></div>`:''}
- ${np?`<div class="hero2"><span class="kick">האימון הבא שלך</span><h2>${esc(np.name)}</h2><p>${np.items.length} תרגילים · כ-${estMin(np)} דקות</p>${S.active[c.id]?`<button class="btn wide" data-a="openRun">${ic('play',18)} חזרה לאימון הפעיל</button>`:''}<button class="btn wide${S.active[c.id]?' hide':''}" data-a="start" data-p="${np.id}">${ic('play',18)} התחלת אימון</button></div>`:`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
+ ${c.nutrition.length||tg?`<section class="sk-cal"><span class="sk-tape">קלוריות היום</span>
+  <div class="sk-calrow"><div><b class="sk-big num">${nf(e.kcal)}</b><span class="mut">${tg?`מתוך ${nf(tg.kcal)} · ${e.kcal>tg.kcal?`<b class="sk-or">${nf(e.kcal-tg.kcal)}</b> מעל`:`נשארו <b class="sk-or">${nf(tg.kcal-e.kcal)}</b>`}`:'קק״ל'}</span></div>
+  <svg class="sk-zap" width="48" height="64" viewBox="0 0 24 32" aria-hidden="true"><path d="M14 0 2 18h8l-3 14L22 11h-9z"/></svg></div>
+  ${tg?`<span class="sk-bar"><i style="width:${pct(e.kcal,tg.kcal)}%"></i></span>`:''}
+  <div class="sk-foot"><span>${bal>=0?'גירעון':'עודף'} היום <b class="num ${bal>=0?'sk-ok':'sk-or'}"><bdi dir="ltr">${bal>=0?'−':'+'}${nf(Math.abs(bal))}</bdi></b></span>${wd?`<span>שבועי <b class="num">${nf(Math.round(wd.tot))}/${nf(wd.wGoal)}</b></span>`:''}<button class="lnk" data-a="foodAdd">${ic('plus',14)} מזון</button></div>
+ </section>
+ <section class="sk-tiles">
+  <button class="sk-tile p" data-a="tab" data-t="meals"><span>חלבון</span><b class="num">${nf(e.p)}</b><small>${tg&&tg.p?`מתוך ${tg.p} ג׳`:'ג׳ היום'}</small></button>
+  <button class="sk-tile w" data-a="skTo" data-id="sk-water"><span>מים</span><b class="num">${lit(w)}</b><small>מתוך ${lit(wg)} ליטר</small></button>
+  <button class="sk-tile s" data-a="skTo" data-id="sk-act"><span>צעדים</span><b class="num">${nf(st)}</b><small>מתוך ${nf(sg)}</small></button>
+ </section>`:''}
+ ${np?`<div class="sk-work"><span class="sk-hz" aria-hidden="true"></span><span class="kick">${trainedToday?'האימון הבא':'האימון של היום'}</span><h2>${esc(np.name)}</h2>
+  <div class="row"><span class="grow">${np.items.length} תרגילים · כ-${estMin(np)} דק׳</span>${S.active[c.id]?`<button class="sk-go" data-a="openRun">${ic('play',16)} חזרה לאימון</button>`:`<button class="sk-go" data-a="start" data-p="${np.id}">יאללה, מתחילים</button>`}</div></div>`
+  :`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
+ ${items.length?`<section class="sk-list"><div class="row"><h2 class="grow">הצ׳קליסט</h2><b class="sk-yt num">${doneN}/${items.length}</b></div>${items.join('')}</section>`:''}
+ <section class="sk-duo">
+  <button class="sk-stat y" data-a="tab" data-t="progress"><b class="num">${sk}</b><span>${sk===1?'יום רצף':'ימי רצף'} ${ic('flame',14)}</span></button>
+  <button class="sk-stat" data-a="tab" data-t="progress"><b class="num"><bdi dir="ltr">${wDiff==null?esc(String(lk?lk.w:(c.q.weight||'–'))):(wDiff>0?'+':wDiff<0?'−':'')+Math.abs(wDiff)}</bdi></b><span>${wDiff==null?'ק״ג משקל נוכחי':'ק״ג מההתחלה'}</span></button>
+ </section>
  ${goalsCard(c,wk,wc)}
- ${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${waterCard(c)}${actCard(c)}
- <div class="two">
-  <button class="card tile" data-a="tab" data-t="meals"><span class="mut">ארוחות היום</span><span class="num big2">${dm}<small> / ${meals}</small></span><span class="meter"><i style="width:${meals?100*dm/meals:0}%"></i></span></button>
-  <button class="card tile" data-a="tab" data-t="progress"><span class="mut">משקל</span><span class="num big2">${esc(lk?lk.w:(c.q.weight||'–'))}<small> ק״ג</small></span>${ks.length>1?spark(ks.slice(-8)):''}</button>
- </div>
- ${due?`<button class="card row alert" data-a="tab" data-t="progress">${ic('chart',22)}<b class="grow">הגיע הזמן לשקילה השבועית</b><span aria-hidden="true">←</span></button>`:''}`;
+ <div id="sk-water">${waterCard(c)}</div><div id="sk-act">${actCard(c)}</div>`;
 }
 /* ---- motivation: goals, streaks, weekly summary, personal records ---- */
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
@@ -1518,6 +1543,7 @@ const A={
  prOpen:d=>{V.prOpen=V.prOpen===d.id?null:d.id;render()},
  openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.msgDraft='';V.scrollEnd=true;render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
+ skTo:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  waterAdd:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,w+(+d.v)));if(n===w)return;buzz(8);const g=waterGoal(c);saveAct(c,{water:n});if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
  waterSet:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,+d.v));buzz(8);saveAct(c,{water:n});const g=waterGoal(c);if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
  foodAdd:()=>{closeScanner();V.modal={k:'food',step:'find',q:'',bank:false};render();setTimeout(()=>{const i=document.getElementById('fq');if(i)i.focus()},60)},
