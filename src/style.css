@@ -556,3 +556,4 @@ body.inchat .qrs .chip{background:var(--wa-in);color:var(--wa-ink);border-color:
 body.inchat .sendmic .snd svg{transform:scaleX(-1)}
 .tabs button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .moremsg{display:block;margin:6px auto 4px;border:0;background:var(--wa-sep);color:var(--wa-mut);font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;cursor:pointer;box-shadow:0 1px .5px #0b141a20}
+.micsteps{margin:10px 0 0;padding-inline-start:22px;display:grid;gap:8px;line-height:1.45}
