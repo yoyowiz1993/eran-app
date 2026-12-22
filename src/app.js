@@ -1530,7 +1530,7 @@ const A={
  markAll:()=>{S.notifs.forEach(n=>n.read=true);save();render()},
  invite:()=>{V.modal={k:'invite'};render()},
  showInvite:d=>{V.modal={k:'invite',code:d.code};render()},
- closeModal:()=>{V.modal=null;render()},
+ closeModal:()=>{V.modal=null;render();if(NEWVER)setTimeout(applyUpdate,300)},
  yes:()=>{const f=V.modal&&V.modal.fn;V.modal=null;f&&f();save();render()},
  copyLink:d=>{try{navigator.clipboard.writeText(linkFor(d.code)).then(()=>toast('הקישור הועתק'),()=>toast('סמנו את הקישור והעתיקו ידנית'))}catch(e){toast('סמנו את הקישור והעתיקו ידנית')}},
  addPlan:()=>{tgt().plans.push({id:uid(),name:'תוכנית חדשה',items:[]});save();render()},
@@ -1798,14 +1798,16 @@ let refreshing=false;
 /* ---- new app version: pick it up without logging out ---- */
 const BUILD=document.querySelector('script[type=module][src*="/assets/index-"]')?.getAttribute('src')||'';
 let NEWVER=false,verAt=0;
-const safeToReload=()=>!typing()&&!V.modal&&!REC&&!V.busy&&!V.rest&&!(V.scr==='c'&&S.active[V.cid]&&!V.min);
+// the chat box doesn't block updates: its draft is saved and comes back after the reload
+const typingForm=()=>{const a=document.activeElement;return typing()&&!(a&&a.id==='msgtxt')};
+const safeToReload=()=>!typingForm()&&!S.msgs.some(m=>m.pending)&&!V.modal&&!REC&&!V.busy&&!V.rest&&!(V.scr==='c'&&S.active[V.cid]&&!V.min);
 async function checkVersion(force){
  if(!BUILD||NEWVER||(!force&&Date.now()-verAt<60000))return;verAt=Date.now();
  try{const h=await (await fetch('/?ver='+Date.now(),{cache:'no-store'})).text(),m=h.match(/\/assets\/index-[\w-]+\.js/);if(m&&m[0]!==BUILD){NEWVER=true;applyUpdate()}}catch(e){}
 }
 async function applyUpdate(){
  if(!NEWVER)return;
- if(safeToReload()){try{if(ME&&ME.role==='trainer')await sync()}catch(e){}save();location.reload();return}
+ if(safeToReload()){try{if(ME&&ME.role==='trainer')await sync()}catch(e){}const t=document.getElementById('msgtxt');if(t&&ME)setDraft(chatCid(),t.value);save();location.reload();return}
  render();
 }
 const updBar=()=>NEWVER?`<button class="updbar" data-a="doUpdate">${ic('download',16)} גרסה חדשה של האפליקציה מוכנה · לחצו לעדכון</button>`:'';
@@ -1870,7 +1872,7 @@ async function boot(){
 SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){V={scr:'newpw'};render()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(syncT);sync()}else{if(NEWVER)applyUpdate();else checkVersion(true);refresh();pushCheck()}});
 // while open: check for a new version and fresh data every few minutes
-setInterval(()=>{if(document.hidden)return;checkVersion();if(ME&&!typing()&&!V.modal)refresh()},120000);
+setInterval(()=>{if(document.hidden)return;if(NEWVER)applyUpdate();else checkVersion();if(ME&&!typing()&&!V.modal)refresh()},120000);
 setTimeout(()=>checkVersion(true),15000);
 window.addEventListener('online',()=>{flush();refresh()});
 // a media file failed (e.g. link expired while the app sat open): get a new link once and retry
