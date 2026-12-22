@@ -1108,10 +1108,16 @@ async function qrSeed(){if(S.qr&&S.qr.length||!S.qrLoaded)return;const rows=QR_D
 function qrSheet(){return `<div class="mod sheet"><button class="mbg" data-a="closeModal" aria-label="סגירה" tabindex="-1"></button><div class="mbox" role="dialog" aria-modal="true" aria-label="תשובות מהירות"><h3>תשובות מהירות</h3><p class="mut">לחיצה על ⚡ בצ׳אט שולחת אחת מהן מיד.</p>
  ${qrList().map((t,i)=>`<div class="row qrrow"><span class="grow">${esc(t)}</span><button class="icon" data-a="qrDel" data-i="${i}" aria-label="מחיקה">✕</button></div>`).join('')}
  <form class="addf" data-f="qrAdd"><input name="t" maxlength="300" placeholder="תשובה חדשה…" required aria-label="תשובה חדשה"><button class="btn s">הוספה</button></form><button class="btn g wide" data-a="closeModal">סיום</button></div></div>`}
+// keep the microphone open for a while after recording, so the phone asks for permission once, not for every voice note
+let MIC=null,micT=null;
+async function micStream(){clearTimeout(micT);if(MIC&&MIC.getAudioTracks().some(t=>t.readyState==='live'))return MIC;MIC=await navigator.mediaDevices.getUserMedia({audio:true});return MIC}
+function micIdle(){clearTimeout(micT);micT=setTimeout(micRelease,10*60000)}
+function micRelease(){clearTimeout(micT);if(MIC){MIC.getTracks().forEach(t=>t.stop());MIC=null}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!REC)micRelease()});
 async function recStart(hold){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return toast('הדפדפן הזה לא תומך בהקלטה');
  try{
-  const st=await navigator.mediaDevices.getUserMedia({audio:true});
+  const st=await micStream();
   const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   const mr=new MediaRecorder(st,type?{mimeType:type}:undefined),chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);if(REC&&REC.chunks===chunks){REC.mx=Math.max(REC.mx||1,e.data.size);REC.lv.push(Math.min(1,e.data.size/REC.mx));if(REC.lv.length>18)REC.lv.shift()}}};
   try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
@@ -1123,7 +1129,7 @@ async function recStart(hold){
 }
 function recStop(send){
  const R=REC;if(!R)return;REC=null;clearInterval(R.tick);audioPlay();
- R.mr.onstop=()=>{R.st.getTracks().forEach(t=>t.stop());if(!send)return render();const dur=Math.round((Date.now()-R.t0)/1000),blob=new Blob(R.chunks,{type:R.type});if(dur<1||!blob.size){render();return toast('ההקלטה קצרה מדי')}postMsg('',{blob,dur,type:R.type})};
+ R.mr.onstop=()=>{micIdle();if(!send)return render();const dur=Math.round((Date.now()-R.t0)/1000),blob=new Blob(R.chunks,{type:R.type});if(Date.now()-R.t0<800||!blob.size){render();return toast('ההקלטה קצרה מדי')}postMsg('',{blob,dur,type:R.type})};
  try{R.mr.stop()}catch(e){R.mr.onstop()}
 }
 // after recording, put the phone back in normal playback mode (iPhone otherwise may keep audio muted/quiet)
