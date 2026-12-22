@@ -997,6 +997,7 @@ function openGo(q){
  render();
 }
 /* ---- chat ---- */
+const CHAT_PAGE=40;
 const msgsOf=cid=>S.msgs.filter(m=>m.cid===cid).sort((a,b)=>a.t-b.t);
 const unreadMsgs=cid=>S.msgs.filter(m=>(!cid||m.cid===cid)&&m.from!==ME.id&&!m.read).length;
 const dayLbl=t=>{const d=today(t);return d===today()?'היום':d===today(Date.now()-864e5)?'אתמול':new Date(t).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})};
@@ -1032,12 +1033,13 @@ function chatExtra(cid){
  return h?`<div class="cxw">${h}</div>`:'';
 }
 function chatThread(cid,title){
- const ms=msgsOf(cid);let last='';
- const rows=ms.map(m=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
-  const prevM=ms[ms.indexOf(m)-1],first=!prevM||prevM.from!==m.from||!!sep,grpStart=!me&&first;
-  return sep+`<div class="brow ${me?'me':'them'}${first?' first':''}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${first?' tl':''}${m.pending?' pend':''}${m.failed?' fail':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=S.msgs.find(x=>x.id===m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה">${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</button>`:m.mk==='video'?`<div class="cvw"><video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</div>`:''}${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="metadata" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}<span class="tsp"></span><span class="bt">${msgMeta(m)}</span></p>`:`<span class="bt">${msgMeta(m)}</span>`}</div>${reactRow(m)}</div></div>`}).join('');
+ const allM=msgsOf(cid),CN=V.chatN||CHAT_PAGE,ms=allM.length>CN?allM.slice(-CN):allM,more=allM.length-ms.length;let last='';
+ const byId=new Map(S.msgs.map(x=>[x.id,x]));
+ const rows=ms.map((m,ix)=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
+  const prevM=ms[ix-1],first=!prevM||prevM.from!==m.from||!!sep,grpStart=!me&&first;
+  return sep+`<div class="brow ${me?'me':'them'}${first?' first':''}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${first?' tl':''}${m.pending?' pend':''}${m.failed?' fail':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=byId.get(m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה">${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</button>`:m.mk==='video'?`<div class="cvw"><video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</div>`:''}${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="none" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}<span class="tsp"></span><span class="bt">${msgMeta(m)}</span></p>`:`<span class="bt">${msgMeta(m)}</span>`}</div>${reactRow(m)}</div></div>`}).join('');
  const other=ME.role==='trainer'?cid:trainerId(),oname=ME.role==='trainer'?(cl(cid)||{}).name:'ערן';
- return `<div class="chat${(V.reply||V.pend||V.chatRef||V.qrOpen)?' hasx':''}"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
+ return `<div class="chat${(V.reply||V.pend||V.chatRef||V.qrOpen)?' hasx':''}"><div class="chathd">${av(other,oname,'md')}<h2>${title}</h2></div><div class="thread">${more?`<button class="moremsg" data-a="moreMsgs">הודעות קודמות (${more})</button>`:''}${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
  <div class="composer">${REC?'':chatExtra(cid)}${REC?(REC.hold?`<span class="grow rec hold" id="rechold"><i></i><b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b><span class="lv" id="reclv">${'<s></s>'.repeat(18)}</span><span class="slx">‹ החליקו לביטול</span></span><button class="icon mic on" aria-label="משחררים לשליחה">${ic('mic',22)}</button>`:`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i><b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b><span class="lv" id="reclv">${'<s></s>'.repeat(18)}</span></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`)
  :`<label class="icon att" aria-label="צירוף תמונה או סרטון">${ic('camera',22)}<input type="file" accept="image/*,video/*" hidden data-ch="chatFile"></label>${ME.role==='trainer'?`<button class="icon qrb${V.qrOpen?' on':''}" data-a="qrToggle" aria-label="תשובות מהירות">⚡</button>`:''}<textarea id="msgtxt" rows="1" maxlength="2000" placeholder="${V.pend?'הוספת כיתוב…':'הודעה…'}" aria-label="הודעה">${esc(getDraft(cid))}</textarea><span class="sendmic${getDraft(cid).trim()||V.pend||V.chatRef?' has':''}" id="sendmic"><button class="icon mic" id="micbtn" aria-label="הקלטה: לחיצה להקלטה, או החזקה ושחרור לשליחה">${ic('mic',22)}</button><button class="icon snd" data-a="sendMsg" aria-label="שליחה">${ic('send',22)}</button></span>`}</div>`;
 }
@@ -1449,7 +1451,9 @@ function render(){
  if(V.scrollEnd||!was){V.scrollEnd=false;PIN=true}
  if(PIN){toBottom();requestAnimationFrame(pinNow)}else if(was)window.scrollTo(0,y);
 }
-window.addEventListener('scroll',()=>{if(inThread())PIN=atBottom()},{passive:true});
+let moreT=0;window.addEventListener('scroll',()=>{if(!inThread())return;PIN=atBottom();if(window.scrollY<250&&Date.now()-moreT>500&&document.querySelector('.moremsg')){moreT=Date.now();A.moreMsgs()}},{passive:true});
+// tabs: light up the pressed tab at once, before the screen is built
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('.tabs button[data-a=tab]');if(!b)return;b.parentElement.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on')},true);
 // media loading inside the thread grows the page: stay at the bottom if we were there
 document.addEventListener('load',e=>{const t=e.target;if(t&&t.closest&&t.closest('.thread'))pinNow()},true);
 document.addEventListener('loadedmetadata',e=>{const t=e.target;if(t&&t.closest&&t.closest('.thread'))pinNow()},true);
@@ -1502,7 +1506,7 @@ const A={
   const miss=PH.filter(([k])=>!d.ph[k]).map(([,l])=>l);
   if(miss.length)ask(`לשלוח בלי תמונה של: ${miss.join(', ')}?`,doit,'כן, לשלוח');else doit();
  },
- tab:d=>{if(V.scr==='t')V.cid=null;V.edit=null;if(REC)recStop(false);if(d.t==='chat'){if(V.scr==='t'&&V.tab==='chat')V.chat=null;V.tab='chat';V.scrollEnd=true;return render()}go({tab:d.t})},
+ tab:d=>{if(V.scr==='t')V.cid=null;V.edit=null;if(REC)recStop(false);if(d.t==='chat'){if(V.scr==='t'&&V.tab==='chat')V.chat=null;V.tab='chat';V.chatN=CHAT_PAGE;V.scrollEnd=true;return render()}go({tab:d.t})},
  openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':c&&c.approved?'today':'profile'})},
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
@@ -1602,7 +1606,7 @@ const A={
  phNav:d=>{const m=V.modal;if(!m||m.k!=='photo')return;m.i=Math.min(m.list.length-1,Math.max(0,m.i+(+d.v)));render()},
  dlPh:()=>{const m=V.modal;if(m&&m.k==='photo'){const c=curC();dlPhoto(m.list[m.i],c&&c.name)}},
  prOpen:d=>{V.prOpen=V.prOpen===d.id?null:d.id;render()},
- openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.msgDraft='';V.scrollEnd=true;render()},
+ openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.chatN=CHAT_PAGE;V.msgDraft='';V.scrollEnd=true;render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';render();window.scrollTo(0,0)},
  skTo:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  waterAdd:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,w+(+d.v)));if(n===w)return;buzz(8);const g=waterGoal(c);saveAct(c,{water:n});if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
@@ -1626,7 +1630,8 @@ const A={
  sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(t){t.value='';t.style.height=''}V.msgDraft='';postMsg(body)},
  replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
  replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
- jumpMsg:d=>{const el=document.getElementById('msg-'+d.id);if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
+ moreMsgs:()=>{const h=document.documentElement.scrollHeight,y=window.scrollY;V.chatN=(V.chatN||CHAT_PAGE)+CHAT_PAGE;PIN=false;render();window.scrollTo(0,y+document.documentElement.scrollHeight-h)},
+ jumpMsg:d=>{let el=document.getElementById('msg-'+d.id);if(!el){const m=S.msgs.find(x=>x.id===d.id);if(m){const all=msgsOf(m.cid),i=all.indexOf(m);V.chatN=Math.max(V.chatN||CHAT_PAGE,all.length-i+5);PIN=false;render();el=document.getElementById('msg-'+d.id)}}if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
  viewChat:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m)return;const list=msgsOf(m.cid).filter(x=>x.mk==='image'&&x.media&&!x.pending).map(x=>({key:x.media,label:'תמונה מהצ׳אט',date:today(x.t),pos:'chat',w:'',b:'chat'}));let i=list.findIndex(x=>x.key===m.media);if(i<0){list.push({key:m.media,label:'תמונה מהצ׳אט',date:today(m.t),pos:'chat',w:'',b:'chat'});i=list.length-1}V.modal={k:'photo',list,i};render()},
  openRef:d=>{const m=S.msgs.find(x=>x.id===d.id),r=m&&m.ref;if(!r)return;if(ME.role==='trainer'){go({cid:m.cid,ctab:r.k==='checkin'?'progress':'log'})}else go({tab:r.k==='checkin'?'progress':r.k==='meal'?'meals':'home'})},
  ask:d=>askEran(d.k,d.id),

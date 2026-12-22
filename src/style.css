@@ -554,3 +554,5 @@ body.inchat .cx{background:var(--wa-in);border:0}.cx .qbar{background:#06cf9c}
 body.inchat .qrs .chip{background:var(--wa-in);color:var(--wa-ink);border-color:transparent}
 .thread .brow{display:block}.thread .bwrap{max-width:84%;width:84%}.thread .brow.me .bwrap{margin-inline-start:auto}.thread .brow.them .bwrap{margin-inline-end:auto}
 body.inchat .sendmic .snd svg{transform:scaleX(-1)}
+.tabs button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.moremsg{display:block;margin:6px auto 4px;border:0;background:var(--wa-sep);color:var(--wa-mut);font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;cursor:pointer;box-shadow:0 1px .5px #0b141a20}
