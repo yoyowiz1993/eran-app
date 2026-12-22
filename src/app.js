@@ -1111,11 +1111,6 @@ function qrSheet(){return `<div class="mod sheet"><button class="mbg" data-a="cl
 // keep the microphone open for a while after recording, so the phone asks for permission once, not for every voice note
 let MIC=null,micT=null;
 async function micStream(){clearTimeout(micT);if(MIC&&MIC.getAudioTracks().some(t=>t.readyState==='live'))return MIC;MIC=await navigator.mediaDevices.getUserMedia({audio:true});return MIC}
-const micTipSeen=()=>{try{return localStorage.getItem('etp-mic-tip')==='1'}catch(e){return true}};
-function micGuide(denied){return `<h3>${denied?'אין גישה למיקרופון':'שלא ישאל כל פעם על המיקרופון'}</h3>
- <p class="mut">${denied?'כדי לשלוח הודעות קוליות צריך לאשר מיקרופון.':'אפליקציות מהמסך הראשי לא יכולות לפתוח את ההגדרות בעצמן, אז הנה הדרך (פעם אחת):'}</p>
- <ol class="micsteps"><li>פתחו את <b>הגדרות</b> באייפון</li><li>גללו ל<b>אפליקציות</b> ← <b>Safari</b></li><li>למטה, תחת "הגדרות עבור אתרים": <b>מיקרופון</b></li><li>בחרו <b>אפשר</b></li>${denied?'<li>חזרו לאפליקציה, סגרו אותה ופתחו שוב</li>':''}</ol>
- <div class="row" style="margin-top:14px"><button class="btn grow" data-a="micTipOk">הבנתי</button></div>`}
 function micIdle(){clearTimeout(micT);micT=setTimeout(micRelease,10*60000)}
 function micRelease(){clearTimeout(micT);if(MIC){MIC.getTracks().forEach(t=>t.stop());MIC=null}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!REC)micRelease()});
@@ -1130,11 +1125,11 @@ async function recStart(hold){
   if(hold&&!HOLD){/* finger lifted while the permission prompt was open: carry on as tap-to-record */REC.hold=false}
   REC.tick=setInterval(()=>{if(!REC)return;const n=Math.round((Date.now()-REC.t0)/1000),el=document.getElementById('rect');if(el)el.textContent=mmss(n);recLevels();if(n>=180){toast('הגעתם ל-3 דקות, ההקלטה נשלחת');recStop(true)}},100);
   render();
- }catch(e){console.error(e);HOLD=null;audioPlay();if(IOS&&e&&e.name==='NotAllowedError'){V.modal={k:'mic',denied:true};return render()}toast('אין גישה למיקרופון. אשרו הרשאת מיקרופון לאתר בהגדרות')}
+ }catch(e){console.error(e);HOLD=null;audioPlay();toast('אין גישה למיקרופון. אשרו הרשאת מיקרופון לאתר בהגדרות')}
 }
 function recStop(send){
  const R=REC;if(!R)return;REC=null;clearInterval(R.tick);audioPlay();
- R.mr.onstop=()=>{micIdle();if(IOS&&!micTipSeen())setTimeout(()=>{if(!V.modal&&!REC){V.modal={k:'mic'};render()}},1500);if(!send)return render();const dur=Math.round((Date.now()-R.t0)/1000),blob=new Blob(R.chunks,{type:R.type});if(Date.now()-R.t0<800||!blob.size){render();return toast('ההקלטה קצרה מדי')}postMsg('',{blob,dur,type:R.type})};
+ R.mr.onstop=()=>{micIdle();if(!send)return render();const dur=Math.round((Date.now()-R.t0)/1000),blob=new Blob(R.chunks,{type:R.type});if(Date.now()-R.t0<800||!blob.size){render();return toast('ההקלטה קצרה מדי')}postMsg('',{blob,dur,type:R.type})};
  try{R.mr.stop()}catch(e){R.mr.onstop()}
 }
 // after recording, put the phone back in normal playback mode (iPhone otherwise may keep audio muted/quiet)
@@ -1440,7 +1435,6 @@ function modal(){
  if(m.k==='openRun'){const r=S.active[V.cid],h=r?Math.floor((Date.now()-r.start)/3600000):0,then=m.then||'';
   return wrap(`<h3>${then==='logout'?'יש לך אימון פתוח':'נשאר אימון פתוח'}</h3><p class="mut">${then==='logout'?'מה לעשות איתו לפני ההתנתקות?':`האימון התחיל לפני ${h>=24?Math.floor(h/24)+' ימים':h+' שעות'}. כנראה שכחת לסיים אותו.`}</p>
   <div class="mstack"><button class="btn" data-a="runFinishThen" data-then="${then}">סיום ושליחה לערן</button><button class="btn g" data-a="runCancelThen" data-then="${then}">ביטול האימון</button><button class="btn g" data-a="openRun">${then==='logout'?'חזרה לאימון':'להמשיך את האימון'}</button></div>`)}
- if(m.k==='mic')return wrap(micGuide(m.denied));
  if(m.k==='confirm')return wrap(`<h3>${esc(m.msg)}</h3><div class="row" style="margin-top:16px"><button class="btn" data-a="yes">${esc(m.yes||'כן, למחוק')}</button><button class="btn g" data-a="closeModal">ביטול</button></div>`);
  return '';
 }
@@ -1642,7 +1636,6 @@ const A={
  sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(t){t.value='';t.style.height=''}V.msgDraft='';postMsg(body)},
  replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
  replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
- micTipOk:()=>{try{localStorage.setItem('etp-mic-tip','1')}catch(e){}V.modal=null;render()},
  moreMsgs:()=>{const h=document.documentElement.scrollHeight,y=window.scrollY;V.chatN=(V.chatN||CHAT_PAGE)+CHAT_PAGE;PIN=false;render();window.scrollTo(0,y+document.documentElement.scrollHeight-h)},
  jumpMsg:d=>{let el=document.getElementById('msg-'+d.id);if(!el){const m=S.msgs.find(x=>x.id===d.id);if(m){const all=msgsOf(m.cid),i=all.indexOf(m);V.chatN=Math.max(V.chatN||CHAT_PAGE,all.length-i+5);PIN=false;render();el=document.getElementById('msg-'+d.id)}}if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
  viewChat:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m)return;const list=msgsOf(m.cid).filter(x=>x.mk==='image'&&x.media&&!x.pending).map(x=>({key:x.media,label:'תמונה מהצ׳אט',date:today(x.t),pos:'chat',w:'',b:'chat'}));let i=list.findIndex(x=>x.key===m.media);if(i<0){list.push({key:m.media,label:'תמונה מהצ׳אט',date:today(m.t),pos:'chat',w:'',b:'chat'});i=list.length-1}V.modal={k:'photo',list,i};render()},
