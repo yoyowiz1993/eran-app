@@ -42,7 +42,7 @@ const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,star
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||'',photos:Array.isArray(r.photo_paths)&&r.photo_paths.length?r.photo_paths:r.photo_path?[r.photo_path]:[]});
 const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,water:+r.water_ml||0,items:Array.isArray(r.items)?r.items:[]});
 const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,media:r.media_path||'',mk:r.media_kind||'',rep:r.reply_to||null,ref:r.ref&&typeof r.ref==='object'?r.ref:null,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{}});
-const mapP=r=>({id:r.id,barcode:r.barcode||'',name:r.name,brand:r.brand||'',kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,sg:+r.serving_g||0,sn:r.serving_name||'',src:r.source,by:r.created_by});
+const mapP=r=>({id:r.id,barcode:r.barcode||'',name:r.name,brand:r.brand||'',kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,sg:+r.serving_g||0,sn:r.serving_name||'',src:r.source,by:r.created_by,img:r.image_url||''});
 const mapFL=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),meal:r.meal||'',name:r.name,g:+r.grams,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,pid:r.product_id||null,barcode:r.barcode||''});
 const mapK=r=>({id:r.id,cid:r.client_id,date:r.day,t:ts(r.created_at),w:+r.weight,ph:r.photos||{}});
 const mapN=r=>({id:r.id,cid:r.client_id,type:r.type,ref:r.ref,t:ts(r.created_at),read:r.read,text:r.text});
@@ -1181,7 +1181,8 @@ const photoSig=ph=>(Array.isArray(ph)?ph:ph?[ph]:[]).map(x=>x.length+':'+x.slice
 const mealChanged=(d,sent)=>pickSig(d.picks)!==pickSig(sent.picks)||(d.photos.length>0&&photoSig(d.photos)!==(d.photoSent||''));
 /* ---------- foods outside the menu + barcode scanner ---------- */
 const r1=n=>Math.round(n*10)/10;
-const prodItem=x=>({key:'p:'+x.id,pid:x.id,name:x.name,brand:x.brand,kcal:x.kcal,p:x.p,c:x.c,f:x.f,sg:x.sg,sn:x.sn,barcode:x.barcode,mine:x.by===ME.id||ME.role==='trainer'});
+const OFFIMG=/^https:\/\/(images|static)\.openfoodfacts\.org\/[A-Za-z0-9\/._-]+$/;
+const prodItem=x=>({key:'p:'+x.id,pid:x.id,img:x.img||'',name:x.name,brand:x.brand,kcal:x.kcal,p:x.p,c:x.c,f:x.f,sg:x.sg,sn:x.sn,barcode:x.barcode,mine:x.by===ME.id||ME.role==='trainer'});
 const bankItem=f=>({key:'f:'+f.id,fid:f.id,name:f.name,brand:'',kcal:f.kcal,p:f.p,c:f.c,f:f.f,sg:f.ug||0,sn:f.un||'',barcode:f.barcode||'',bank:true});
 const foodItems=()=>[...(S.products||[]).map(prodItem),...S.foods.filter(f=>f.name).map(bankItem)];
 const itemBy=k=>foodItems().find(x=>x.key===k);
@@ -1202,7 +1203,7 @@ function remoteFind(q){
 function recentFoods(cid){const seen=new Set(),out=[];[...(S.flogs||[])].filter(x=>x.cid===cid).sort((a,b)=>b.t-a.t).forEach(l=>{const it=l.pid?itemBy('p:'+l.pid):foodItems().find(x=>x.bank&&x.name===l.name);if(it&&!seen.has(it.key)){seen.add(it.key);out.push(it)}});return out.slice(0,8)}
 const per=(x,g)=>({kcal:x.kcal*g/100,p:x.p*g/100,c:x.c*g/100,f:x.f*g/100});
 const macTxt=v=>`${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}`;
-const itemRow=x=>`<button class="card row fitem" data-a="foodPick" data-k="${x.key}"><span class="grow"><b>${esc(x.name)}</b>${x.brand?` <span class="mut">· ${esc(x.brand)}</span>`:''}<small class="mut">${macTxt(x)} ל-100 ג׳${x.sg?` · ${esc(x.sn||'מנה')} ${r1(x.sg)} ג׳`:''}</small></span>${x.bank?'<span class="badge g">מהתפריט של ערן</span>':x.barcode?`<span class="mut">${ic('scan',16)}</span>`:''}</button>`;
+const itemRow=x=>`<button class="card row fitem" data-a="foodPick" data-k="${x.key}">${x.img?`<img class="fth" src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="fth none">${x.bank?'🍽️':'🛒'}</span>`}<span class="grow"><b>${esc(x.name)}</b>${x.brand?` <span class="mut">· ${esc(x.brand)}</span>`:''}<small class="mut">${macTxt(x)} ל-100 ג׳${x.sg?` · ${esc(x.sn||'מנה')} ${r1(x.sg)} ג׳`:''}</small></span>${x.bank?'<span class="badge g">מהתפריט של ערן</span>':x.barcode?`<span class="mut">${ic('scan',16)}</span>`:''}</button>`;
 function extraCard(c){
  const ls=flogsOn(c.id),t=ls.reduce((a,x)=>a+x.kcal,0);
  return `<div class="card extra"><div class="row"><h3 class="grow">מחוץ לתפריט היום</h3>${ls.length?`<span class="num">${nf(t)} קק״ל</span>`:''}</div>
@@ -1222,7 +1223,7 @@ function foodSheet(m){
   <div id="fres">${m.q?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(m.q)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):rec.length?`<p class="mut">אחרונים</p>${rec.map(itemRow).join('')}`:'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>'}</div>`;
  }else if(m.step==='new'){
   const v=m.pre||{};
-  body=`${head(v.id?'תיקון ערכים':'מזון חדש')}${m.note?`<p class="note">${esc(m.note)}</p>`:''}
+  body=`${head(v.id?'תיקון ערכים':'מזון חדש')}${v.img?`<figure class="fphoto sm"><img src="${esc(v.img)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><figcaption>תמונה: Open Food Facts</figcaption></figure>`:''}${m.note?`<p class="note">${esc(m.note)}</p>`:''}
   <form data-f="foodSave" class="ff"><label>שם המוצר<input name="name" required maxlength="120" value="${esc(v.name||'')}" placeholder="למשל: במבה אסם"></label>
   <label>מותג (לא חובה)<input name="brand" maxlength="80" value="${esc(v.brand||'')}"></label>
   ${m.code||v.barcode?`<p class="mut">ברקוד: <bdi>${esc(m.code||v.barcode)}</bdi></p>`:''}
@@ -1235,7 +1236,8 @@ function foodSheet(m){
   const x=itemBy(m.key);if(!x){m.step='find';return foodSheet(m)}
   const useSv=x.sg&&m.unit!=='g',qty=m.qty??(x.sg?1:100),g=useSv?qty*x.sg:qty,v=per(x,g);
   const meals=[...(c?c.nutrition.map(n=>n.name):[]),'נשנוש','אחר'];
-  body=`${head(esc(x.name))}<p class="mut">${x.brand?esc(x.brand)+' · ':''}${macTxt(x)} ל-100 ג׳</p>
+  if(!x.img&&x.pid&&x.barcode)fetchImg(x.pid,x.barcode);
+  body=`${head(esc(x.name))}${x.img?`<figure class="fphoto"><img src="${esc(x.img)}" alt="${esc(x.name)}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><figcaption>תמונה: Open Food Facts</figcaption></figure>`:''}<p class="mut">${x.brand?esc(x.brand)+' · ':''}${macTxt(x)} ל-100 ג׳</p>
   <div class="qrow"><input id="fqty" type="number" inputmode="decimal" step="any" min="0" value="${qty}" aria-label="כמות">
   ${x.sg?`<div class="seg"><button class="${useSv?'on':''}" data-a="foodUnit" data-u="sv">${esc(x.sn||'מנה')} (${r1(x.sg)} ג׳)</button><button class="${useSv?'':'on'}" data-a="foodUnit" data-u="g">גרם</button></div>`:'<span class="mut">גרם</span>'}</div>
   <p class="fsum" id="fsum">${r1(g)} ג׳ · <b>${macTxt(v)}</b></p>
@@ -1248,13 +1250,23 @@ function foodSheet(m){
 // Open Food Facts: free shared product database (has many Israeli products)
 async function offLookup(code){
  try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
-  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_he,generic_name,brands,nutriments,serving_quantity,serving_size`,{signal:ctl.signal});clearTimeout(t);
+  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_he,generic_name,brands,nutriments,serving_quantity,serving_size,image_front_small_url,image_front_url`,{signal:ctl.signal});clearTimeout(t);
   if(!r.ok)return null;const j=await r.json();if(!j||j.status!==1||!j.product)return null;
   const P=j.product,n=P.nutriments||{},num=k=>{const v=parseFloat(n[k]);return isFinite(v)?v:null};
   let kcal=num('energy-kcal_100g');if(kcal==null&&num('energy_100g')!=null)kcal=num('energy_100g')/4.184;
   const name=(P.product_name_he||P.product_name||P.generic_name||'').trim();
-  return {name,brand:String(P.brands||'').split(',')[0].trim(),kcal:kcal==null?'':r1(kcal),p:num('proteins_100g')??'',c:num('carbohydrates_100g')??'',f:num('fat_100g')??'',sg:+P.serving_quantity>0?r1(+P.serving_quantity):'',sn:''};
+  return {name,brand:String(P.brands||'').split(',')[0].trim(),kcal:kcal==null?'':r1(kcal),p:num('proteins_100g')??'',c:num('carbohydrates_100g')??'',f:num('fat_100g')??'',sg:+P.serving_quantity>0?r1(+P.serving_quantity):'',sn:'',img:[P.image_front_small_url,P.image_front_url].find(u=>OFFIMG.test(u||''))||''};
  }catch(e){return null}
+}
+const imgTried=new Set();
+async function fetchImg(pid,code){
+ if(imgTried.has(pid))return;imgTried.add(pid);
+ try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),6000);
+  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=image_front_small_url,image_front_url`,{signal:ctl.signal});clearTimeout(t);
+  if(!r.ok)return;const j=await r.json(),P=j&&j.product||{};const u=[P.image_front_small_url,P.image_front_url].find(x=>OFFIMG.test(x||''));if(!u)return;
+  const pr=(S.products||[]).find(x=>x.id===pid);if(pr)pr.img=u;SB.rpc('set_product_image',{p_id:pid,p_url:u}).then(()=>{},()=>{});
+  if(V.modal&&V.modal.k==='food'&&V.modal.key==='p:'+pid){const q=document.getElementById('fqty');if(q)V.modal.qty=q.value===''?'':+q.value;render()}
+ }catch(e){}
 }
 async function lookupCode(code){
  const pr=(S.products||[]).find(x=>x.barcode===code);if(pr)return {item:prodItem(pr)};
@@ -1601,7 +1613,7 @@ const F={
   if(row.serving_g!=null&&!(row.serving_g>=1&&row.serving_g<=3000))row.serving_g=null;
   const id=m.pre&&m.pre.id;let r;
   if(id)r=await SB.from('products').update({...row,updated_at:new Date().toISOString()}).eq('id',id).select().single();
-  else{row.barcode=m.code||null;row.source=m.note&&/פתוח/.test(m.note)?'off':'user';r=await SB.from('products').insert(row).select().single();
+  else{if(m.pre&&OFFIMG.test(m.pre.img||''))row.image_url=m.pre.img;row.barcode=m.code||null;row.source=m.note&&/פתוח/.test(m.note)?'off':'user';r=await SB.from('products').insert(row).select().single();
    if(r.error&&r.error.code==='23505'&&row.barcode)r=await SB.from('products').select('*').eq('barcode',row.barcode).single()}
   if(r.error||!r.data){console.error(r.error);return toast('לא נשמר. בדקו את החיבור ונסו שוב')}
   const p=mapP(r.data);S.products=(S.products||[]).filter(x=>x.id!==p.id).concat([p]);

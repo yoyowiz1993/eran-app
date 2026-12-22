@@ -42,6 +42,7 @@ export const SB={
    D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
    D.notifications.push(withDefaults('notifications',{client_id:D.session,type:'draft',ref:D.session,text:name+' · הצטרפות – תוכנית אוטומטית ממתינה לאישור'}));save();return {error:null}}
   if(fn==='mark_msgs_read'){(D.messages||[]).filter(m=>m.client_id===a.p_client&&m.sender!==D.session&&!m.read_at).forEach(m=>m.read_at=now());save();return {error:null}}
+  if(fn==='set_product_image'){const p=(D.products||[]).find(x=>x.id===a.p_id);if(p&&!p.image_url)p.image_url=a.p_url;save();return {data:null,error:null}}
   if(fn==='delete_food_log'){D.food_logs=(D.food_logs||[]).filter(x=>!(x.id===a.p_id&&x.client_id===D.session));D.notifications=(D.notifications||[]).filter(n=>!(n.type==='food'&&n.ref===a.p_id));save();return {data:null,error:null}}
   if(fn==='delete_meal_logs'){const ids=a.p_ids;const gone=(D.meal_logs||[]).filter(m=>ids.includes(m.id)&&m.client_id===D.session);D.meal_logs=D.meal_logs.filter(m=>!gone.includes(m));D.notifications=(D.notifications||[]).filter(n=>!(n.type==='meal'&&ids.includes(n.ref)));save();return {data:[...new Set(gone.flatMap(m=>[...(m.photo_paths||[]),m.photo_path]))],error:null}}
   if(fn==='react_msg'){const m=(D.messages||[]).find(x=>x.id===a.p_id);if(!m)return {error:{message:'nf'}};m.reactions={...(m.reactions||{})};if(a.p_emoji)m.reactions[D.session]=a.p_emoji;else delete m.reactions[D.session];save();return {error:null}}
