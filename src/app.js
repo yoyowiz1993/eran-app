@@ -1126,7 +1126,8 @@ function recStop(send){
 }
 // after recording, put the phone back in normal playback mode (iPhone otherwise may keep audio muted/quiet)
 function audioPlay(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
-document.addEventListener('play',e=>{if(e.target&&e.target.tagName==='AUDIO')audioPlay()},true);
+// set playback mode before playing (on the first touch), so voice notes play even with the phone on silent
+['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(!REC)audioPlay()},{capture:true,passive:true}));audioPlay();
 function recLevels(){const R=REC;if(!R)return;const box=document.getElementById('reclv');if(!box)return;const k=box.children;for(let i=0;i<k.length;i++){const v=R.lv[R.lv.length-k.length+i];k[i].style.height=(v===undefined?12:Math.max(12,Math.round(v*100)))+'%'}}
 // hold the mic to record, release to send, slide sideways to cancel; a quick tap = tap-to-record
 let HOLD=null;
