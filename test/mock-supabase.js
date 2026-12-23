@@ -66,7 +66,8 @@ export const SB={
   createSignedUrl:async p=>({data:{signedUrl:D.files[b+'/'+p]||null},error:null}),
   createSignedUrls:async paths=>({data:paths.map(p=>({signedUrl:D.files[b+'/'+p]||null}))})
  })},
- channel:()=>({on(){return this},subscribe(){return this}})
+ channel:(name)=>{const bc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('mock-'+name):null,h=[];if(bc)bc.onmessage=e=>h.forEach(x=>{if(x.ev===e.data.event)x.cb({payload:e.data.payload})});return {on(t,f,cb){if(t==='broadcast')h.push({ev:f.event,cb});return this},subscribe(){return this},send(m){if(bc)bc.postMessage({event:m.event,payload:m.payload});return Promise.resolve('ok')},_bc:bc}},
+  removeChannel:(c)=>{try{c&&c._bc&&c._bc.close()}catch(e){}}
 };
 // test helper: seed the trainer and banks
 window.__mockSeed=(ex,fd)=>{if(D.users.length)return;const id=uuid();D.users.push({id,email:'eran@test.co',password:'eran12345'});D.profiles.push({id,role:'trainer',name:'ערן פלג'});D.exercises=ex.map(e=>withDefaults('exercises',e));D.foods=fd.map(f=>withDefaults('foods',f));save()};

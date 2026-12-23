@@ -556,3 +556,10 @@ body.inchat .qrs .chip{background:var(--wa-in);color:var(--wa-ink);border-color:
 body.inchat .sendmic .snd svg{transform:scaleX(-1)}
 .tabs button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .moremsg{display:block;margin:6px auto 4px;border:0;background:var(--wa-sep);color:var(--wa-mut);font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;cursor:pointer;box-shadow:0 1px .5px #0b141a20}
+/* typing / recording status in chat header */
+.chathd .chtt{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.chatst{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--wa-acc,#00a884);min-height:0;max-height:0;overflow:hidden;opacity:0;transition:max-height .18s ease,opacity .18s ease}
+.chathd.live .chatst,.chatst:not(:empty){max-height:18px;opacity:1;margin-top:2px}
+.chatst .dots{display:inline-flex;gap:2px}.chatst .dots b{width:4px;height:4px;border-radius:50%;background:currentColor;animation:tydot 1.2s infinite ease-in-out}
+.chatst .dots b:nth-child(2){animation-delay:.15s}.chatst .dots b:nth-child(3){animation-delay:.3s}
+@keyframes tydot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
