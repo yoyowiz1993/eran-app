@@ -151,17 +151,41 @@ async function signAll(bucket,paths,cache){
 }
 async function hydrate(){
  const imgs=[...app.querySelectorAll('img[data-pk]')],vids=[...app.querySelectorAll('video[data-vk]')];
- const auds=[...app.querySelectorAll('audio[data-ak]')],avs=[...app.querySelectorAll('img[data-av]')],cis=[...app.querySelectorAll('img[data-ck]')],cvs=[...app.querySelectorAll('video[data-cv]')];
+ const auds=[...app.querySelectorAll('[data-ak]')],avs=[...app.querySelectorAll('img[data-av]')],cis=[...app.querySelectorAll('img[data-ck]')],cvs=[...app.querySelectorAll('video[data-cv]')];
  try{await Promise.all([signAll('photos',imgs.map(i=>i.dataset.pk),IMG),signAll('videos',vids.map(v=>v.dataset.vk),VURL),signAll('voice',auds.map(a=>a.dataset.ak),AURL),signAll('avatars',avs.map(a=>a.dataset.av),AVU),signAll('chat',cis.map(a=>a.dataset.ck),IMG),signAll('chat',cvs.map(a=>a.dataset.cv),VURL)])}catch(e){}
  for(const im of cis){const u=IMG[im.dataset.ck];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
  for(const v of cvs){const u=VURL[v.dataset.cv];if(u){if(v.src!==u)v.src=u}else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
  for(const a of avs){const u=AVU[a.dataset.av];if(u)a.src=u;else a.closest('.av')&&a.closest('.av').classList.add('noav')}
- for(const a of auds){const u=AURL[a.dataset.ak];if(u&&a.getAttribute('src')!==u)a.src=u}
+ vpSync();
  for(const im of imgs){const k=im.dataset.pk,u=k.startsWith('data:')?k:IMG[k];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
  for(const v of vids){const u=VURL[v.dataset.vk];if(u)v.src=u;else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
 }
 const vidEl=e=>(e.vk?`<video data-vk="${esc(e.vk)}" controls playsinline preload="metadata"></video>`:'')+(e.link?`<a class="lnk" href="${esc(e.link)}" target="_blank" rel="noopener">לצפייה בסרטון ההדגמה ↗</a>`:'');
 
+/* ---------- voice note player (one shared player, WhatsApp-style) ---------- */
+const VPLAY='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',VPAUSE='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>';
+const VP={a:null,id:null,rate:1,err:0};
+// drag (or tap) along a voice note's bar to jump to any point — also before it starts playing
+let SCR=null;
+const vpDur=id=>{const a=VP.a,m=S.msgs.find(x=>x.id===id);return a&&VP.id===id&&isFinite(a.duration)&&a.duration>0?a.duration:(m&&m.dur)||0};
+function vbarOf(id){return document.querySelector(`.vn[data-vn="${id}"] .vbar`)}
+function scrubAt(x){const b=vbarOf(SCR.id);if(!b)return;const r=b.getBoundingClientRect();if(!r.width)return;let f=getComputedStyle(b).direction==='rtl'?(r.right-x)/r.width:(x-r.left)/r.width;f=Math.max(0,Math.min(1,f));SCR.f=f;
+ const el=b.closest('.vn'),bar=b.querySelector('i'),dot=b.querySelector('b'),t=el.querySelector('.vt');el.classList.add('scr');if(bar)bar.style.width=(f*100)+'%';if(dot)dot.style.insetInlineStart=(f*100)+'%';if(t)t.textContent=mmss(Math.round(f*vpDur(SCR.id)))}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('.vbar');if(!b)return;e.stopPropagation();SCR={id:b.dataset.id,f:0,pid:e.pointerId};try{b.setPointerCapture(e.pointerId)}catch(x){}scrubAt(e.clientX)},true);
+document.addEventListener('pointermove',e=>{if(SCR&&e.pointerId===SCR.pid){e.preventDefault();scrubAt(e.clientX)}},{capture:true,passive:false});
+['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,e=>{if(!SCR||e.pointerId!==SCR.pid)return;const {id,f}=SCR;SCR=null;const el=document.querySelector(`.vn[data-vn="${id}"]`);if(el)el.classList.remove('scr');if(ev==='pointerup')vpSeek(id,f);else vpSync()},true));
+function vpSeek(id,f){const a=VP.a;if(a&&VP.id===id&&(a.readyState>=1)){const d=vpDur(id);if(d)a.currentTime=f*d;if(a.paused)a.play().catch(()=>{});vpSync();return}VP.seekTo=f;vpPlay(id)}
+function vpEl(){if(!VP.a){const a=new Audio();a.preload='auto';a.setAttribute('playsinline','');a.addEventListener('timeupdate',vpSync);a.addEventListener('play',vpSync);a.addEventListener('pause',vpSync);a.addEventListener('ended',()=>{VP.id=null;vpSync()});a.addEventListener('error',vpErr);VP.a=a}return VP.a}
+function vpSync(){const a=VP.a;document.querySelectorAll('.vn[data-vn]').forEach(el=>{if(SCR&&SCR.id===el.dataset.vn)return;const on=a&&VP.id===el.dataset.vn,pl=on&&!a.paused,m=on?S.msgs.find(x=>x.id===VP.id):null;el.classList.toggle('on',!!on);const b=el.querySelector('.vplay');if(b&&b.dataset.st!==(pl?'p':'s')){b.innerHTML=pl?VPAUSE:VPLAY;b.dataset.st=pl?'p':'s';b.setAttribute('aria-label',pl?'השהיה':'ניגון ההודעה הקולית')}const d=on?(isFinite(a.duration)&&a.duration>0?a.duration:(m&&m.dur)||1):1,f=on?Math.min(1,a.currentTime/d):0;const bar=el.querySelector('.vbar i'),dot=el.querySelector('.vbar b');if(bar)bar.style.width=(f*100)+'%';if(dot)dot.style.insetInlineStart=(f*100)+'%';const t=el.querySelector('.vt');if(t&&on)t.textContent=mmss(Math.round(a.paused&&!a.currentTime?d:a.currentTime))})}
+async function vpErr(){const a=VP.a,id=VP.id;if(!id)return;const m=S.msgs.find(x=>x.id===id);if(m&&!m._vre&&!String(AURL[m.audio]||'').startsWith('blob:')){m._vre=true;delete AURL[m.audio];try{await signAll('voice',[m.audio],AURL);if(AURL[m.audio]){a.src=AURL[m.audio];a.playbackRate=VP.rate;await a.play();return}}catch(e){}}VP.id=null;vpSync();toast('לא הצלחנו לנגן את ההודעה הקולית'+(a.error?` (קוד ${a.error.code})`:''))}
+async function vpPlay(id){
+ const a=vpEl(),m=S.msgs.find(x=>x.id===id);if(!m||!m.audio)return;audioPlay();
+ if(VP.id===id){if(a.paused){a.play().catch(e=>toast('לא הצלחנו לנגן: '+e.name))}else a.pause();return}
+ let u=linkOk(m.audio,AURL)?AURL[m.audio]:null;
+ VP.id=id;if(u){a.src=u}else{a.removeAttribute('src');vpSync();try{await signAll('voice',[m.audio],AURL)}catch(e){}u=AURL[m.audio];if(!u){VP.id=null;vpSync();return toast('ההודעה הקולית לא נמצאה')}a.src=u}
+ if(VP.seekTo!=null){const f=VP.seekTo;VP.seekTo=null;const go=()=>{const d=vpDur(id);if(d)try{a.currentTime=f*d}catch(e){}};if(a.readyState>=1)go();else a.addEventListener('loadedmetadata',go,{once:true})}
+ a.playbackRate=VP.rate;try{await a.play()}catch(e){console.error(e);if(e.name!=='AbortError'){VP.id=null;toast(e.name==='NotAllowedError'?'לחצו שוב על ▶ כדי לנגן':'לא הצלחנו לנגן: '+e.name)}}vpSync();
+}
 /* ---------- audio ---------- */
 let ac=null;
 function unlock(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
@@ -1050,7 +1074,7 @@ function chatThread(cid,title){
  const byId=new Map(S.msgs.map(x=>[x.id,x]));
  const rows=ms.map((m,ix)=>{const d=today(m.t),sep=d!==last?`<div class="dsep"><span>${dayLbl(m.t)}</span></div>`:'';last=d;const me=m.from===ME.id;
   const prevM=ms[ix-1],first=!prevM||prevM.from!==m.from||!!sep,grpStart=!me&&first;
-  return sep+`<div class="brow ${me?'me':'them'}${first?' first':''}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${first?' tl':''}${m.pending?' pend':''}${m.failed?' fail':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=byId.get(m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה">${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</button>`:m.mk==='video'?`<div class="cvw"><video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</div>`:''}${m.audio?`<div class="vn">${ic('mic',16)}<audio controls preload="none" data-ak="${esc(m.audio)}"></audio><span class="mut num">${mmss(m.dur)}</span></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}<span class="tsp"></span><span class="bt">${msgMeta(m)}</span></p>`:`<span class="bt">${msgMeta(m)}</span>`}</div>${reactRow(m)}</div></div>`}).join('');
+  return sep+`<div class="brow ${me?'me':'them'}${first?' first':''}">${!me?(grpStart?av(m.from,m.from===cid?(cl(cid)||{}).name:'ערן','xs'):'<span class="avsp"></span>'):''}<div class="bwrap"><div class="bub ${me?'me':'them'}${first?' tl':''}${m.pending?' pend':''}${m.failed?' fail':''}${m.mk?' hasm':''}" data-mid="${m.id}" id="msg-${m.id}">${m.rep?(()=>{const o=byId.get(m.rep);return `<button class="quote" data-a="jumpMsg" data-id="${m.rep}"><b>${o?esc(whoName(o.from,cid)):''}</b><span class="ell">${o?esc(msgPrev(o).slice(0,90)):'ההודעה נמחקה'}</span></button>`})():''}${m.ref?refCard(m.ref,`data-a="openRef" data-id="${m.id}"`):''}${m.mk==='image'?`<button class="cimg" data-a="viewChat" data-id="${m.id}" aria-label="פתיחת התמונה"><img data-ck="${esc(m.media)}" alt="תמונה">${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</button>`:m.mk==='video'?`<div class="cvw"><video class="cvid" data-cv="${esc(m.media)}" controls playsinline preload="metadata"></video>${m.pending?'<span class="uring" aria-label="עולה…"></span>':''}</div>`:''}${m.audio?`<div class="vn" data-vn="${m.id}"><button class="vplay" data-a="vplay" data-id="${m.id}" data-ak="${esc(m.audio)}" aria-label="ניגון ההודעה הקולית">${VPLAY}</button><button class="vbar" data-a="vseek" data-id="${m.id}" aria-label="מיקום בהקלטה"><i></i><b></b></button><span class="num vt">${mmss(m.dur)}</span><button class="vsp" data-a="vspeed" aria-label="מהירות">${VP.rate}x</button></div>`:''}${m.body?`<p>${esc(m.body).replace(/\n/g,'<br>')}<span class="tsp"></span><span class="bt">${msgMeta(m)}</span></p>`:`<span class="bt">${msgMeta(m)}</span>`}</div>${reactRow(m)}</div></div>`}).join('');
  const other=ME.role==='trainer'?cid:trainerId(),oname=ME.role==='trainer'?(cl(cid)||{}).name:'ערן';
  return `<div class="chat${(V.reply||V.pend||V.chatRef||V.qrOpen)?' hasx':''}"><div class="chathd">${av(other,oname,'md')}<div class="chtt"><h2>${title}</h2><span id="chatst" class="chatst">${chatStTxt()}</span></div></div><div class="thread">${more?`<button class="moremsg" data-a="moreMsgs">הודעות קודמות (${more})</button>`:''}${rows||`<p class="empty">${ME.role==='trainer'?'עדיין אין הודעות. כתבו או הקליטו הודעה קולית.':'כאן אפשר לכתוב לערן או להקליט לו הודעה קולית.'}</p>`}</div></div>
  <div class="composer">${REC?'':chatExtra(cid)}${REC?(REC.hold?`<span class="grow rec hold" id="rechold"><i></i><b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b><span class="lv" id="reclv">${'<s></s>'.repeat(18)}</span><span class="slx">‹ החליקו לביטול</span></span><button class="icon mic on" aria-label="משחררים לשליחה">${ic('mic',22)}</button>`:`<button class="icon" data-a="recCancel" aria-label="ביטול ההקלטה">✕</button><span class="grow rec"><i></i><b id="rect" class="num">${mmss(Math.round((Date.now()-REC.t0)/1000))}</b><span class="lv" id="reclv">${'<s></s>'.repeat(18)}</span></span><button class="btn s" data-a="recSend">${ic('send',18)} שליחה</button>`)
@@ -1125,7 +1149,7 @@ function qrSheet(){return `<div class="mod sheet"><button class="mbg" data-a="cl
 async function recStart(hold){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return toast('הדפדפן הזה לא תומך בהקלטה');
  try{
-  document.querySelectorAll('audio').forEach(a=>{try{a.pause()}catch(e){}});try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+  document.querySelectorAll('audio').forEach(a=>{try{a.pause()}catch(e){}});if(VP.a)try{VP.a.pause()}catch(e){}try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
   const st=await navigator.mediaDevices.getUserMedia({audio:true});
   const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   const mr=new MediaRecorder(st,type?{mimeType:type}:undefined),chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);if(REC&&REC.chunks===chunks){REC.mx=Math.max(REC.mx||1,e.data.size);REC.lv.push(Math.min(1,e.data.size/REC.mx));if(REC.lv.length>18)REC.lv.shift()}}};
@@ -1648,6 +1672,9 @@ const A={
  sendMsg:()=>{const t=document.getElementById('msgtxt'),body=(t?t.value:'').trim();if(!body&&!V.pend&&!V.chatRef)return;if(t){t.value='';t.style.height=''}V.msgDraft='';postMsg(body)},
  replyTo:()=>{const m=V.modal;if(!m||m.k!=='react')return;V.reply=m.id;V.modal=null;render();const t=document.getElementById('msgtxt');if(t)t.focus()},
  replyX:()=>{V.reply=null;render()},pendX:()=>{if(V.pend)URL.revokeObjectURL(V.pend.url);V.pend=null;render()},refX:()=>{V.chatRef=null;render()},
+ vplay:d=>vpPlay(d.id),
+ vseek:()=>{},
+ vspeed:()=>{VP.rate=VP.rate===1?1.5:VP.rate===1.5?2:1;if(VP.a)VP.a.playbackRate=VP.rate;document.querySelectorAll('.vsp').forEach(x=>x.textContent=VP.rate+'x')},
  moreMsgs:()=>{const h=document.documentElement.scrollHeight,y=window.scrollY;V.chatN=(V.chatN||CHAT_PAGE)+CHAT_PAGE;PIN=false;render();window.scrollTo(0,y+document.documentElement.scrollHeight-h)},
  jumpMsg:d=>{let el=document.getElementById('msg-'+d.id);if(!el){const m=S.msgs.find(x=>x.id===d.id);if(m){const all=msgsOf(m.cid),i=all.indexOf(m);V.chatN=Math.max(V.chatN||CHAT_PAGE,all.length-i+5);PIN=false;render();el=document.getElementById('msg-'+d.id)}}if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
  viewChat:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m)return;const list=msgsOf(m.cid).filter(x=>x.mk==='image'&&x.media&&!x.pending).map(x=>({key:x.media,label:'תמונה מהצ׳אט',date:today(x.t),pos:'chat',w:'',b:'chat'}));let i=list.findIndex(x=>x.key===m.media);if(i<0){list.push({key:m.media,label:'תמונה מהצ׳אט',date:today(m.t),pos:'chat',w:'',b:'chat'});i=list.length-1}V.modal={k:'photo',list,i};render()},
@@ -1794,7 +1821,7 @@ const F={
  }
 };
 
-app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;unlock();const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b)}});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a!=='vplay')unlock();const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b)}});
 app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(el.dataset,el)});
 app.addEventListener('input',e=>{const el=e.target;if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;remoteFind(el.value);const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
  if(el.id==='fqty'&&V.modal&&V.modal.k==='food'){const m=V.modal,x=itemBy(m.key),q=+el.value||0;m.qty=el.value===''?'':q;if(!x)return;const g=x.sg&&m.unit!=='g'?q*x.sg:q,o=document.getElementById('fsum');if(o)o.innerHTML=`${r1(g)} ג׳ · <b>${macTxt(per(x,g))}</b>`;return}
