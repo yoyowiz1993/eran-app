@@ -444,9 +444,15 @@ function compare(ks){
  const wp=ks.filter(k=>PH.slice(0,3).some(([p])=>k.ph[p]));
  if(wp.length<2)return `<div class="card"><h3>השוואת תמונות</h3><p class="mut">ההשוואה תופיע אחרי שתי שקילות עם תמונות.</p></div>`;
  const A=wp.find(k=>k.id===V.cmpA)||wp[0],B=wp.find(k=>k.id===V.cmpB)||wp[wp.length-1];
- const sel=(n,cur)=>`<select data-ch="cmp" data-k="${n}" aria-label="תאריך להשוואה">${wp.map(x=>`<option value="${x.id}"${x.id===cur.id?' selected':''}>${dlong(x.date)} · ${esc(x.w)} ק״ג</option>`).join('')}</select>`;
- return `<div class="card"><h3>השוואת תמונות</h3><p class="mut">בחרו שני תאריכים להשוואה.</p><div class="two">${sel('A',A)}${sel('B',B)}</div>
- ${PH.slice(0,3).map(([p,l])=>`<div class="cmp"><span class="cl">${l}</span><div class="two">${pimg(A.ph[p],dlong(A.date))}${pimg(B.ph[p],dlong(B.date))}</div></div>`).join('')}</div>`;
+ const poses=PH.slice(0,3).filter(([p])=>A.ph[p]||B.ph[p]),pose=poses.some(([p])=>p===V.cmpP)?V.cmpP:(poses.find(([p])=>A.ph[p]&&B.ph[p])||poses[0])[0],mode=V.cmpM||'slide';
+ const sel=(n,cur)=>`<select data-ch="cmp" data-k="${n}" aria-label="${n==='A'?'תאריך לפני':'תאריך אחרי'}">${wp.map(x=>`<option value="${x.id}"${x.id===cur.id?' selected':''}>${dlong(x.date)} · ${esc(x.w)} ק״ג</option>`).join('')}</select>`;
+ const dw=(+B.w)-(+A.w),wk=Math.max(0,Math.round((new Date(B.date)-new Date(A.date))/(7*864e5))),both=A.ph[pose]&&B.ph[pose];
+ const head=`<div class="cmphd"><div><span class="kick">לפני</span>${sel('A',A)}</div><div><span class="kick">אחרי</span>${sel('B',B)}</div></div>
+ <div class="cmpsum"><b><bdi dir="ltr">${sgn(Math.round(dw*10)/10)}</bdi> ק״ג</b><span>${wk?`ב־${wk} שבועות`:'באותו שבוע'}</span></div>
+ <div class="seg cmpseg">${poses.map(([p,l])=>`<button class="${p===pose?'on':''}" data-a="cmpPose" data-k="${p}">${l}</button>`).join('')}</div>`;
+ const body=mode==='slide'&&both?`<div class="slcmp" id="slcmp" style="--x:${V.cmpX??50}%"><img data-pk="${esc(B.ph[pose])}" alt="אחרי · ${dlong(B.date)}"><div class="slA"><img data-pk="${esc(A.ph[pose])}" alt="לפני · ${dlong(A.date)}"></div><span class="sllab a">לפני</span><span class="sllab b">אחרי</span><span class="slh" aria-hidden="true"><i>‹ ›</i></span><input type="range" min="0" max="100" value="${V.cmpX??50}" aria-label="גרירה בין לפני לאחרי" id="slr"></div>`
+  :`<div class="two">${pimg(A.ph[pose],dlong(A.date))}${pimg(B.ph[pose],dlong(B.date))}</div>`;
+ return `<div class="card cmpcard"><div class="row"><h3 class="grow">השוואת תמונות</h3>${both?`<button class="lnk" data-a="cmpMode">${mode==='slide'?'צד לצד':'סליידר'}</button>`:''}</div>${head}${body}</div>`;
 }
 function progressBody(c,fresh){
  const ks=cks(c.id);
@@ -461,7 +467,7 @@ function cProgress(c){
  const ks=cks(c.id),last=ks[ks.length-1],ds=last?daysSince(last.date):null;
  const d=V.ck||(V.ck={date:today(),w:'',ph:{}});
  return `<h2>ההתקדמות שלי</h2>
- <div class="card"><div class="row"><h3 class="grow">שקילה שבועית</h3>${last?`<span class="${ds>=7?'due':'okt'}">${ds>=7?'הגיע הזמן לשקילה':ds===0?'שקילה אחרונה היום':'שקילה אחרונה לפני '+ds+' ימים'}</span>`:''}</div>
+ <div class="card ckin"><div class="row"><h3 class="grow"><span>שקילה שבועית</span></h3>${last?`<span class="${ds>=7?'due':'okt'}">${ds>=7?'הגיע הזמן לשקילה':ds===0?'שקילה אחרונה היום':'שקילה אחרונה לפני '+ds+' ימים'}</span>`:''}</div>
  <p class="mut">פעם בשבוע: 3 תמונות גוף (חזית, צד, גב), תמונה של המשקל, והמשקל שלך.</p>
  <div class="two"><label>תאריך<input type="date" value="${esc(d.date)}" max="${today()}" data-ch="ck" data-k="date"></label><label>משקל (ק״ג)<input type="number" inputmode="decimal" step="0.1" min="20" max="400" value="${esc(d.w)}" data-ch="ck" data-k="w" placeholder="68.4"></label></div>
  <div class="slots">${PH.map(([k,l])=>`<label class="slot">${d.ph[k]?`<img src="${esc(d.ph[k])}" alt="${l}">`:'<span class="ph" aria-hidden="true">+</span>'}<b>${l}</b><input type="file" accept="image/*" hidden data-ch="ckPhoto" data-k="${k}"></label>`).join('')}</div>
@@ -804,12 +810,20 @@ function tFeed(){
 function cWork(c){
  const recent=S.wlogs.filter(l=>l.cid===c.id).sort((a,b)=>b.end-a.end).slice(0,3);
  return `<h2>תוכניות האימון שלי</h2><p class="mut">בחרו אימון ולחצו התחלה. בכל סט רושמים משקל וחזרות.</p>
- ${c.plans.map(p=>{const last=S.wlogs.filter(l=>l.cid===c.id&&l.plan===p.id).sort((a,b)=>b.end-a.end)[0];return `<div class="card"><h3>${esc(p.name)}</h3><p class="mut" style="margin:4px 0 0">${p.items.map(it=>esc(ex(it.ex).name)).join(' · ')}</p><p class="mut" style="margin:4px 0 0">${p.items.length} תרגילים${last?' · בוצע לאחרונה '+fmt(last.end):''}</p>${p.items.length?`<button class="btn wide" data-a="start" data-p="${p.id}">${ic('play',18)} התחלת אימון</button>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית אימון.</p>'}
+ ${(()=>{const np=nextPlan(c);return c.plans.map(p=>{const last=S.wlogs.filter(l=>l.cid===c.id&&l.plan===p.id).sort((a,b)=>b.end-a.end)[0];return `<div class="card wplan${np&&np.id===p.id?' next':''}">${np&&np.id===p.id?'<span class="sk-hz"></span><span class="kick">הבא בתור</span>':''}<h3>${esc(p.name)}</h3><p class="mut" style="margin:4px 0 0">${p.items.map(it=>esc(ex(it.ex).name)).join(' · ')}</p><p class="mut" style="margin:4px 0 0">${p.items.length} תרגילים${last?' · בוצע לאחרונה '+fmt(last.end):''}</p>${p.items.length?`<button class="btn wide sk-start" data-a="start" data-p="${p.id}">${ic('play',18)} התחלת אימון</button>`:''}</div>`}).join('')})()||'<p class="empty">ערן עדיין בונה לך תוכנית אימון.</p>'}
  ${recent.length?`<h3 style="margin-top:22px">אימונים אחרונים</h3>${recent.map(l=>wlogCard(l)).join('')}`:''}`;
 }
 const runSecs=r=>Math.max(0,Math.floor((Date.now()-r.start-(r.pausedMs||0)-(r.pausedAt?Date.now()-r.pausedAt:0))/1000));
 const runBar=r=>`<button class="runbar" data-a="openRun"><span class="dot ${r.pausedAt?'r':''}"></span><b>${r.pausedAt?'אימון מושהה':'אימון פעיל'}</b><span class="num" id="elapsed2">${mmss(runSecs(r))}</span><span class="grow"></span><span>חזרה לאימון ←</span></button>`;
-function lastSet(cid,pid,eid,si){const l=S.wlogs.filter(x=>x.cid===cid&&x.plan===pid&&x.entries.some(e=>e.ex===eid&&e.sets.length)).sort((a,b)=>b.end-a.end)[0];if(!l)return null;const e=l.entries.find(x=>x.ex===eid);return e.sets[si]||e.sets[e.sets.length-1]}
+// the last workout (any plan) that had this exercise
+function lastSession(cid,eid){const l=S.wlogs.filter(x=>x.cid===cid&&x.entries.some(e=>e.ex===eid&&e.sets.some(s=>+s.r>0))).sort((a,b)=>b.end-a.end)[0];if(!l)return null;const e=l.entries.find(x=>x.ex===eid);return {t:l.end,sets:e.sets.filter(s=>+s.r>0)}}
+const setShort=s=>+s.w?`${s.w}×${s.r}`:`${s.r} חז׳`;
+function exHistSheet(m){const e=ex(m.id),cid=m.cid,ls=S.wlogs.filter(l=>l.cid===cid&&l.entries.some(x=>x.ex===m.id&&x.sets.some(s=>+s.r>0))).sort((a,b)=>b.end-a.end),best=bestOf(cid,m.id),h=exHistory(cid,m.id),vals=h.map(x=>+x.set.w?e1rm(x.set):+x.set.r);
+ return `<div class="mod sheet"><button class="mbg" data-a="closeModal" aria-label="סגירה" tabindex="-1"></button><div class="mbox exh" role="dialog" aria-modal="true" aria-label="היסטוריה: ${esc(e.name)}">
+ <h3>${esc(e.name)}</h3>${best?`<p class="prh">${ic('flame',14)} השיא: <span>${setTxt(best)}</span></p>`:''}${vals.length>1?`<div class="exhch">${lineSpark(vals)}<span class="tiny mut">הסט הטוב בכל אימון</span></div>`:''}
+ ${ls.length?ls.slice(0,30).map(l=>{const en=l.entries.find(x=>x.ex===m.id),sets=en.sets.filter(s=>+s.r>0),t=topSet(sets);return `<div class="exhr"><span class="exd">${new Date(l.end).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}<small>${esc(l.planName||'')}</small></span><span class="exs">${sets.map(s=>`<i class="${best&&s.w==best.w&&s.r==best.r&&t===s?'pr':''}">${esc(setShort(s))}</i>`).join('')}</span></div>`}).join(''):'<p class="mut">עוד אין אימונים עם התרגיל הזה.</p>'}
+ <button class="btn wide" data-a="closeModal">סגירה</button></div></div>`}
+function lastSet(cid,pid,eid,si){const l=S.wlogs.filter(x=>x.cid===cid&&x.plan===pid&&x.entries.some(e=>e.ex===eid&&e.sets.length)).sort((a,b)=>b.end-a.end)[0];if(!l){const o=lastSession(cid,eid);return o?(o.sets[si]||o.sets[o.sets.length-1]):null}const e=l.entries.find(x=>x.ex===eid);return e.sets[si]||e.sets[e.sets.length-1]}
 function focusView(c,run){
  const p=plan(c,run.plan)||{name:'אימון',items:[]},N=run.entries.length;
  const tot=run.entries.reduce((a,e)=>a+e.sets.length,0),dn=run.entries.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0),all=dn===tot;
@@ -830,7 +844,7 @@ function focusView(c,run){
  ${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}`:''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
  <div class="fsets">${en.sets.map((x,i)=>`<button class="${x.done?'ok':''} ${i===si?'cur':''}" data-a="fset" data-i="${i}" aria-label="סט ${i+1}${x.done?' (בוצע)':''}">${x.done?ic('check',14):i+1}</button>`).join('')}</div>
  ${cur?`<div class="fbig">סט ${si+1}<small> מתוך ${en.sets.length}</small>${editing?'<span class="kick"> · עריכה</span>':''}</div>
- <p class="fref">${prev?`פעם קודמת: ${setTxt(prev)}`:'פעם ראשונה בתרגיל הזה'}${best?` · השיא: ${setTxt(best)}`:''}</p>
+ ${(()=>{const ls=lastSession(c.id,en.ex);return `<div class="fref">${ls?`<span class="frl">פעם קודמת · ${new Date(ls.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}</span><span class="frs">${ls.sets.map((x,i)=>`<i class="${i===si?'on':''}">${esc(setShort(x))}</i>`).join('')}</span>`:'<span class="frl">פעם ראשונה בתרגיל הזה</span>'}${best?`<span class="frb">${ic('flame',13)} השיא: ${setTxt(best)}</span>`:''}${ls?`<button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button>`:''}</div>`})()}
  <div class="fsteps">${step('w',cur.w,'משקל (ק״ג)',0.5,2.5)}${step('r',cur.r,'חזרות',1,1)}</div>
  ${editing?`<button class="btn wide fmain" data-a="fset" data-i="-1">${ic('check',18)} שמירה</button>`
  :`<button class="btn wide fmain" data-a="setDone" data-e="${fx}" data-s="${si}">${ic('check',20)} ${isLast?'סיימתי את הסט האחרון':'סיימתי את הסט · למנוחה'}</button>`}`
@@ -848,7 +862,7 @@ function session(c,run){
  <div class="${run.pausedAt?'dim':''}">
  ${run.entries.map((en,ei)=>{const e=ex(en.ex),it=p.items[ei]||{},d=en.sets.filter(x=>x.done).length;
   if(d===en.sets.length&&V.exOpen!==ei)return `<button class="card fold" data-a="exOpen" data-e="${ei}"><span class="okic">${ic('check',18)}</span><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block;text-align:right" dir="ltr">${en.sets.map(x=>`${esc(x.w===''?0:x.w)}×${esc(x.r)}`).join(' · ')}</span></span></button>`;
-  return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות · מנוחה ${esc(it.rest)} שנ׳</div>${(()=>{const b=bestOf(c.id,en.ex);return b?`<div class="prh">${ic('flame',14)} השיא שלך: <span>${setTxt(b)}</span></div>`:''})()}</div>${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
+  return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות · מנוחה ${esc(it.rest)} שנ׳</div>${(()=>{const b=bestOf(c.id,en.ex);return b?`<div class="prh">${ic('flame',14)} <button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button> · השיא שלך: <span>${setTxt(b)}</span></div>`:''})()}</div>${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
   ${V.open===e.id?vidEl(e):''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
   <div class="sh"><span>סט</span><span>משקל (ק״ג)</span><span>חזרות</span><span></span></div>
   ${en.sets.map((x,si)=>`<div class="set ${x.done?'ok':''} ${ei===ce&&si===cs?'cur':''} ${V.just===ei+'-'+si?'just':''}"><span class="n num">${si+1}</span><input type="number" inputmode="decimal" step="0.5" min="0" value="${esc(x.w)}" data-in="w" data-e="${ei}" data-s="${si}" aria-label="משקל סט ${si+1}"><input type="number" inputmode="numeric" min="0" value="${esc(x.r)}" data-in="r" data-e="${ei}" data-s="${si}" aria-label="חזרות סט ${si+1}"><button class="btn s" data-a="setDone" data-e="${ei}" data-s="${si}">${x.done?ic('check',18)+' בוצע':'סט הושלם'}</button></div>`).join('')}</div>`}).join('')}
@@ -1474,9 +1488,9 @@ async function decodeImage(file){
 }
 function cMeals(c){
  const tg=c.targets;
- return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}${waterCard(c)}<p class="mut">בכל קטגוריה בחרו אפשרות אחת. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
+ return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}${waterCard(c)}<p class="mut">בכל קטגוריה סמנו מה שאכלתם. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
  ${c.nutrition.map(m=>{const d=draft(c.id,m.id);const sent=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];
-  return `<div class="card"><div class="row"><h3 class="grow">${esc(m.name)}</h3>${sent?`<span class="okt">נשלח ב-${hm(sent.t)}</span>`:''}</div>
+  return `<div class="card mcard"><div class="row"><h3 class="grow"><span>${esc(m.name)}</span></h3>${sent?`<span class="okt">נשלח ב-${hm(sent.t)}</span>`:''}</div>
   ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${pickN(m,k)>1?`<span class="pickc ${d.picks[k].length>=pickN(m,k)?'ok':''}">בחרו ${pickN(m,k)} · ${d.picks[k].length}/${pickN(m,k)}</span>`:''}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
   ${(()=>{const v=picksMac(m,d.picks);return v?`<p class="msum">בארוחה הזו: <b>${nf(v.kcal)} קק״ל</b> · חלבון ${Math.round(v.p)} · פחמימה ${Math.round(v.c)} · שומן ${Math.round(v.f)} ג׳</p>`:''})()}
   <div class="mphotos">${d.photos.length?`<div class="mgrid">${d.photos.map((u,i)=>`<div class="mth"><img src="${esc(u)}" alt="תמונה ${i+1} של הארוחה"><button class="mx" data-a="rmPhoto" data-m="${m.id}" data-i="${i}" aria-label="הסרת תמונה ${i+1}">✕</button></div>`).join('')}${d.photos.length<MAXPH?`<label class="mth madd" aria-label="הוספת תמונה">${ic('camera',22)}<span>הוספה</span><input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`:''}</div><p class="tiny">${d.photos.length} מתוך ${MAXPH} תמונות</p>`:`<label class="btn g upl">${ic('camera',18)} צילום או העלאת תמונות של הארוחה<input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
@@ -1501,6 +1515,7 @@ function modal(){
  if(m.k==='openRun'){const r=S.active[V.cid],h=r?Math.floor((Date.now()-r.start)/3600000):0,then=m.then||'';
   return wrap(`<h3>${then==='logout'?'יש לך אימון פתוח':'נשאר אימון פתוח'}</h3><p class="mut">${then==='logout'?'מה לעשות איתו לפני ההתנתקות?':`האימון התחיל לפני ${h>=24?Math.floor(h/24)+' ימים':h+' שעות'}. כנראה שכחת לסיים אותו.`}</p>
   <div class="mstack"><button class="btn" data-a="runFinishThen" data-then="${then}">סיום ושליחה לערן</button><button class="btn g" data-a="runCancelThen" data-then="${then}">ביטול האימון</button><button class="btn g" data-a="openRun">${then==='logout'?'חזרה לאימון':'להמשיך את האימון'}</button></div>`)}
+ if(m.k==='exh')return exHistSheet(m);
  if(m.k==='confirm')return wrap(`<h3>${esc(m.msg)}</h3><div class="row" style="margin-top:16px"><button class="btn" data-a="yes">${esc(m.yes||'כן, למחוק')}</button><button class="btn g" data-a="closeModal">ביטול</button></div>`);
  return '';
 }
@@ -1716,6 +1731,8 @@ const A={
  vspeed:()=>{VP.rate=VP.rate===1?1.5:VP.rate===1.5?2:1;if(VP.a)VP.a.playbackRate=VP.rate;document.querySelectorAll('.vsp').forEach(x=>x.textContent=VP.rate+'x')},
  toBot:()=>{PIN=true;V.newBelow=0;window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'});setTimeout(()=>{if(inThread()){toBottom();tobotPaint()}},450)},
  playVid:d=>{const m=S.msgs.find(x=>x.id===d.id);if(m&&m.media&&!m.pending)openVid(m)},
+ cmpPose:d=>{V.cmpP=d.k;render()},cmpMode:()=>{V.cmpM=(V.cmpM||'slide')==='slide'?'side':'slide';render()},
+ exHist:d=>{const c=curC();if(!c)return;V.modal={k:'exh',id:d.id,cid:c.id};render()},
  moreMsgs:()=>{const h=document.documentElement.scrollHeight,y=window.scrollY;V.chatN=(V.chatN||CHAT_PAGE)+CHAT_PAGE;PIN=false;render();window.scrollTo(0,y+document.documentElement.scrollHeight-h)},
  jumpMsg:d=>{let el=document.getElementById('msg-'+d.id);if(!el){const m=S.msgs.find(x=>x.id===d.id);if(m){const all=msgsOf(m.cid),i=all.indexOf(m);V.chatN=Math.max(V.chatN||CHAT_PAGE,all.length-i+5);PIN=false;render();el=document.getElementById('msg-'+d.id)}}if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
  viewChat:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m)return;const list=msgsOf(m.cid).filter(x=>x.mk==='image'&&x.media&&!x.pending).map(x=>({key:x.media,label:'תמונה מהצ׳אט',date:today(x.t),pos:'chat',w:'',b:'chat'}));let i=list.findIndex(x=>x.key===m.media);if(i<0){list.push({key:m.media,label:'תמונה מהצ׳אט',date:today(m.t),pos:'chat',w:'',b:'chat'});i=list.length-1}V.modal={k:'photo',list,i};render()},
@@ -1750,9 +1767,7 @@ A.qNext=()=>{const i=qCur();for(const el of app.querySelectorAll('.step')[i].que
 A.qPrev=()=>qGo(qCur()-1);
 function readFor(cid){V.fresh=S.notifs.filter(n=>n.cid===cid&&!n.read).map(n=>n.ref);S.notifs.forEach(n=>{if(n.cid===cid)n.read=true});save()}
 function prevW(cid,pid,eid,si){
- const l=S.wlogs.filter(x=>x.cid===cid&&x.plan===pid).sort((a,b)=>b.end-a.end)[0];
- const e=l&&l.entries.find(x=>x.ex===eid);if(!e||!e.sets.length)return'';
- return (e.sets[si]||e.sets[e.sets.length-1]).w;
+ const x=lastSet(cid,pid,eid,si);return x?x.w:'';
 }
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,720/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.72))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
@@ -1864,7 +1879,7 @@ const F={
 
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a!=='vplay')unlock();const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b)}});
 app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(el.dataset,el)});
-app.addEventListener('input',e=>{const el=e.target;if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;remoteFind(el.value);const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
+app.addEventListener('input',e=>{const el=e.target;if(el.id==='slr'){V.cmpX=+el.value;const b=document.getElementById('slcmp');if(b)b.style.setProperty('--x',el.value+'%');return}if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;remoteFind(el.value);const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
  if(el.id==='fqty'&&V.modal&&V.modal.k==='food'){const m=V.modal,x=itemBy(m.key),q=+el.value||0;m.qty=el.value===''?'':q;if(!x)return;const g=x.sg&&m.unit!=='g'?q*x.sg:q,o=document.getElementById('fsum');if(o)o.innerHTML=`${r1(g)} ג׳ · <b>${macTxt(per(x,g))}</b>`;return}
  if(el.id==='fmeal'&&V.modal){V.modal.meal=el.value;return}
  if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;if(el.value.trim())typedNow();setDraft(chatCid(),el.value);el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';const sm=document.getElementById('sendmic');if(sm)sm.classList.toggle('has',!!el.value.trim()||!!V.pend||!!V.chatRef);pinNow();return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});

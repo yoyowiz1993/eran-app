@@ -598,3 +598,56 @@ body.inchat .sendmic .snd svg{transform:scaleX(-1)}
 .vidov{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center}
 .vidov video{width:100%;max-height:100%;background:#000}
 .vidov .vx{position:absolute;top:max(12px,env(safe-area-inset-top));inset-inline-end:12px;z-index:2;color:#fff;background:#ffffff26;width:44px;height:44px;border-radius:50%}
+/* ===== street-gym look across the app (the chat keeps its WhatsApp look) ===== */
+body:not(.inchat) main>h2,body:not(.inchat) main>.row>h2:first-child,body:not(.inchat) .hero h2{font-family:Rubik,Heebo,sans-serif;font-weight:900;font-style:italic;font-size:34px;letter-spacing:-1px;line-height:1.02;margin:6px 0 4px}
+body:not(.inchat) main>h2::after{content:"";display:block;width:52px;height:6px;margin-top:8px;background:var(--yl);transform:skewX(-18deg)}
+body:not(.inchat) main .card{background:var(--skc);border:2px solid var(--skl);border-radius:8px}
+body:not(.inchat) main .card h3{font-weight:800}
+body:not(.inchat) main>h3{font-family:Rubik,sans-serif;font-weight:900;font-style:italic;font-size:22px}
+body:not(.inchat) .btn{border-radius:6px;font-family:Rubik,Heebo,sans-serif;font-weight:800}
+body:not(.inchat) .btn:not(.g):not(.sk-start){box-shadow:0 3px 0 #0000004d}
+body:not(.inchat) .btn:active{transform:translateY(2px);box-shadow:none}
+.kick{color:var(--ylt);font-weight:800;opacity:1}
+.back{color:var(--ylt)}
+body:not(.inchat) .stats div{background:var(--skc);border:2px solid var(--skl);border-radius:6px}
+body:not(.inchat) .stats b{font-weight:900;font-style:italic;font-size:28px;letter-spacing:-.5px}
+.meter{border-radius:3px;position:relative}.meter i{border-radius:3px}
+.meter:not(.lt)::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,transparent 0 6px,#0000002e 6px 12px);pointer-events:none}
+main .seg button.on,main .seg .on{background:var(--yl);color:#0a0a0a}
+main .seg button{border-radius:6px;font-family:Rubik,Heebo,sans-serif}
+.badge{border-radius:4px}
+/* tape titles: meals and weigh-in */
+.mcard h3 span,.ckin h3 span{display:inline-block;background:var(--yl);color:#0a0a0a;font-family:Rubik,sans-serif;font-weight:900;font-style:italic;padding:3px 10px 4px;transform:rotate(-1.2deg);margin:-2px 0 4px}
+/* workout plans: the next one is the orange block from the home screen */
+.wplan h3{font-family:Rubik,sans-serif;font-weight:900;font-style:italic;font-size:24px}
+.wplan .sk-start{background:#0a0a0a;color:#ffd53d;border-radius:4px;font-weight:900}
+:root.light .wplan:not(.next) .sk-start{background:#0a0a0a;color:#ffd53d}
+body:not(.inchat) main .wplan.next{position:relative;overflow:hidden;background:var(--ac);border-color:var(--ac);color:#0a0a0a;padding-top:22px}
+.wplan.next .kick{color:#0a0a0a;display:block}
+.wplan.next .mut{color:#0a0a0acc}
+.wplan.next h3{color:#0a0a0a;font-size:30px}
+/* trainer: client cards */
+body:not(.inchat) .glance b,body:not(.inchat) .crow b{font-family:Rubik,Heebo,sans-serif;font-weight:800}
+body:not(.inchat) main .card.alert{border-color:var(--ac)}
+/* photo compare */
+.cmphd{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cmphd>div{display:flex;flex-direction:column;gap:4px}.cmphd select{width:100%}
+.cmpsum{display:flex;align-items:baseline;gap:8px;margin:6px 0 10px}.cmpsum b{font-family:Rubik,sans-serif;font-weight:900;font-style:italic;font-size:26px;color:var(--ylt)}.cmpsum span{color:var(--mut);font-size:14px}
+.cmpseg{margin:0 0 10px}
+.slcmp{position:relative;aspect-ratio:3/4;border-radius:6px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.slcmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.slA{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x));}
+.slh{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:var(--yl);pointer-events:none}
+.slh i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--yl);color:#0a0a0a;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px;box-shadow:0 2px 8px #0008}
+.sllab{position:absolute;top:10px;padding:3px 9px;font-family:Rubik,sans-serif;font-weight:900;font-size:13px;background:#0a0a0acc;color:#fff;border-radius:4px;pointer-events:none}.sllab.a{right:10px}.sllab.b{left:10px}
+.slcmp input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;direction:ltr}
+/* exercise history */
+.fref{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:center;margin:6px 0 12px;font-size:14px;color:var(--mut)}
+.fref .frs{display:inline-flex;flex-wrap:wrap;gap:4px}.fref .frs i,.exhr .exs i{font-style:normal;font-family:Rubik,sans-serif;font-weight:700;font-size:13px;padding:2px 7px;border-radius:4px;background:var(--card2);color:var(--ink)}
+.fref .frs i.on{background:var(--yl);color:#0a0a0a}
+.fref .frb{display:inline-flex;align-items:center;gap:3px;color:var(--ylt);font-weight:700}
+.exh h3{font-family:Rubik,sans-serif;font-weight:900;font-style:italic;font-size:24px;margin-bottom:4px}
+.exhch{margin:6px 0 10px}.exhch .spark{width:100%;height:60px}
+.exhr{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}.exhr:last-of-type{border-bottom:0}
+.exhr .exd{display:flex;flex-direction:column;min-width:64px;font-weight:700}.exhr .exd small{font-weight:400;color:var(--mut);font-size:12px}
+.exhr .exs{display:flex;flex-wrap:wrap;gap:4px;flex:1}.exhr .exs i.pr{background:var(--yl);color:#0a0a0a}
+.mbox.exh{max-height:85vh;overflow:auto}
