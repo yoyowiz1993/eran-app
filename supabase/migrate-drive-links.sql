@@ -41,6 +41,12 @@ from (values
   ('פשיטת מרפקים מעל הראש בכבל',             'https://drive.google.com/file/d/1sxhBl6qHfDa1KRo0Tvz0jAE2LBwLwkqp/view'), -- פשיטת מרפקים בפולי תחתון
   ('פשיטת מרפקים מעל הראש במשקולת',          'https://drive.google.com/file/d/1CRLDz7ofmNHeFJVGyZQfJoiZkrjWCzJO/view'), -- פשיטת מרפקים מאחורי הראש
   ('הרמות עקבים בסמית׳',                     'https://drive.google.com/file/d/1lp6JYzscqJtARFgiIi-BVkvg8QTttIfn/view'), -- תאומים בסמית
+  -- exercises added in the live app (not in the seed files)
+  ('הרחקות כתפיים',                          'https://drive.google.com/file/d/1a51hi2IazmEyIKEYlTE1y7ncT2f5NS2o/view'), -- הרחקות כתפיים במשקולות
+  ('חתירה בפולי תחתון',                      'https://drive.google.com/file/d/1TlDOzcQ5F4LA-k8udjshvL1ZN1BZ3YCT/view'), -- חתירה בפולי תחתון
+  ('לחיצת רגליים במכונה (Leg press)',        'https://drive.google.com/file/d/15TlidyVBpyOkkmCyQ7S3NnD5oHqoFDgx/view'), -- לחיצת רגליים במכונה
+  ('משיכת פולי עליון',                       'https://drive.google.com/file/d/1TTXjcBO63HtGccuH5Bwrbb_cZYJ0l8Ck/view'), -- משיכה מפולי עליון
+  ('פשיטת מרפקים',                           'https://drive.google.com/file/d/1CRLDz7ofmNHeFJVGyZQfJoiZkrjWCzJO/view'), -- פשיטת מרפקים מאחורי הראש (dumbbells)
   -- אימון ביתי בגומייה
   ('הרמות צד בגומייה',                       'https://drive.google.com/file/d/1Enz6EjVqioGdLG86metY0hgwzUHz09L8/view'), -- הרחקות כתפיים בגומייה
   ('חתירה בגומייה',                          'https://drive.google.com/file/d/1QQPWnKuWPSoIC3KXnNpl8e8siJtAzTE0/view'), -- חתירה כנגד גומייה
@@ -59,5 +65,5 @@ insert into public.exercises (name,muscle,cue,link,place,eq,pat,lvl,stress,sec,c
 ('חתירה לכתפיים','כתפיים','לפי ההדגמה בסרטון של ערן.','https://drive.google.com/file/d/123jP1jEpzcd2wVOphMjczFMQpF5uzqTo/view','{gym}','cable','shoulders',1,'{shoulder}',false,false)
 on conflict (name) do update set link = excluded.link;
 
--- 3) Check: how many exercises now have a Drive link (expect 45 if every name above exists)
+-- 3) Check: how many exercises now have a Drive link (50 when applied on 28.12.2026)
 select count(*) as exercises_with_drive_link from public.exercises where link like 'https://drive.google.com/%';
