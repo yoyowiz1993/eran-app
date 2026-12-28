@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const SB = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
-const SERVER = { name: "mitchazkim", title: "מתחזקים עם ערן פלג", version: "1.0.0" };
+const SERVER = { name: "mitchazkim", title: "מתחזקים עם ערן פלג", version: "1.1.0" };
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_PHOTO = 6 * 1024 * 1024;
 
@@ -131,6 +131,37 @@ async function savePhoto(clientId: string, a: any): Promise<string | null> {
   return path;
 }
 
+
+// download a base64 or https file for the chat (photos and voice notes)
+async function fetchFile(b64: unknown, url: unknown, mimeIn: unknown, max: number, what: string, dflt: string) {
+  let bytes: Uint8Array, mime = String(mimeIn || "");
+  if (b64) {
+    const raw = String(b64).replace(/^data:([^;]+);base64,/, (_m, t) => ((mime = mime || t), ""));
+    if (raw.length > max * 1.4) throw new UserError(`${what} is too big`);
+    bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+  } else if (url) {
+    const u = new URL(String(url));
+    if (u.protocol !== "https:") throw new UserError(`${what} link must be https`);
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(u, { signal: ctl.signal }).finally(() => clearTimeout(t));
+    if (!r.ok) throw new UserError(`could not download the ${what} (${r.status})`);
+    mime = mime || (r.headers.get("content-type") || "").split(";")[0];
+    bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > max) throw new UserError(`${what} is too big`);
+  } else return null;
+  return { bytes, mime: (mime.split(";")[0].trim().toLowerCase() || dflt) };
+}
+const squash = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+const sameText = (a: string, b: string) => {
+  const x = squash(a), y = squash(b);
+  return !!x && (x === y || (x.length >= 12 && y.length >= 12 && (x.includes(y) || y.includes(x))));
+};
+const msgText = (m: any) => {
+  if (m.ref) return [`📎 ${m.ref.t || ""}`, m.ref.s || "", m.body || ""].filter(Boolean).join("\n");
+  return m.body || "";
+};
+
 // ---------- tools ----------
 const S = (props: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties: props, required, additionalProperties: false });
 const P = {
@@ -223,6 +254,38 @@ const TOOLS = [
     inputSchema: S({ log_id: { type: "string" } }, ["log_id"]),
     annotations: { destructiveHint: true },
   },
+  {
+    name: "relay_message",
+    title: "Copy a WhatsApp message into the app chat",
+    description: "Copy one message from a client's WhatsApp group into the app chat, so Eran sees the whole conversation in the app. Call it for EVERY message the client writes in the group (text, photo, voice note), and for every message Eran writes there himself (from='eran'). Never for your own messages. Still also log weights, meals, workouts and water with the log_* tools as usual.",
+    inputSchema: S({
+      client: P.client,
+      from: { type: "string", enum: ["client", "eran"], description: "Who wrote it in the group." },
+      text: { type: "string", description: "The message text exactly as written (or the photo caption)." },
+      photo_base64: { type: "string", description: "A photo in the message, as base64 (optional)." },
+      photo_mime: { type: "string", description: "e.g. image/jpeg" },
+      photo_url: { type: "string", description: "Or an https link to the photo." },
+      voice_base64: { type: "string", description: "A voice note, as base64 (optional)." },
+      voice_mime: { type: "string", description: "e.g. audio/ogg, audio/mp4" },
+      voice_url: { type: "string", description: "Or an https link to the voice note." },
+      voice_seconds: { type: "number", minimum: 0, maximum: 600 },
+      transcript: { type: "string", description: "What was said in the voice note, in Hebrew." },
+      message_id: { type: "string", description: "The WhatsApp message id (or group name + message time). The same message is never copied twice." },
+    }, ["client", "from", "message_id"]),
+  },
+  {
+    name: "get_outbox",
+    title: "Messages waiting to go to WhatsApp",
+    description: "Messages Eran wrote in the app that have not reached the client's WhatsApp group yet. Post each one in its group as yourself, starting with 'ערן: ', with its photo or voice note if it has one; then call mark_posted with their ids. Check this after you handle any group message, and on the hourly scheduled task.",
+    inputSchema: S({ include_recent: { type: "boolean", description: "Also return text messages from the last 10 minutes. Leave out: Eran may still be sending those himself." } }),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "mark_posted",
+    title: "Mark messages as posted",
+    description: "After posting messages from get_outbox in their WhatsApp groups, mark them so they are not posted again.",
+    inputSchema: S({ ids: { type: "array", items: { type: "string" }, maxItems: 50 } }, ["ids"]),
+  },
 ];
 
 async function lastReports(): Promise<Record<string, string>> {
@@ -257,7 +320,7 @@ async function matchExercises(list: any[]) {
   return { entries, unmatched };
 }
 
-async function callTool(name: string, a: any) {
+async function callTool(name: string, a: any, trainer: string) {
   switch (name) {
     case "list_clients": {
       const [cs, last] = await Promise.all([allClients(), lastReports()]);
@@ -383,6 +446,87 @@ async function callTool(name: string, a: any) {
         notes: (ext.data || []).filter((e: any) => e.kind === "note").map((e: any) => ({ date: e.day, text: e.data.text, flagged: !!e.data.flag })),
       };
     }
+    case "relay_message": {
+      const c = await resolveClient(a.client);
+      if (a.from !== "client" && a.from !== "eran") throw new UserError("from must be 'client' or 'eran'");
+      const ref = str(a.message_id, 200, "message_id")!;
+      const { data: dup } = await SB.from("messages").select("id").eq("wa_ref", ref).maybeSingle();
+      if (dup) return done("already in the app chat", { message_id: dup.id, duplicate: true });
+      const text = str(a.text, 2000, "text", true) || "";
+      const transcript = str(a.transcript, 2000, "transcript", true);
+      const sender = a.from === "client" ? c.id : trainer;
+      // Eran's own message in the group: if he wrote it in the app first, just mark it as sent
+      if (a.from === "eran" && text) {
+        const since = new Date(Date.now() - 12 * 3600e3).toISOString();
+        const { data: mine } = await SB.from("messages").select("id,body,wa").eq("client_id", c.id).eq("sender", trainer)
+          .in("wa", ["wait", "eran", "muse"]).is("deleted_at", null).gte("created_at", since).order("created_at", { ascending: false }).limit(30);
+        const hit = (mine || []).find((m: any) => sameText(m.body, text));
+        if (hit) {
+          if (hit.wa === "wait") await SB.from("messages").update({ wa: "eran", wa_at: new Date().toISOString(), wa_ref: ref }).eq("id", hit.id).eq("wa", "wait");
+          return done("this message is already in the app chat (Eran wrote it there first)", { message_id: hit.id, duplicate: true });
+        }
+      }
+      const id = crypto.randomUUID();
+      const row: Record<string, unknown> = { id, client_id: c.id, sender, body: "", wa: "in", wa_ref: ref, wa_at: new Date().toISOString() };
+      const ph = await fetchFile(a.photo_base64, a.photo_url, a.photo_mime, MAX_PHOTO, "photo", "image/jpeg");
+      if (ph) {
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(ph.mime)) throw new UserError("photo must be jpeg, png, webp or gif");
+        const path = `${c.id}/${id}.${ph.mime.split("/")[1].replace("jpeg", "jpg")}`;
+        const { error } = await SB.storage.from("chat").upload(path, ph.bytes, { contentType: ph.mime, cacheControl: "31536000" });
+        if (error) throw error;
+        row.media_path = path; row.media_kind = "image";
+      }
+      const vo = await fetchFile(a.voice_base64, a.voice_url, a.voice_mime, 7 * 1024 * 1024, "voice note", "audio/ogg");
+      if (vo) {
+        if (!/^audio\//.test(vo.mime)) throw new UserError("voice note must be audio (e.g. audio/ogg)");
+        const ext = /mp4|m4a|aac/.test(vo.mime) ? "m4a" : /ogg|opus/.test(vo.mime) ? "ogg" : /mpeg|mp3/.test(vo.mime) ? "mp3" : "webm";
+        const path = `${c.id}/${id}.${ext}`;
+        const { error } = await SB.storage.from("voice").upload(path, vo.bytes, { contentType: vo.mime, cacheControl: "31536000" });
+        if (error) throw error;
+        row.audio_path = path; row.dur = Math.round(num(a.voice_seconds, 0, 600, "voice_seconds", true) ?? 0);
+      }
+      row.body = (vo && transcript ? transcript : [text, !vo && transcript ? `🎤 ${transcript}` : ""].filter(Boolean).join("\n")).slice(0, 2000);
+      if (!row.body && !row.media_path && !row.audio_path) throw new UserError("the message has no text, photo or voice note");
+      const { error } = await SB.from("messages").insert(row);
+      if (error) {
+        if (error.code === "23505") return done("already in the app chat", { duplicate: true });
+        throw error;
+      }
+      return done(`copied into the app chat with ${c.name}`, { message_id: id });
+    }
+    case "get_outbox": {
+      const { data, error } = await SB.from("messages").select("id,client_id,body,audio_path,dur,media_path,media_kind,ref,created_at")
+        .eq("wa", "wait").is("deleted_at", null).gte("created_at", new Date(Date.now() - 3 * 864e5).toISOString()).order("created_at").limit(50);
+      if (error) throw error;
+      const cut = Date.now() - 10 * 60e3;
+      const rows = (data || []).filter((m: any) => a?.include_recent || m.audio_path || m.media_path || Date.parse(m.created_at) < cut);
+      if (!rows.length) return { messages: [], note: "nothing waiting" };
+      const cs = new Map((await allClients()).map((c) => [c.id, c]));
+      const sign = async (bucket: string, path: string) => (await SB.storage.from(bucket).createSignedUrl(path, 3600)).data?.signedUrl || null;
+      const out = [];
+      for (const m of rows as any[]) {
+        const c = cs.get(m.client_id);
+        if (!c) continue;
+        out.push({
+          id: m.id, client_id: c.id, client: c.name, whatsapp_group: c.wa_group, whatsapp_number: c.wa_phone,
+          post_text: msgText(m) ? `ערן: ${msgText(m)}` : m.audio_path ? "ערן שלח הודעה קולית 🎤" : m.media_kind === "video" ? "ערן שלח סרטון 🎥" : "ערן שלח תמונה 📷",
+          photo_url: m.media_kind === "image" ? await sign("chat", m.media_path) : null,
+          video_url: m.media_kind === "video" ? await sign("chat", m.media_path) : null,
+          voice_url: m.audio_path ? await sign("voice", m.audio_path) : null,
+          voice_seconds: m.audio_path ? m.dur : null,
+          written_at: m.created_at,
+        });
+      }
+      return { messages: out, note: "Post each in its WhatsApp group (match whatsapp_group), in order, then call mark_posted with the ids. Links work for 1 hour." };
+    }
+    case "mark_posted": {
+      if (!Array.isArray(a.ids) || !a.ids.length || a.ids.length > 50) throw new UserError("ids must be a list of 1 to 50 ids");
+      const ids = a.ids.map(String).filter((x: string) => /^[0-9a-f-]{36}$/.test(x));
+      if (!ids.length) throw new UserError("no valid ids");
+      const { data, error } = await SB.from("messages").update({ wa: "muse", wa_at: new Date().toISOString() }).in("id", ids).eq("wa", "wait").select("id");
+      if (error) throw error;
+      return done(`marked ${data?.length || 0} as posted`, { marked: (data || []).map((r: any) => r.id) });
+    }
     case "undo_log": {
       const id = str(a.log_id, 60, "log_id")!;
       if (!/^[0-9a-f-]{36}$/.test(id)) throw new UserError("log_id is not valid");
@@ -395,7 +539,7 @@ async function callTool(name: string, a: any) {
 }
 
 // ---------- MCP over HTTP ----------
-async function handle(msg: any) {
+async function handle(msg: any, trainer: string) {
   const { id, method, params } = msg || {};
   const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
   const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
@@ -409,7 +553,7 @@ async function handle(msg: any) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
         instructions:
-          "This connects to Eran Peleg's coaching app. Log clients' WhatsApp updates with the log_* tools: weights, meals (with photo), workouts, water and notes. Pass the client id from list_clients when you can. Always pass source_ref (message id or group+time) so nothing is logged twice. Flag pain, injury or medical issues with add_note needs_attention=true. Use confidence='low' on meals you are unsure about. Never guess a client: if unsure, ask Eran. Reply to Eran in Hebrew.",
+          "This connects to Eran Peleg's coaching app. Log clients' WhatsApp updates with the log_* tools: weights, meals (with photo), workouts, water and notes. Pass the client id from list_clients when you can. Always pass source_ref (message id or group+time) so nothing is logged twice. Flag pain, injury or medical issues with add_note needs_attention=true. Use confidence='low' on meals you are unsure about. Never guess a client: if unsure, ask Eran. Reply to Eran in Hebrew. Chat bridge: copy every message the client writes in their group into the app with relay_message (from='client'), and every message Eran writes in the group (from='eran'); never your own messages. After handling any group message, and on the hourly scheduled task, call get_outbox, post each waiting message in its group as yourself (post_text, plus its photo or voice note), then mark_posted.",
       });
     }
     case "ping":
@@ -420,7 +564,7 @@ async function handle(msg: any) {
       const name = params?.name, args = params?.arguments || {};
       if (!TOOLS.some((t) => t.name === name)) return fail(-32602, `unknown tool ${name}`);
       try {
-        const out = await callTool(name, args);
+        const out = await callTool(name, args, trainer);
         return reply({ content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: Array.isArray(out) ? { items: out } : out, isError: false });
       } catch (e) {
         const user = e instanceof UserError;
@@ -447,9 +591,9 @@ Deno.serve(async (req) => {
   let body: any;
   try { body = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400); }
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map(handle))).filter(Boolean);
+    const out = (await Promise.all(body.map((m: any) => handle(m, trainer)))).filter(Boolean);
     return out.length ? json(out) : new Response(null, { status: 202 });
   }
-  const out = await handle(body);
+  const out = await handle(body, trainer);
   return out ? json(out) : new Response(null, { status: 202 });
 });

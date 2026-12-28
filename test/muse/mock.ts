@@ -16,6 +16,8 @@ class Q {
   select() { if (this.op !== "select") this.ret = true; return this; }
   eq(k: string, v: any) { this.f.push((r) => r[k] === v); return this; }
   neq(k: string, v: any) { this.f.push((r) => r[k] !== v); return this; }
+  in(k: string, v: any[]) { this.f.push((r) => v.includes(r[k])); return this; }
+  is(k: string, v: any) { this.f.push((r) => (r[k] ?? null) === v); return this; }
   gte(k: string, v: any) { this.f.push((r) => String(r[k]) >= String(v)); return this; }
   lte(k: string, v: any) { this.f.push((r) => String(r[k]) <= String(v)); return this; }
   lt(k: string, v: any) { this.f.push((r) => String(r[k]) < String(v)); return this; }
@@ -31,6 +33,8 @@ class Q {
       const rows = (Array.isArray(this.vals) ? this.vals : [this.vals]).map((v: any) => ({ ...(defaults[this.t]?.() || {}), ...v }));
       for (const r of rows) {
         if (this.t === "ext_logs" && r.source_ref && T.some((x) => x.source === r.source && x.source_ref === r.source_ref)) return { data: null, error: { code: "23505", message: "dup" } };
+        if (this.t === "messages" && r.wa_ref && T.some((x) => x.wa_ref === r.wa_ref)) return { data: null, error: { code: "23505", message: "dup" } };
+        if (this.t === "messages") r.created_at = r.created_at || new Date().toISOString();
         if (this.t === "checkins" && T.some((x) => x.client_id === r.client_id && x.day === r.day)) return { data: null, error: { code: "23505", message: "dup" } };
         if (this.t === "checkins" && (r.weight < 20 || r.weight > 400)) return { data: null, error: { code: "23514", message: "check" } };
         T.push(r);
@@ -62,7 +66,7 @@ export function createClient() {
       }
       return { data: { id: l.id, status: "undone" }, error: null };
     },
-    storage: { from: (b: string) => ({ upload: async (p: string, bytes: Uint8Array) => { (D.files = D.files || []).push({ b, p, n: bytes.length }); return { error: null }; } }) },
+    storage: { from: (b: string) => ({ upload: async (p: string, bytes: Uint8Array) => { (D.files = D.files || []).push({ b, p, n: bytes.length }); return { error: null }; }, createSignedUrl: async (p: string) => ({ data: { signedUrl: `https://signed/${b}/${p}` } }) }) },
   };
 }
 // a debug endpoint to read the in-memory data in tests

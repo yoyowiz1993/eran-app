@@ -662,3 +662,11 @@ body:not(.inchat) main .card.alert{border-color:var(--ac)}
 .keynew{border-color:var(--yl)!important;margin:12px 0}.keynew input{margin:6px 0}
 .waf fieldset.q{margin:10px 0}
 .hd.tch{flex-wrap:wrap;row-gap:10px}.hd.tch h2{flex:1 0 100%}.hd.tch>.row{flex:1;justify-content:flex-start}.hd.tch>.row .btn{flex:1}
+
+/* WhatsApp clients in chat */
+.wastrip{display:flex;align-items:center;gap:8px;margin:0 -16px;padding:7px 16px;background:#25d36614;border-bottom:1px solid #25d36633;font-size:12.5px;line-height:1.35}
+.wastrip .lnk{white-space:nowrap}
+.was{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;vertical-align:-1px}
+.was.wt{opacity:.75}.was.ok{color:var(--wa-acc,#53bdeb)}.was.in{color:#25d366;opacity:.85}
+.was .tk{width:auto}
+.bub.wa>p .tsp{width:128px}.bub.them.wa>p .tsp{width:96px}
