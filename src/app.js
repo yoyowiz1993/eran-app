@@ -1329,11 +1329,14 @@ function eaten(c){const t={kcal:0,p:0,c:0,f:0,n:0};c.nutrition.forEach(m=>{const
   else{const l=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];if(l)v=l.picks._m||picksMac(m,l.picks)}
   if(v){t.n++;MK.forEach(q=>t[q]+=v[q])}});flogsOn(c.id).forEach(x=>MK.forEach(q=>t[q]+=x[q]));extMeals(c.id).forEach(x=>{t.n++;MK.forEach(q=>t[q]+=+x.data[q==='kcal'?'kcal':q]||0)});MK.forEach(q=>t[q]=Math.round(t[q]));return t}
 const flogsOn=(cid,d=today())=>(S.flogs||[]).filter(x=>x.cid===cid&&x.date===d).sort((a,b)=>a.t-b.t);
+// walking burn on top of the resting burn (which is counted separately for the whole day):
+// step length ≈ 41.4% of height, net cost of walking ≈ 0.5 kcal per kg per km
+const stepKcal=(n,w,h)=>Math.round(0.5*w*(n*0.00414*((+h>=120&&+h<=230)?+h:170)/1000));
 // full-day estimate: resting burn for the whole day + steps + activities + app workouts of that day
 function burned(c,d=today()){
  const w=curW(c),bmr=calcTargets({...c.q,weight:w}).bmr;
  const a=actDay(c.id,d)||{steps:0,items:[]},h=hDay(c.id,d),stepN=stepsOn(c.id,d);
- const rest=Math.round(bmr),steps=Math.round(stepN*w*0.00057);
+ const rest=Math.round(bmr),steps=stepKcal(stepN,w,c.q&&c.q.height);
  const items=a.items.map((x,i)=>({...x,i,kcal:Math.round(Math.max(0,(ACTS[x.k]||['',4])[1]-1)*w*x.min/60)}));
  const wk=S.wlogs.filter(l=>l.cid===c.id&&today(l.end)===d).map(l=>{const min=Math.min(150,Math.max(1,Math.round((l.end-l.start)/60000)));return {name:l.planName,min,kcal:Math.round(4*w*min/60)}});
  const act=items.reduce((s,x)=>s+x.kcal,0)+wk.reduce((s,x)=>s+x.kcal,0);
