@@ -41,6 +41,7 @@ const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.
 const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false,barcode:r.barcode||''});
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||'',photos:Array.isArray(r.photo_paths)&&r.photo_paths.length?r.photo_paths:r.photo_path?[r.photo_path]:[]});
+const mapH=r=>({cid:r.client_id,date:r.day,steps:r.steps,active:r.active_kcal,ex:r.exercise_min,sleep:r.sleep_min,at:Date.parse(r.synced_at)||0});
 const mapA=r=>({cid:r.client_id,date:r.day,steps:+r.steps||0,water:+r.water_ml||0,items:Array.isArray(r.items)?r.items:[]});
 const mapMsg=r=>({id:r.id,cid:r.client_id,from:r.sender,body:r.body||'',audio:r.audio_path||'',dur:+r.dur||0,t:ts(r.created_at),read:!!r.read_at,media:r.media_path||'',mk:r.media_kind||'',rep:r.reply_to||null,ref:r.ref&&typeof r.ref==='object'?r.ref:null,re:r.reactions&&typeof r.reactions==='object'?r.reactions:{},played:!!r.played_at,ed:!!r.edited_at,del:!!r.deleted_at,wa:r.wa||''});
 const mapP=r=>({id:r.id,barcode:r.barcode||'',name:r.name,brand:r.brand||'',kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,sg:+r.serving_g||0,sn:r.serving_name||'',src:r.source,by:r.created_by,img:r.image_url||''});
@@ -59,11 +60,11 @@ async function loadBanks(){
  S.pool=must(ex).map(mapEx);S.foods=must(fd).map(mapFood);const c=must(st);if(c)S.cfg=c.cfg;
 }
 async function loadActivity(){
- const [c,w,m,k,a,ms,pf,pr,fl,pd]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000)]);
+ const [c,w,m,k,a,ms,pf,pr,fl,pd,hd,hk]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000),SB.from('health_days').select('*').gte('day',dayStr(Date.now(),-60)).order('day'),SB.from('health_keys').select('client_id,prefix,created_at,last_used_at')]);
  const fresh=must(c).map(mapClient);
  // keep the trainer's own unsynced edits: replace only clients we don't hold yet, or when nothing is pending
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
- S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
+ S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);if(!hd.error)S.health=(hd.data||[]).map(mapH);if(!hk.error)S.hkeys=hk.data||[];S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
   const since=dayStr(Date.now(),-60);
   const [n,i,x,ak]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at'),SB.from('ext_logs').select('*').gte('day',since).order('created_at').limit(3000),SB.from('api_keys').select('id,name,prefix,created_at,last_used_at,revoked_at').order('created_at')]);
@@ -72,7 +73,7 @@ async function loadActivity(){
 }
 
 /* ---------- trainer: save changes by comparing with the last saved copy ---------- */
-let SNAP=null,syncT=null,syncing=false,again=false;
+let hT=null,SNAP=null,syncT=null,syncing=false,again=false;
 const keyed=()=>({
  cl:Object.fromEntries(S.clients.map(c=>[c.id,JSON.stringify(clientRow(c))])),
  ex:Object.fromEntries(S.pool.filter(e=>e.name).map(e=>[e.id,JSON.stringify(exRow(e))])),
@@ -562,7 +563,7 @@ function tToday(c){
  return `${extTodayCard(c)}${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${waterCard(c,true)}${goalsCard(c,wk,wk.filter(d=>d.w).length)}
  <div class="card"><h3>פעילות היום</h3>${b.stepN?`<div class="ln"><span>${nf(b.stepN)} צעדים</span><span class="num">≈ ${nf(b.steps)}</span></div>`:'<p class="mut" style="margin:4px 0 0">לא הוזנו צעדים היום.</p>'}
  ${b.wk.map(x=>`<div class="ln"><span>${esc(x.name)} · ${x.min} דק׳ <span class="mut">(מהאפליקציה)</span></span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}
- ${b.items.map(x=>`<div class="ln"><span>${esc((ACTS[x.k]||['פעילות'])[0])} · ${x.min} דק׳</span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}</div>
+ ${b.items.map(x=>`<div class="ln"><span>${esc((ACTS[x.k]||['פעילות'])[0])} · ${x.min} דק׳</span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}</div>${healthCard(c)}
  <p class="tiny">הנתונים לפי מה שהמתאמן שלח. ארוחות שסומנו ועוד לא נשלחו מופיעות רק אצלו.</p>`;
 }
 function tClients(){
@@ -933,7 +934,7 @@ function cHome(c){
  const np=nextPlan(c),dm=c.nutrition.filter(m=>S.mlogs.some(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()));
  const ks=cks(c.id),lk=ks[ks.length-1],due=!lk||daysSince(lk.date)>=7,wk=weekDays(c),wc=wk.filter(d=>d.w).length;
  const tg=c.targets,e=eaten(c),b=burned(c),bal=b.total-e.kcal,wd=tg&&tg.tdee?weekDef(c):null;
- const w=waterOn(c),wg=waterGoal(c),st=(actDay(c.id)||{}).steps||0,sg=10000;
+ const w=waterOn(c),wg=waterGoal(c),st=stepsOn(c.id),sg=10000;
  const trainedToday=S.wlogs.some(l=>l.cid===c.id&&today(l.end)===today());
  const pct=(v,t)=>t?Math.min(100,Math.round(100*v/t)):0;
  const date=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'});
@@ -966,7 +967,7 @@ function cHome(c){
   <button class="sk-stat" data-a="tab" data-t="progress"><b class="num"><bdi dir="ltr">${wDiff==null?esc(String(lk?lk.w:(c.q.weight||'–'))):(wDiff>0?'+':wDiff<0?'−':'')+Math.abs(wDiff)}</bdi></b><span>${wDiff==null?'ק״ג משקל נוכחי':'ק״ג מההתחלה'}</span></button>
  </section>
  ${goalsCard(c,wk,wc)}
- <div id="sk-water">${waterCard(c)}</div><div id="sk-act">${actCard(c)}</div>`;
+ <div id="sk-water">${waterCard(c)}</div><div id="sk-act">${actCard(c)}</div>${healthCard(c)}`;
 }
 /* ---- motivation: goals, streaks, weekly summary, personal records ---- */
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
@@ -998,7 +999,7 @@ function periodStats(c,from,days){
  const vol=Math.round(wl.reduce((a,l)=>a+l.entries.reduce((b,e)=>b+e.sets.reduce((x,s)=>x+(+s.w||0)*(+s.r||0),0),0),0));
  const byDay={};S.mlogs.filter(l=>l.cid===c.id&&set.has(l.date)).forEach(l=>{const m=c.nutrition.find(x=>x.id===l.meal),v=l.picks._m||(m&&picksMac(m,l.picks));if(!v)return;const d=byDay[l.date]||(byDay[l.date]={kcal:0,p:0});d.kcal+=v.kcal;d.p+=v.p});
  const md=Object.values(byDay),avg=k=>md.length?Math.round(md.reduce((a,d)=>a+d[k],0)/md.length):null;
- const st=S.acts.filter(a=>a.cid===c.id&&set.has(a.date)&&a.steps),steps=st.length?Math.round(st.reduce((a,x)=>a+x.steps,0)/st.length):null;
+ const st=[...set].map(d=>stepsOn(c.id,d)).filter(Boolean),steps=st.length?Math.round(st.reduce((a,x)=>a+x,0)/st.length):null;
  const ks=cks(c.id).filter(k=>set.has(k.date));
  return {wo:wl.length,vol,kcal:avg('kcal'),p:avg('p'),mealDays:md.length,steps,w:ks.length?+ks[ks.length-1].w:null};
 }
@@ -1297,6 +1298,13 @@ const ACTS={walk:['הליכה מהירה',4.3],run:['ריצה',9],bike:['רכי�
 const MK=['kcal','p','c','f'];
 const curW=c=>{const ks=cks(c.id);return +(ks.length?ks[ks.length-1].w:c.q.weight)||70};
 const actDay=(cid,d=today())=>S.acts.find(a=>a.cid===cid&&a.date===d);
+/* ---- Apple Health (synced by an iPhone Shortcut) ---- */
+const hDay=(cid,d=today())=>(S.health||[]).find(h=>h.cid===cid&&h.date===d);
+const hKey=cid=>(S.hkeys||[]).find(k=>k.client_id===cid);
+const stepsOn=(cid,d=today())=>Math.max((actDay(cid,d)||{}).steps||0,(hDay(cid,d)||{}).steps||0);
+const HEALTH_SHORTCUT='';// iCloud link of the shared Shortcut
+const hmin=m=>m==null?'–':`${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,'0')}`;
+const agoT=t=>{const m=Math.round((Date.now()-t)/60000);return m<2?'עכשיו':m<60?`לפני ${m} דק׳`:m<1440?`לפני ${Math.round(m/60)} שע׳`:`לפני ${Math.round(m/1440)} ימים`};
 // water: default goal 35 ml per kg, rounded to a glass (250 ml), 1.5–4.5 L; Eran can override per client
 const waterAuto=c=>Math.min(4500,Math.max(1500,Math.round(curW(c)*35/250)*250));
 const waterGoal=c=>c.waterGoal||waterAuto(c);
@@ -1324,12 +1332,14 @@ const flogsOn=(cid,d=today())=>(S.flogs||[]).filter(x=>x.cid===cid&&x.date===d).
 // full-day estimate: resting burn for the whole day + steps + activities + app workouts of that day
 function burned(c,d=today()){
  const w=curW(c),bmr=calcTargets({...c.q,weight:w}).bmr;
- const a=actDay(c.id,d)||{steps:0,items:[]};
- const rest=Math.round(bmr),steps=Math.round(a.steps*w*0.00057);
+ const a=actDay(c.id,d)||{steps:0,items:[]},h=hDay(c.id,d),stepN=stepsOn(c.id,d);
+ const rest=Math.round(bmr),steps=Math.round(stepN*w*0.00057);
  const items=a.items.map((x,i)=>({...x,i,kcal:Math.round(Math.max(0,(ACTS[x.k]||['',4])[1]-1)*w*x.min/60)}));
  const wk=S.wlogs.filter(l=>l.cid===c.id&&today(l.end)===d).map(l=>{const min=Math.min(150,Math.max(1,Math.round((l.end-l.start)/60000)));return {name:l.planName,min,kcal:Math.round(4*w*min/60)}});
  const act=items.reduce((s,x)=>s+x.kcal,0)+wk.reduce((s,x)=>s+x.kcal,0);
- return {rest,steps,stepN:a.steps,items,wk,act,total:rest+steps+act};
+ // Apple Health active energy already holds walking (and workouts measured by a watch): use it instead of our estimate when it's higher, never on top of it
+ if(h&&h.active&&h.active>steps+act)return {rest,steps,stepN,items,wk,act,apple:h.active,total:rest+h.active};
+ return {rest,steps,stepN,items,wk,act,total:rest+steps+act};
 }
 const nf=n=>Math.round(n).toLocaleString('he-IL');
 function dayCard(c){
@@ -1340,7 +1350,7 @@ function dayCard(c){
  <div class="dfc ${bal>0?'sur':'def'}"><span class="mut">${bal>0?'עודף קלורי':'גירעון קלורי'} היום</span><b class="num">${nf(Math.abs(bal))}</b><small class="mut">${goalDef>0?`יעד גירעון: ${nf(goalDef)}`:goalDef<0?`יעד עודף: ${nf(-goalDef)}`:'יעד: איזון'}</small></div></div>
  ${tg?`<span class="meter"><i style="width:${Math.min(100,100*e.kcal/tg.kcal)}%"></i></span><p class="mut" style="margin:6px 0 10px">${e.kcal>tg.kcal?`${nf(e.kcal-tg.kcal)} קק״ל מעל היעד`:`נשארו ${nf(tg.kcal-e.kcal)} קק״ל ליעד`} · ${e.n} מתוך ${c.nutrition.length} ארוחות</p>`:''}
  ${bar('protein','חלבון',e.p,tg&&tg.p)}${bar('carb','פחמימה',e.c,tg&&tg.c)}${bar('fat','שומן',e.f,tg&&tg.fat)}
- <p class="mut brk">שריפה היום: חילוף חומרים במנוחה ${nf(b.rest)} + צעדים ${nf(b.steps)} + פעילות ואימונים ${nf(b.act)}<br>הגירעון = השריפה הצפויה להיום פחות מה שאכלת עד עכשיו. הוא יקטן עם כל ארוחה, ויגדל עם צעדים ופעילות.</p></div>`;
+ <p class="mut brk">${b.apple?`שריפה היום: חילוף חומרים במנוחה ${nf(b.rest)} + פעילות לפי Apple Health ${nf(b.apple)}`:`שריפה היום: חילוף חומרים במנוחה ${nf(b.rest)} + צעדים ${nf(b.steps)} + פעילות ואימונים ${nf(b.act)}`}<br>הגירעון = השריפה הצפויה להיום פחות מה שאכלת עד עכשיו. הוא יקטן עם כל ארוחה, ויגדל עם צעדים ופעילות.</p></div>`;
 }
 function eatenOn(c,d){
  if(d===today()){const e=eaten(c);return {kcal:e.kcal,n:e.n}}
@@ -1366,6 +1376,30 @@ function weekDefCard(c){
  <div class="wbars">${days.map(x=>{const dw=new Date(x.d+'T12:00').getDay();return `<div class="wb ${x.future?'fut':''} ${x.d===td?'td':''}"><span class="num tiny0">${x.def==null?'':(x.def<0?'+':'')+nf(Math.abs(x.def))}</span><i class="${x.def!=null&&x.def<0?'sur':''}" style="height:${x.def==null?0:Math.max(4,48*Math.abs(x.def)/mx)}px"></i><span>${nm[dw]}</span></div>`}).join('')}</div>
  ${logged.length&&tot>0?`<p class="mut tiny0" style="margin:8px 0 0">≈ ${(tot/7700).toFixed(2)} ק״ג שומן לפי ההערכה (7,700 קק״ל לק״ג).</p>`:''}
  <p class="tiny">נספרים רק ימים עם ארוחות מתועדות. ${days.some(x=>x.n===0&&!x.future)?'יום בלי תיעוד לא נכנס לחישוב.':''}</p></div>`;
+}
+function healthCard(c){
+ const k=hKey(c.id),h=hDay(c.id),days=[...Array(7)].map((_,i)=>dayStr(Date.now(),-6+i)).map(d=>({d,h:hDay(c.id,d)}));
+ if(!k&&!(S.health||[]).some(x=>x.cid===c.id))return '';
+ const last=(S.health||[]).filter(x=>x.cid===c.id).reduce((a,x)=>Math.max(a,x.at),0);
+ const tile=(v,l,u)=>`<div class="htile"><b class="num">${v}</b><span>${l}</span>${u?`<small>${u}</small>`:''}</div>`;
+ const mx=Math.max(1,...days.map(x=>(x.h&&x.h.steps)||0)),nm=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
+ return `<div class="card hcard"><div class="row"><h3 class="grow"><span class="hheart">♥</span> Apple Health</h3><span class="mut tiny0">${last?`סונכרן ${agoT(last)}`:'עוד לא סונכרן'}</span></div>
+ <div class="htiles">${tile(h&&h.steps!=null?nf(h.steps):'–','צעדים')}${tile(h&&h.active!=null?nf(h.active):'–','קק״ל פעילות')}${tile(h&&h.ex!=null?h.ex:'–','דק׳ אימון')}${tile(h&&h.sleep?hmin(h.sleep):'–','שינה','הלילה')}</div>
+ <div class="hbars">${days.map(x=>{const st=(x.h&&x.h.steps)||0,dw=new Date(x.d+'T12:00').getDay();return `<div class="hb${x.d===today()?' td':''}"><span class="num tiny0">${st?(st>=1000?(st/1000).toFixed(1)+'k':st):''}</span><i style="height:${st?Math.max(3,44*st/mx):0}px"></i><span>${nm[dw]}</span><small class="num">${x.h&&x.h.sleep?hmin(x.h.sleep):''}</small></div>`}).join('')}</div>
+ <p class="tiny">צעדים בכל יום, ומתחת: שעות שינה. ${ME.role==='client'?'הנתונים מגיעים מהאייפון שלך דרך קיצור הדרך.':'הנתונים מגיעים מהאייפון של המתאמן.'}</p></div>`;
+}
+function healthConnCard(c){
+ const k=hKey(c.id),nk=V.hkNew;
+ return `<div class="card"><h3><span class="hheart">♥</span> חיבור Apple Health</h3>
+ <p class="mut" style="margin:4px 0 10px">צעדים, קלוריות פעילות, דקות אימון ושינה, מהאייפון לאפליקציה, כל יום אוטומטית.</p>
+ ${k?`<p class="ok-line">✓ מחובר${k.last_used_at?` · סונכרן ${agoT(Date.parse(k.last_used_at))}`:' · ממתין לסנכרון ראשון'}</p>`:''}
+ ${nk?`<div class="keynew"><b>המפתח שלך (מוצג פעם אחת):</b><input readonly value="${esc(nk)}" dir="ltr"><button class="btn wide" data-a="copyTxt" data-t="${esc(nk)}">העתקת המפתח</button></div>`:''}
+ <ol class="steps hsteps">
+ <li>${k||nk?'יש לך מפתח.':`<button class="btn s" data-a="hkNew">יצירת מפתח</button>`} ${k&&!nk?'<button class="lnk small" data-a="hkNew">מפתח חדש</button>':''}</li>
+ <li>${HEALTH_SHORTCUT?`<a class="btn s g" href="${HEALTH_SHORTCUT}" target="_blank" rel="noopener">הוספת קיצור הדרך</a>`:'<span class="mut">קיצור הדרך יהיה זמין בקרוב.</span>'} כשהוא שואל, מדביקים את המפתח, ומאשרים גישה ל־Health.</li>
+ <li>באפליקציית קיצורים ← אוטומציה ← אוטומציה חדשה ← <b>אפליקציה</b> ← וואטסאפ ← "נפתחת" ← "הפעלה מיידית" ← בוחרים "מתחזקים · Apple Health".</li>
+ </ol>
+ <p class="tiny">כך הנתונים מתעדכנים בכל פעם שפותחים וואטסאפ. ב־iPhone אי אפשר לקרוא את Health כשהטלפון נעול, ולכן לא מתזמנים לשעת לילה.${k?' <button class="lnk small" data-a="hkOff">ניתוק</button>':''}</p></div>`;
 }
 function actCard(c){
  const b=burned(c);
@@ -1550,7 +1584,7 @@ function cMeals(c){
   <div class="mphotos">${d.photos.length?`<div class="mgrid">${d.photos.map((u,i)=>`<div class="mth"><img src="${esc(u)}" alt="תמונה ${i+1} של הארוחה"><button class="mx" data-a="rmPhoto" data-m="${m.id}" data-i="${i}" aria-label="הסרת תמונה ${i+1}">✕</button></div>`).join('')}${d.photos.length<MAXPH?`<label class="mth madd" aria-label="הוספת תמונה">${ic('camera',22)}<span>הוספה</span><input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`:''}</div><p class="tiny">${d.photos.length} מתוך ${MAXPH} תמונות</p>`:`<label class="btn g upl">${ic('camera',18)} צילום או העלאת תמונות של הארוחה<input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
   ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן על הארוחה</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}${extraCard(c)}`;
 }
-function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${remCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
+function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${remCard(c)}${healthConnCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
 
 /* modal */
 function modal(){
@@ -1804,6 +1838,8 @@ const A={
  openRef:d=>{const m=S.msgs.find(x=>x.id===d.id),r=m&&m.ref;if(!r)return;if(ME.role==='trainer'){go({cid:m.cid,ctab:r.k==='checkin'?'progress':'log'})}else go({tab:r.k==='checkin'?'progress':r.k==='meal'?'meals':'home'})},
  ask:d=>askEran(d.k,d.id),
  qrToggle:()=>{const t=document.getElementById('msgtxt');if(t)V.msgDraft=t.value;V.qrOpen=!V.qrOpen;render()},
+ hkNew:async()=>{const r=await SB.rpc('create_health_key');if(r.error)return toast('לא הצלחנו ליצור מפתח');V.hkNew=r.data;S.hkeys=(S.hkeys||[]).filter(k=>k.client_id!==ME.id).concat([{client_id:ME.id,prefix:String(r.data).slice(0,9),created_at:new Date().toISOString(),last_used_at:null}]);render()},
+ hkOff:async()=>{if(!confirm('לנתק את Apple Health? הנתונים שכבר נשמרו נשארים.'))return;const r=await SB.rpc('revoke_health_key');if(r.error)return toast('שגיאה');S.hkeys=(S.hkeys||[]).filter(k=>k.client_id!==ME.id);V.hkNew=null;render();toast('נותק')},
  waOpenT:()=>{try{localStorage.setItem('etp-waopen',waOpenOn()?'0':'1')}catch(e){}render()},
  waPlan:d=>{const c=cl(d.id);if(!c)return;if(!(c.approved&&c.plans.length))return toast('קודם מאשרים את התוכנית');V.cid=null;V.tab='chat';V.chat=c.id;V.chatN=CHAT_PAGE;V.medit=null;V.reply=null;V.pend=null;V.chatRef=null;postMsg(planText(c))},
  qrSend:d=>{const t=qrList()[+d.i];if(!t)return;V.qrOpen=false;postMsg(t)},
@@ -1994,6 +2030,7 @@ let xT=null;
 function subscribe(){
  if(chan)return;
  chan=SB.channel('live-'+ME.id);
+ chan.on('postgres_changes',{event:'*',schema:'public',table:'health_days'},p=>{const r=p.new;if(!r||!r.client_id)return;S.health=S.health||[];const h=mapH(r),i=S.health.findIndex(x=>x.cid===h.cid&&x.date===h.date);if(i<0)S.health.push(h);else S.health[i]=h;const k=hKey(h.cid);if(k)k.last_used_at=r.synced_at;clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},800)});
  if(ME.role==='trainer'){chan.on('postgres_changes',{event:'*',schema:'public',table:'ext_logs'},p=>{const r=p.new;if(!r||!r.id)return;S.ext=S.ext||[];const x=mapX(r),i=S.ext.findIndex(y=>y.id===x.id);if(i<0)S.ext.push(x);else S.ext[i]=x;clearTimeout(xT);xT=setTimeout(()=>refresh(),1200)})}
  if(ME.role==='trainer')chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{toast(p.new.text);buzz(20);refresh()});
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onMsg(p.new));
@@ -2011,7 +2048,7 @@ const IDB={db:null,open(){if(this.db)return this.db;this.db=new Promise((res,rej
  async get(k){try{const db=await this.open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(null)})}catch(e){return null}},
  async set(k,v){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})}catch(e){}},
  async del(k){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}}};
-const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr','ext'];
+const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr','ext','health','hkeys'];
 let cacheT=null;
 function cacheSave(){if(!ME)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const snap={v:1,at:Date.now(),ME,S:{}};CACHE_KEYS.forEach(k=>{if(S[k]!==undefined)snap.S[k]=k==='msgs'?S.msgs.filter(m=>!m.pending&&!m.failed):S[k]});snap.S.products=(S.products||[]).slice(-600);IDB.set('boot-'+ME.id,snap)},800)}
 function startView(code){

@@ -670,3 +670,16 @@ body:not(.inchat) main .card.alert{border-color:var(--ac)}
 .was.wt{opacity:.75}.was.ok{color:var(--wa-acc,#53bdeb)}.was.in{color:#25d366;opacity:.85}
 .was .tk{width:auto}
 .bub.wa>p .tsp{width:128px}.bub.them.wa>p .tsp{width:96px}
+
+/* Apple Health */
+.hheart{color:#ff375f}
+.htiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
+.htile{background:var(--card2);border-radius:12px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;gap:1px}
+.htile b{font-size:18px;line-height:1.1}.htile span{font-size:11.5px;opacity:.75}.htile small{font-size:10px;opacity:.55}
+.hbars{display:flex;gap:4px;align-items:flex-end;height:88px}
+.hb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:11px}
+.hb i{display:block;width:70%;max-width:26px;background:#ff375f;border-radius:5px 5px 2px 2px;opacity:.75}
+.hb.td i{opacity:1}.hb.td>span:not(.num){font-weight:800}
+.hb small{font-size:9.5px;opacity:.6;min-height:12px}
+.ok-line{color:var(--ok);font-weight:700;margin:0 0 8px}
+.hsteps li{margin-bottom:8px;line-height:1.5}

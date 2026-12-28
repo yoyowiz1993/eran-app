@@ -42,6 +42,9 @@ export const SB={
  from:t=>new Q(t),
  rpc:async(fn,a)=>{
   D.ext_logs=D.ext_logs||[];D.api_keys=D.api_keys||[];
+  D.health_keys=D.health_keys||[];D.health_days=D.health_days||[];
+  if(fn==='create_health_key'){const k='hk_'+[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');D.health_keys=D.health_keys.filter(x=>x.client_id!==D.session);D.health_keys.push({client_id:D.session,prefix:k.slice(0,9),created_at:now(),last_used_at:null});save();return {data:k,error:null}}
+  if(fn==='revoke_health_key'){D.health_keys=D.health_keys.filter(x=>x.client_id!==D.session);save();return {data:null,error:null}}
   if(fn==='create_api_key'){const k='mtz_'+[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');const r={id:uuid(),trainer_id:D.session,name:a.p_name||'Muse',prefix:k.slice(0,10),key_hash:'h',created_at:now(),last_used_at:null,revoked_at:null};D.api_keys.push(r);save();return {data:{id:r.id,key:k,prefix:r.prefix},error:null}}
   if(fn==='revoke_api_key'){const k=D.api_keys.find(x=>x.id===a.p_id);if(k)k.revoked_at=now();save();return {data:null,error:null}}
   if(fn==='ext_log_approve'){const x=D.ext_logs.find(y=>y.id===a.p_id);if(x&&x.status==='review')x.status='ok';save();return {data:null,error:null}}
