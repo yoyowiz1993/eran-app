@@ -13,6 +13,9 @@ class Q{
  order(c,o){this.ord=[c,o&&o.ascending===false];return this}
  limit(n){this.lim=n;return this}
  eq(c,v){this.f.push(r=>r[c]===v);return this}
+ gte(c,v){this.f.push(r=>String(r[c])>=String(v));return this}
+ lte(c,v){this.f.push(r=>String(r[c])<=String(v));return this}
+ neq(c,v){this.f.push(r=>r[c]!==v);return this}
  or(expr){const parts=expr.split(',').map(x=>{const [c,op,...v]=x.split('.');return {c,op,v:v.join('.')}});this.f.push(r=>parts.some(({c,op,v})=>op==='ilike'?String(r[c]||'').toLowerCase().includes(v.replace(/%/g,'').toLowerCase()):String(r[c])===v));return this}
  in(c,vs){this.f.push(r=>vs.includes(r[c]));return this}
  single(){this.one='single';return this}
@@ -35,8 +38,15 @@ class Q{
 const listeners=[];
 const sess=()=>D.session?{user:{id:D.session,email:D.users.find(u=>u.id===D.session).email}}:null;
 export const SB={
+ functions:{invoke:async(name,{body})=>{if(name!=='wa-client')return {error:{message:'no fn'}};const q=body.questionnaire||{};if(!q.name)return {error:{context:{json:async()=>({error:'name is required'})}}};let ph=String(body.phone||'').replace(/[^0-9+]/g,'');if(ph&&!ph.startsWith('+'))ph='+972'+ph.replace(/^0/,'');if(ph&&D.clients.some(c=>c.wa_phone===ph))return {data:null,error:{context:{json:async()=>({error:'the number already belongs to x'})}}};const id=uuid();D.users.push({id,email:'wa-'+id+'@whatsapp-client.invalid',password:null});D.profiles.push({id,role:'client',name:q.name});D.clients.push({id,name:q.name,questionnaire:q,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now(),wa_phone:ph||null,wa_group:body.group||null,wa_only:true});D.notifications.push(withDefaults('notifications',{client_id:id,type:'draft',ref:id,text:q.name+' · מתאמן וואטסאפ חדש'}));save();return {data:{id},error:null}}},
  from:t=>new Q(t),
  rpc:async(fn,a)=>{
+  D.ext_logs=D.ext_logs||[];D.api_keys=D.api_keys||[];
+  if(fn==='create_api_key'){const k='mtz_'+[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');const r={id:uuid(),trainer_id:D.session,name:a.p_name||'Muse',prefix:k.slice(0,10),key_hash:'h',created_at:now(),last_used_at:null,revoked_at:null};D.api_keys.push(r);save();return {data:{id:r.id,key:k,prefix:r.prefix},error:null}}
+  if(fn==='revoke_api_key'){const k=D.api_keys.find(x=>x.id===a.p_id);if(k)k.revoked_at=now();save();return {data:null,error:null}}
+  if(fn==='ext_log_approve'){const x=D.ext_logs.find(y=>y.id===a.p_id);if(x&&x.status==='review')x.status='ok';save();return {data:null,error:null}}
+  if(fn==='ext_log_undo'){const x=D.ext_logs.find(y=>y.id===a.p_id);if(!x)return {error:{message:'not found'}};if(x.link&&x.link.table==='checkins'){const c=D.checkins.find(k=>k.id===x.link.id);if(c){if(x.link.prev)c.weight=x.link.prev.weight;else D.checkins=D.checkins.filter(k=>k!==c)}}if(x.link&&x.link.table==='workout_logs')D.workout_logs=D.workout_logs.filter(w=>w.id!==x.link.id);if(x.link&&x.link.table==='activity_days'){const d=(D.activity_days||[]).find(r=>r.client_id===x.client_id&&r.day===x.day);if(d)d.water_ml=Math.max(0,d.water_ml-(x.data.ml||0))}x.status='undone';save();return {data:{id:x.id,status:'undone'},error:null}}
+  if(fn==='set_client_wa'){let ph=String(a.p_phone||'').replace(/[^0-9+]/g,'');if(ph&&!ph.startsWith('+'))ph='+972'+ph.replace(/^0/,'');if(ph&&D.clients.some(c=>c.wa_phone===ph&&c.id!==a.p_client))return {error:{message:'duplicate key value violates unique constraint'}};const c=D.clients.find(x=>x.id===a.p_client);if(c){c.wa_phone=ph||null;c.wa_group=(a.p_group||'').trim()||null}save();return {data:null,error:null}}
   if(fn==='invite_info'){const i=D.invites.find(x=>x.code===a.p_code);return {data:i?[{name:i.name,valid:!i.used_by}]:[],error:null}}
   if(fn==='redeem_invite'){const i=D.invites.find(x=>x.code===a.p_code);if(!i||i.used_by)return {error:{message:'invalid invite'}};const name=a.p_questionnaire.name||'מתאמן';i.used_by=D.session;D.profiles.find(p=>p.id===D.session).name=name;
    D.clients.push({id:D.session,name,questionnaire:a.p_questionnaire,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now()});
@@ -74,3 +84,4 @@ export const SB={
 };
 // test helper: seed the trainer and banks
 window.__mockSeed=(ex,fd)=>{if(D.users.length)return;const id=uuid();D.users.push({id,email:'eran@test.co',password:'eran12345'});D.profiles.push({id,role:'trainer',name:'ערן פלג'});D.exercises=ex.map(e=>withDefaults('exercises',e));D.foods=fd.map(f=>withDefaults('foods',f));save()};
+export const SB_URL='https://mock.supabase.co';

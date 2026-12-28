@@ -1,4 +1,4 @@
-import { SB } from './supabase.js';
+import { SB, SB_URL } from './supabase.js';
 {
 const CATS=[['carb','פחמימה'],['protein','חלבון'],['fat','שומן']];
 const pickLim=(m,k)=>{const n=Math.round(+((m.pick||{})[k])||0),L=(m.cats[k]||[]).length;return n>0?(L?Math.min(n,L):n):0};
@@ -35,7 +35,8 @@ const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
 
 /* ---------- database mapping ---------- */
 const ts=v=>v?Date.parse(v):null;
-const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,waterGoal:+r.water_goal||0,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval});
+const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,waterGoal:+r.water_goal||0,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval,waPhone:r.wa_phone||'',waGroup:r.wa_group||'',waOnly:!!r.wa_only});
+const mapX=r=>({id:r.id,cid:r.client_id,kind:r.kind,day:r.day,data:r.data||{},status:r.status,t:ts(r.created_at),link:r.link||null,src:r.source});
 const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec,core:r.core!==false});
 const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false,barcode:r.barcode||''});
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
@@ -64,8 +65,9 @@ async function loadActivity(){
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
  S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
-  const [n,i]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at')]);
-  S.notifs=must(n).map(mapN);S.invites=must(i).map(mapI);
+  const since=dayStr(Date.now(),-60);
+  const [n,i,x,ak]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at'),SB.from('ext_logs').select('*').gte('day',since).order('created_at').limit(3000),SB.from('api_keys').select('id,name,prefix,created_at,last_used_at,revoked_at').order('created_at')]);
+  S.notifs=must(n).map(mapN);S.invites=must(i).map(mapI);if(!x.error)S.ext=(x.data||[]).map(mapX);if(!ak.error)S.keys=ak.data||[];
  }
 }
 
@@ -253,7 +255,8 @@ function field(f,val){
  else inp=`<input name="${f.k}" type="${f.t}" value="${v}"${f.t==='number'?' inputmode="decimal"':''}${f.t==='tel'?' class="ltr"':''}${req}>`;
  return `<label>${f.l}${f.opt?' <span class="mut">(לא חובה)</span>':''}${inp}</label>`;
 }
-function profileBlock(c){
+function profileBlock(c){return waCard(c)+profileBody(c)}
+function profileBody(c){
  const q=c.q,lk=cks(c.id).pop(),wt=lk?lk.w:q.weight,b=q.height&&wt?(wt/((q.height/100)**2)).toFixed(1):'–';
  return `<div class="stats"><div><b>${esc(q.age||'–')}</b>גיל</div><div><b>${esc(q.height||'–')}</b>ס״מ</div><div><b>${esc(wt||'–')}</b>ק״ג${lk?' (עדכני)':''}</div><div><b>${b}</b>BMI</div></div>
  ${QS.map(s=>{const r=s.f.filter(f=>!['name','age','height','weight'].includes(f.k)&&q[f.k]);return r.length?`<div class="card"><h3>${s.t}</h3><dl>${r.map(f=>`<dt>${f.l}</dt><dd>${esc(q[f.k])}</dd>`).join('')}</dl></div>`:''}).join('')}`;
@@ -544,7 +547,7 @@ function glance(c){
  return g;
 }
 function glanceRow(c,g){
- const head=`${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b>${c.draft?'<span class="pend">ממתין לאישור</span>':''}`;
+ const head=`${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b>${c.waOnly?'<span class="wab">וואטסאפ</span>':''}${c.draft?'<span class="pend">ממתין לאישור</span>':''}`;
  if(!g.active)return `<button class="card row" data-a="openClient" data-id="${c.id}">${head}<span class="mut" style="display:block">${esc(c.q.goal||'')} · ${c.draft?'תוכנית אוטומטית מחכה לאישור שלך':'עדיין אין תוכנית מאושרת'}</span></span>${g.u?`<i class="badge">${g.u}</i>`:''}</button>`;
  const wd=g.wd,pct=wd.wGoal>0?Math.max(0,Math.min(100,100*wd.tot/wd.wGoal)):0;
  const chip=(t,cls='')=>`<span class="gc ${cls}">${t}</span>`;
@@ -556,7 +559,7 @@ function glanceRow(c,g){
 function tToday(c){
  if(!(c.approved&&c.plans.length))return '<p class="empty">התוכנית של המתאמן עדיין לא אושרה.</p>';
  const b=burned(c),wk=weekDays(c);
- return `${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${waterCard(c,true)}${goalsCard(c,wk,wk.filter(d=>d.w).length)}
+ return `${extTodayCard(c)}${c.nutrition.length||c.targets?dayCard(c)+weekDefCard(c):''}${waterCard(c,true)}${goalsCard(c,wk,wk.filter(d=>d.w).length)}
  <div class="card"><h3>פעילות היום</h3>${b.stepN?`<div class="ln"><span>${nf(b.stepN)} צעדים</span><span class="num">≈ ${nf(b.steps)}</span></div>`:'<p class="mut" style="margin:4px 0 0">לא הוזנו צעדים היום.</p>'}
  ${b.wk.map(x=>`<div class="ln"><span>${esc(x.name)} · ${x.min} דק׳ <span class="mut">(מהאפליקציה)</span></span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}
  ${b.items.map(x=>`<div class="ln"><span>${esc((ACTS[x.k]||['פעילות'])[0])} · ${x.min} דק׳</span><span class="num">≈ ${nf(x.kcal)}</span></div>`).join('')}</div>
@@ -565,7 +568,9 @@ function tToday(c){
 function tClients(){
  const pend=S.invites.filter(i=>!i.used);
  const pd=S.clients.filter(c=>c.draft);
- return `${pushCard(false)}<div class="hd"><h2>המתאמנים שלי</h2><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></div>
+ return `${pushCard(false)}<div class="hd tch"><h2>המתאמנים שלי</h2><span class="row" style="gap:6px"><button class="btn s g" data-a="waNew">+ מוואטסאפ</button><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></span></div>
+ ${extReview().length?`<button class="card row alert" data-a="xReview">${ic('bell',22)}<b class="grow">${extReview().length===1?'דיווח אחד מ־Muse ממתין':extReview().length+' דיווחים מ־Muse ממתינים'} לבדיקה</b><span aria-hidden="true">←</span></button>`:''}
+ ${S.clients.some(c=>c.waOnly)&&!(S.keys||[]).some(k=>!k.revoked_at)?`<button class="card row" data-a="museOpen"><span class="xi" aria-hidden="true">🔗</span><span class="grow"><b>חיבור Muse</b><span class="mut" style="display:block">כדי שהדיווחים מוואטסאפ יירשמו לבד</span></span><span aria-hidden="true">←</span></button>`:''}
  ${pd.length?`<button class="card row alert" data-a="openClient" data-id="${pd[0].id}">${ic('bell',22)}<b class="grow">${pd.length===1?'תוכנית אחת ממתינה':pd.length+' תוכניות ממתינות'} לאישור</b><span aria-hidden="true">←</span></button>`:''}
  ${(()=>{const rows=S.clients.map(c=>({c,g:glance(c)})).sort((a,b)=>b.g.score-a.g.score||b.g.la-a.g.la);
   const off=rows.filter(r=>r.g.flags.length&&r.g.active).length;
@@ -620,9 +625,44 @@ function mealTotal(m){
  const t=Math.round(CATS.reduce((a,[k])=>a+avg(k),0));
  return t?`<p class="mut" style="margin:12px 0 0">בממוצע לארוחה: כ-${t.toLocaleString('he-IL')} קק״ל</p>`:'';
 }
+/* ---------- WhatsApp clients and Muse (Eran's AI assistant logs WhatsApp updates into the app) ---------- */
+const extOn=(cid,d)=>(S.ext||[]).filter(x=>x.cid===cid&&x.status!=='undone'&&(!d||x.day===d));
+const extMeals=(cid,d=today())=>extOn(cid,d).filter(x=>x.kind==='meal'&&x.status==='ok');
+const extReview=()=>(S.ext||[]).filter(x=>x.status==='review');
+const MUSE_URL=()=>SB_URL.replace(/\/+$/,'')+'/functions/v1/muse';
+const XI={weight:'⚖️',meal:'🍽️',workout:'🏋️',water:'💧',note:'📝'};
+function extText(x){const d=x.data||{};
+ if(x.kind==='weight')return `שקילה <b class="num">${esc(d.weight)}</b> ק״ג`;
+ if(x.kind==='meal')return `${d.meal?esc(d.meal)+': ':''}${esc(d.desc||'ארוחה')}${d.kcal!=null?` <span class="mut">· ~${nf(d.kcal)} קק״ל${d.p!=null?` · חלבון ${Math.round(d.p)}`:''}</span>`:''}`;
+ if(x.kind==='workout')return `${esc(d.summary||'אימון')}${(d.exercises||[]).length?`<span class="mut" style="display:block">${d.exercises.map(e=>esc(e.name)+((e.sets||[]).length?` ${e.sets.length}×${esc(e.sets[0].reps||'')}${e.sets[0].weight_kg?` · ${esc(e.sets[0].weight_kg)} ק״ג`:''}`:'')).join(' · ')}</span>`:''}`;
+ if(x.kind==='water')return `מים ${nf(d.ml)} מ״ל`;
+ return `${d.flag?'<b>לתשומת לבך:</b> ':''}${esc(d.text||'')}`;
+}
+function extCard(x){const d=x.data||{},rv=x.status==='review';
+ return `<div class="card xcard${rv?' rv':''}${x.status==='undone'?' gone':''}" id="x-${x.id}"><div class="row"><span class="xi" aria-hidden="true">${XI[x.kind]||'•'}</span><span class="grow">${extText(x)}<span class="mut tiny0" style="display:block">${x.day===today()?'היום':dlong(x.day)} · ${hm(x.t)} · מוואטסאפ דרך Muse${rv?' · <b class="rvt">לבדיקה</b>':''}${x.status==='undone'?' · בוטל':''}</span></span></div>
+ ${(d.photos||[]).length?`<div class="xph">${d.photos.map(k=>`<button class="phbtn" data-a="viewPh" data-k="${esc(k)}" aria-label="פתיחת התמונה"><img data-pk="${esc(k)}" alt="תמונת ארוחה"></button>`).join('')}</div>`:''}
+ ${x.status!=='undone'?`<div class="row xact">${rv?`<button class="btn s" data-a="xOk" data-id="${x.id}">✓ אישור</button>`:''}<button class="btn s g" data-a="xUndo" data-id="${x.id}">ביטול הרישום</button></div>`:''}</div>`}
+function extTodayCard(c){const xs=extOn(c.id,today());if(!xs.length&&!c.waOnly)return '';
+ return `<div class="card"><h3>מוואטסאפ היום</h3>${xs.length?xs.slice().reverse().map(x=>`<div class="ln"><span>${XI[x.kind]} ${extText(x)}${x.status==='review'?' <b class="rvt">לבדיקה</b>':''}</span><span class="mut">${hm(x.t)}</span></div>`).join(''):'<p class="mut" style="margin:4px 0 0">עוד לא הגיעו דיווחים היום.</p>'}</div>`}
+function waCard(c){
+ return `<div class="card"><h3>וואטסאפ</h3><p class="mut" style="margin:2px 0 10px">${c.waOnly?'המתאמן מדווח בוואטסאפ ולא משתמש באפליקציה.':'אם המתאמן מדווח גם בוואטסאפ, Muse ירשום את הדיווחים שלו כאן.'} Muse מזהה אותו לפי המספר או שם הקבוצה.</p>
+ <form data-f="waSave" data-id="${c.id}"><label>מספר וואטסאפ<input name="phone" type="tel" class="ltr" value="${esc(c.waPhone)}" placeholder="050-1234567"></label><label>שם הקבוצה בוואטסאפ<input name="group" value="${esc(c.waGroup)}" placeholder="${esc(c.name.split(' ')[0])} × ערן"></label><button class="btn wide">שמירה</button></form></div>`}
+const WA_REQ=['name','phone','sex','age','height','weight','goal'],WA_KEYS=['name','phone','sex','age','height','weight','goal','activity','job','steps','meals','level','where','equipment','unavail','allergies','avoid','medical','limits','meds'];
+function waNewForm(){const fs=WA_KEYS.map(k=>QF.find(f=>f.k===k)).filter(Boolean).map(f=>({...f,opt:!WA_REQ.includes(f.k)}));
+ return `<h3>מתאמן וואטסאפ חדש</h3><p class="mut">למתאמנים שמדווחים בוואטסאפ ולא משתמשים באפליקציה. ממלאים את הפרטים פעם אחת, האפליקציה בונה תוכנית אוטומטית לאישור שלך, ו־Muse רושם את הדיווחים מהקבוצה בוואטסאפ.</p>
+ <form data-f="waNew" class="waf">${fs.map(f=>field(f,'')).join('')}<label>שם הקבוצה בוואטסאפ <span class="mut">(לא חובה)</span><input name="group" placeholder="למשל: דנה × ערן"></label>
+ <button class="btn wide"${V.busy?' disabled':''}>${V.busy?'יוצרים…':'יצירת המתאמן'}</button></form>`}
+function museSheet(){const ks=(S.keys||[]).filter(k=>!k.revoked_at),nk=V.newKey;
+ return `<h3>חיבור ל־Muse</h3><p class="mut">Muse (הסוכן של Meta בוואטסאפ) יכול לרשום כאן דיווחים של מתאמנים מקבוצות וואטסאפ: משקל, ארוחות עם תמונה, אימונים, מים והערות.</p>
+ <label>כתובת החיבור<input readonly class="ltr" value="${esc(MUSE_URL())}" aria-label="כתובת החיבור"></label><button class="btn s g" data-a="copyTxt" data-t="${esc(MUSE_URL())}">העתקת הכתובת</button>
+ ${nk?`<div class="card keynew"><b>המפתח החדש</b><p class="mut" style="margin:4px 0 8px">העתיקו אותו עכשיו. הוא לא יוצג שוב. אל תשלחו אותו בצ׳אט: מדביקים אותו רק בקישור המאובטח ש־Muse שולח.</p><input readonly class="ltr" value="${esc(nk)}" aria-label="המפתח"><button class="btn wide" data-a="copyTxt" data-t="${esc(nk)}">העתקת המפתח</button></div>`:''}
+ <h3 style="margin-top:16px">מפתחות</h3>${ks.length?ks.map(k=>`<div class="ln"><span><b class="ltr">${esc(k.prefix)}…</b> · ${esc(k.name)}<span class="mut tiny0" style="display:block">נוצר ${fmt(ts(k.created_at))}${k.last_used_at?' · שימוש אחרון '+fmt(ts(k.last_used_at)):' · עוד לא בשימוש'}</span></span><button class="btn s g" data-a="keyRevoke" data-id="${k.id}">ביטול</button></div>`).join(''):'<p class="mut">אין עדיין מפתח.</p>'}
+ <button class="btn wide" data-a="keyNew"${V.busy?' disabled':''}>+ מפתח חדש ל־Muse</button>`}
+function reviewSheet(){const xs=extReview();return `<h3>לבדיקה מ־Muse</h3>${xs.length?xs.map(x=>{const c=cl(x.cid);return `<p class="kick" style="margin:10px 0 2px">${esc(c?c.name:'')}</p>${extCard(x)}`}).join(''):'<p class="mut">אין כרגע דברים לבדיקה.</p>'}`}
 function cLog(c){
  const fresh=V.fresh||[];
- const items=[...S.wlogs.filter(l=>l.cid===c.id).map(l=>({t:l.end,h:wlogCard(l,fresh.includes(l.id))})),...S.mlogs.filter(l=>l.cid===c.id).map(l=>({t:l.t,h:mlogCard(l,fresh.includes(l.id))})),...cks(c.id).map((k,i,a)=>({t:k.t,h:ckCard(k,a[i-1],fresh.includes(k.id))})),...flogDays(c.id).map(g=>({t:g.t,h:flogCard(g)}))].sort((a,b)=>b.t-a.t);
+ const xl=(S.ext||[]).filter(x=>x.cid===c.id),hideW=new Set(xl.filter(x=>x.kind==='workout'&&x.link).map(x=>x.link.id)),hideK=new Set(xl.filter(x=>x.kind==='weight'&&x.status!=='undone'&&x.link).map(x=>x.link.id));
+ const items=[...xl.map(x=>({t:x.t,h:extCard(x)})),...S.wlogs.filter(l=>l.cid===c.id&&!hideW.has(l.id)).map(l=>({t:l.end,h:wlogCard(l,fresh.includes(l.id))})),...S.mlogs.filter(l=>l.cid===c.id).map(l=>({t:l.t,h:mlogCard(l,fresh.includes(l.id))})),...cks(c.id).map((k,i,a)=>(hideK.has(k.id)&&!PH.some(([p])=>k.ph[p])?null:{t:k.t,h:ckCard(k,a[i-1],fresh.includes(k.id))})).filter(Boolean),...flogDays(c.id).map(g=>({t:g.t,h:flogCard(g)}))].sort((a,b)=>b.t-a.t);
  return items.map(i=>i.h).join('')||'<p class="empty">עדיין אין דיווחים מהמתאמן.</p>';
 }
 function tPool(){
@@ -1265,7 +1305,7 @@ function picksMac(m,picks){const t={kcal:0,p:0,c:0,f:0};let any=false;CATS.forEa
 function eaten(c){const t={kcal:0,p:0,c:0,f:0,n:0};c.nutrition.forEach(m=>{const d=S.drafts[dKey(c.id,m.id)];let v=null;
   if(d&&CATS.some(([k])=>d.picks[k].length))v=picksMac(m,d.picks);
   else{const l=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];if(l)v=l.picks._m||picksMac(m,l.picks)}
-  if(v){t.n++;MK.forEach(q=>t[q]+=v[q])}});flogsOn(c.id).forEach(x=>MK.forEach(q=>t[q]+=x[q]));MK.forEach(q=>t[q]=Math.round(t[q]));return t}
+  if(v){t.n++;MK.forEach(q=>t[q]+=v[q])}});flogsOn(c.id).forEach(x=>MK.forEach(q=>t[q]+=x[q]));extMeals(c.id).forEach(x=>{t.n++;MK.forEach(q=>t[q]+=+x.data[q==='kcal'?'kcal':q]||0)});MK.forEach(q=>t[q]=Math.round(t[q]));return t}
 const flogsOn=(cid,d=today())=>(S.flogs||[]).filter(x=>x.cid===cid&&x.date===d).sort((a,b)=>a.t-b.t);
 // full-day estimate: resting burn for the whole day + steps + activities + app workouts of that day
 function burned(c,d=today()){
@@ -1291,7 +1331,7 @@ function dayCard(c){
 function eatenOn(c,d){
  if(d===today()){const e=eaten(c);return {kcal:e.kcal,n:e.n}}
  const by={};S.mlogs.filter(l=>l.cid===c.id&&l.date===d).sort((a,b)=>a.t-b.t).forEach(l=>{const m=c.nutrition.find(x=>x.id===l.meal),v=l.picks._m||(m&&picksMac(m,l.picks));if(v)by[l.meal]=v.kcal});
- const vs=Object.values(by),ex=flogsOn(c.id,d).reduce((a,x)=>a+x.kcal,0);return {kcal:Math.round(vs.reduce((a,b)=>a+b,0)+ex),n:vs.length+(ex&&!vs.length?1:0)};
+ const vs=Object.values(by),ex=flogsOn(c.id,d).reduce((a,x)=>a+x.kcal,0),xm=extMeals(c.id,d),xk=xm.reduce((a,x)=>a+(+x.data.kcal||0),0);return {kcal:Math.round(vs.reduce((a,b)=>a+b,0)+ex+xk),n:vs.length+xm.length+(ex&&!vs.length?1:0)};
 }
 // week runs Thursday → Wednesday (next Thursday starts a new week)
 const thuStart=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()-4+7)%7));return d.getTime()};
@@ -1505,7 +1545,7 @@ function modal(){
  if(m.k==='react')return reactSheet(m);
  if(m.k==='food')return foodSheet(m);
  if(m.k==='qr')return qrSheet();
- if(m.k==='me')return `<div class="mod"><div class="mbox" role="dialog" aria-modal="true"><h3>הפרופיל שלי</h3>${meCard()}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
+ if(m.k==='me')return `<div class="mod"><div class="mbox" role="dialog" aria-modal="true"><h3>הפרופיל שלי</h3>${meCard()}${ME.role==='trainer'?`<button class="card row" data-a="museOpen" style="width:100%;margin-top:10px"><span class="xi" aria-hidden="true">🔗</span><span class="grow"><b>חיבור Muse</b><span class="mut" style="display:block">דיווחים מוואטסאפ ישר לאפליקציה</span></span><span aria-hidden="true">←</span></button>`:''}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  const wrap=x=>`<div class="mod"><div class="mbox" role="dialog" aria-modal="true">${x}<button class="icon" data-a="closeModal" aria-label="סגירה">✕</button></div></div>`;
  if(m.k==='invite'&&!m.code)return wrap(`<h3>הזמנת מתאמן חדש</h3><p class="mut">ייווצר קישור אישי. המתאמן ממלא שאלון ונכנס ישר לאפליקציה.</p><form data-f="inviteCreate"><label>שם המתאמן <span class="mut">(לא חובה)</span><input name="name"></label><button class="btn wide">יצירת קישור הזמנה</button></form>`);
  if(m.k==='invite'){const L=linkFor(m.code),inv=S.invites.find(i=>i.code===m.code);
@@ -1516,6 +1556,9 @@ function modal(){
   return wrap(`<h3>${then==='logout'?'יש לך אימון פתוח':'נשאר אימון פתוח'}</h3><p class="mut">${then==='logout'?'מה לעשות איתו לפני ההתנתקות?':`האימון התחיל לפני ${h>=24?Math.floor(h/24)+' ימים':h+' שעות'}. כנראה שכחת לסיים אותו.`}</p>
   <div class="mstack"><button class="btn" data-a="runFinishThen" data-then="${then}">סיום ושליחה לערן</button><button class="btn g" data-a="runCancelThen" data-then="${then}">ביטול האימון</button><button class="btn g" data-a="openRun">${then==='logout'?'חזרה לאימון':'להמשיך את האימון'}</button></div>`)}
  if(m.k==='exh')return exHistSheet(m);
+ if(m.k==='muse')return wrap(museSheet());
+ if(m.k==='waNew')return wrap(waNewForm());
+ if(m.k==='xrev')return wrap(reviewSheet());
  if(m.k==='confirm')return wrap(`<h3>${esc(m.msg)}</h3><div class="row" style="margin-top:16px"><button class="btn" data-a="yes">${esc(m.yes||'כן, למחוק')}</button><button class="btn g" data-a="closeModal">ביטול</button></div>`);
  return '';
 }
@@ -1733,6 +1776,14 @@ const A={
  playVid:d=>{const m=S.msgs.find(x=>x.id===d.id);if(m&&m.media&&!m.pending)openVid(m)},
  cmpPose:d=>{V.cmpP=d.k;render()},cmpMode:()=>{V.cmpM=(V.cmpM||'slide')==='slide'?'side':'slide';render()},
  exHist:d=>{const c=curC();if(!c)return;V.modal={k:'exh',id:d.id,cid:c.id};render()},
+ waNew:()=>{V.modal={k:'waNew'};render()},
+ museOpen:()=>{V.newKey=null;V.modal={k:'muse'};render()},
+ xReview:()=>{V.modal={k:'xrev'};render()},
+ copyTxt:d=>{try{navigator.clipboard.writeText(d.t).then(()=>toast('הועתק'),()=>toast('סמנו והעתיקו ידנית'))}catch(e){toast('סמנו והעתיקו ידנית')}},
+ keyNew:async()=>{if(V.busy)return;V.busy=true;render();const r=await SB.rpc('create_api_key',{p_name:'Muse'});V.busy=false;if(r.error){render();return toast(/too many/.test(r.error.message)?'יש כבר 5 מפתחות פעילים. בטלו אחד קודם':'לא הצלחנו ליצור מפתח')}V.newKey=r.data.key;const k=await SB.from('api_keys').select('id,name,prefix,created_at,last_used_at,revoked_at').order('created_at');if(!k.error)S.keys=k.data;render()},
+ keyRevoke:d=>ask('לבטל את המפתח? Muse יפסיק לרשום דיווחים עד שתחברו מפתח חדש.',async()=>{const r=await SB.rpc('revoke_api_key',{p_id:d.id});if(r.error)return toast('לא הצלחנו לבטל');const k=(S.keys||[]).find(x=>x.id===d.id);if(k)k.revoked_at=new Date().toISOString();V.modal={k:'muse'};render();toast('המפתח בוטל')},'כן, לבטל'),
+ xUndo:d=>ask('לבטל את הרישום הזה? מה שהוא שינה (משקל, מים, אימון) יחזור למצב הקודם.',async()=>{const r=await SB.rpc('ext_log_undo',{p_id:d.id});if(r.error)return toast('לא הצלחנו לבטל');const x=(S.ext||[]).find(y=>y.id===d.id);if(x)x.status='undone';await refresh();toast('הרישום בוטל')},'כן, לבטל'),
+ xOk:async d=>{const r=await SB.rpc('ext_log_approve',{p_id:d.id});if(r.error)return toast('לא הצלחנו לאשר');const x=(S.ext||[]).find(y=>y.id===d.id);if(x)x.status='ok';render();toast('אושר')},
  moreMsgs:()=>{const h=document.documentElement.scrollHeight,y=window.scrollY;V.chatN=(V.chatN||CHAT_PAGE)+CHAT_PAGE;PIN=false;render();window.scrollTo(0,y+document.documentElement.scrollHeight-h)},
  jumpMsg:d=>{let el=document.getElementById('msg-'+d.id);if(!el){const m=S.msgs.find(x=>x.id===d.id);if(m){const all=msgsOf(m.cid),i=all.indexOf(m);V.chatN=Math.max(V.chatN||CHAT_PAGE,all.length-i+5);PIN=false;render();el=document.getElementById('msg-'+d.id)}}if(!el)return toast('ההודעה המקורית לא נמצאה');el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1300)},
  viewChat:d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m)return;const list=msgsOf(m.cid).filter(x=>x.mk==='image'&&x.media&&!x.pending).map(x=>({key:x.media,label:'תמונה מהצ׳אט',date:today(x.t),pos:'chat',w:'',b:'chat'}));let i=list.findIndex(x=>x.key===m.media);if(i<0){list.push({key:m.media,label:'תמונה מהצ׳אט',date:today(m.t),pos:'chat',w:'',b:'chat'});i=list.length-1}V.modal={k:'photo',list,i};render()},
@@ -1800,6 +1851,11 @@ const CH={
  photo:async(d,el)=>{const fs=[...(el.files||[])];el.value='';if(!fs.length)return;const dr=draft(V.cid,d.m),room=MAXPH-dr.photos.length;if(room<=0)return toast(`אפשר עד ${MAXPH} תמונות לארוחה`);let bad=0;for(const f of fs.slice(0,room)){try{dr.photos.push(await shrink(f))}catch(e){bad++}}if(fs.length>room)toast(`נוספו ${room} תמונות. אפשר עד ${MAXPH} לארוחה`);else if(bad)toast('חלק מהתמונות לא נקראו');try{save()}catch(e){}render()}
 };
 const F={
+ waSave:async(d,fd)=>{const r=await SB.rpc('set_client_wa',{p_client:d.id,p_phone:String(fd.get('phone')||''),p_group:String(fd.get('group')||'')});if(r.error)return toast(/duplicate|unique/i.test(r.error.message)?'המספר כבר שייך למתאמן אחר':/check/i.test(r.error.message)?'המספר לא תקין':'לא הצלחנו לשמור');await refresh();toast('נשמר')},
+ waNew:async(d,fd)=>{if(V.busy)return;const q={};QF.forEach(f=>{if(!WA_KEYS.includes(f.k))return;q[f.k]=f.t==='check'?fd.getAll(f.k).join(', '):String(fd.get(f.k)||'').trim()});
+  V.busy=true;render();const r=await SB.functions.invoke('wa-client',{body:{questionnaire:q,phone:q.phone,group:String(fd.get('group')||'').trim()}});V.busy=false;
+  if(r.error||!r.data||!r.data.id){let m='';try{m=(await r.error.context.json()).error}catch(e){}render();return toast(m&&/belongs/.test(m)?'המספר כבר שייך למתאמן אחר':'לא הצלחנו ליצור את המתאמן'+(m?': '+m:''))}
+  V.modal=null;await refresh();autoDrafts();V.cid=r.data.id;V.ctab='draft';render();toast('המתאמן נוצר. התוכנית האוטומטית מחכה לאישור')},
  foodSave:async(d,fd)=>{const m=V.modal;if(!m)return;const num=k=>{const v=String(fd.get(k)||'').trim();return v===''?null:+v};
   const row={name:String(fd.get('name')||'').trim(),brand:String(fd.get('brand')||'').trim(),kcal:num('kcal'),p:num('p')??0,c:num('c')??0,f:num('f')??0,serving_g:num('sg'),serving_name:String(fd.get('sn')||'').trim()};
   if(!row.name||row.kcal==null||!(row.kcal>=0&&row.kcal<=950)||[row.p,row.c,row.f].some(v=>!(v>=0&&v<=100)))return toast('בדקו את הערכים: קק״ל עד 950, חלבון/פחמימה/שומן עד 100 ל-100 גרם');
@@ -1918,9 +1974,11 @@ async function refresh(){
  catch(e){console.error(e)}finally{refreshing=false}
 }
 let chan=null;
+let xT=null;
 function subscribe(){
  if(chan)return;
  chan=SB.channel('live-'+ME.id);
+ if(ME.role==='trainer'){chan.on('postgres_changes',{event:'*',schema:'public',table:'ext_logs'},p=>{const r=p.new;if(!r||!r.id)return;S.ext=S.ext||[];const x=mapX(r),i=S.ext.findIndex(y=>y.id===x.id);if(i<0)S.ext.push(x);else S.ext[i]=x;clearTimeout(xT);xT=setTimeout(()=>refresh(),1200)})}
  if(ME.role==='trainer')chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'},p=>{toast(p.new.text);buzz(20);refresh()});
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onMsg(p.new));
  chan.on('postgres_changes',{event:'DELETE',schema:'public',table:'meal_logs'},p=>{const id=p.old&&p.old.id;if(!id)return;S.mlogs=S.mlogs.filter(l=>l.id!==id);if(ME.role==='trainer')S.notifs=S.notifs.filter(n=>n.ref!==id);if(!typing()&&!V.modal)render()});
@@ -1937,7 +1995,7 @@ const IDB={db:null,open(){if(this.db)return this.db;this.db=new Promise((res,rej
  async get(k){try{const db=await this.open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(null)})}catch(e){return null}},
  async set(k,v){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})}catch(e){}},
  async del(k){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}}};
-const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr'];
+const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr','ext'];
 let cacheT=null;
 function cacheSave(){if(!ME)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const snap={v:1,at:Date.now(),ME,S:{}};CACHE_KEYS.forEach(k=>{if(S[k]!==undefined)snap.S[k]=k==='msgs'?S.msgs.filter(m=>!m.pending&&!m.failed):S[k]});snap.S.products=(S.products||[]).slice(-600);IDB.set('boot-'+ME.id,snap)},800)}
 function startView(code){
