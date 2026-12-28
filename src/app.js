@@ -662,7 +662,7 @@ function exForm(e){
  <div class="sub"><h3>למתאמן (לא משפיע על בניית התוכנית)</h3>
  <label>דגשים לביצוע <span class="mut">(לא חובה)</span><textarea name="cue" maxlength="300">${esc(e.cue)}</textarea></label>
  <label>סרטון הדגמה מהמכשיר<input type="file" name="file" accept="video/*"></label>${e.vk?`<video data-vk="${esc(e.vk)}" controls playsinline preload="metadata"></video><button type="button" class="lnk" data-a="rmVid" data-id="${e.id}">הסרת הסרטון</button>`:''}
- <label>או קישור לסרטון ביוטיוב<input name="link" type="url" class="ltr" value="${esc(e.link)}" placeholder="https://youtube.com/..."></label></div>
+ <label>או קישור לסרטון (יוטיוב / גוגל דרייב)<input name="link" type="url" class="ltr" value="${esc(e.link)}" placeholder="https://drive.google.com/..."></label></div>
  <div class="row"><button class="btn">שמירה</button><button type="button" class="btn g" data-a="cancelEx">ביטול</button><span class="grow"></span><button type="button" class="lnk" data-a="delEx" data-id="${e.id}">מחיקת התרגיל</button></div></form>`;
 }
 function poolFood(){
