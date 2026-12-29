@@ -534,7 +534,7 @@ function draftView(c){
 function glance(c){
  const la=lastAct(c.id)||0,u=unread(c.id),active=!!(c.approved&&c.plans.some(p=>p.items.length));
  const g={la,u,active,flags:[],score:0};
- if(c.draft){g.score=100;return g}
+ if(c.draft&&!active){g.score=100;return g}
  if(!active){g.score=-1;return g}
  const ad=activeDays(c),last=[...ad].sort().pop(),idle=last?daysSince(last):daysSince(today(c.approved));
  const ks=cks(c.id),lk=ks[ks.length-1],wdays=lk?daysSince(lk.date):null;
@@ -545,6 +545,7 @@ function glance(c){
  if(wdays==null?daysSince(today(c.approved))>=7:wdays>=8){g.flags.push(wdays==null?'עוד לא נשקל':'השקילה באיחור');g.score+=15}
  if(wd.logged.length>=2&&wd.tot<0&&wd.goal>0){g.flags.push('עודף קלורי השבוע');g.score+=12}
  if(u)g.score+=5;
+ if(c.draft)g.score+=100;
  return g;
 }
 function glanceRow(c,g){
@@ -1779,9 +1780,12 @@ const atBottom=()=>window.scrollY+(VV?VV.offsetTop+VV.height:window.innerHeight)
 const toBottom=()=>window.scrollTo(0,document.documentElement.scrollHeight);
 let PIN=false,pinT=null;
 function pinNow(){if(!inThread()||!PIN)return;toBottom();clearTimeout(pinT);pinT=setTimeout(()=>{if(inThread()&&PIN)toBottom()},60)}
+function crashView(e){reportErr(e);return `<main class="crash"><h2>משהו השתבש בתצוגה</h2><p class="mut">הנתונים שמורים. אפשר לנסות שוב, ואם זה חוזר, להתנתק ולהיכנס מחדש.</p><p class="tiny" dir="ltr">${esc(String(e&&e.message||e).slice(0,160))}</p><button class="btn wide" data-a="crashHome">חזרה למסך הראשי</button><button class="btn g wide" style="margin-top:8px" onclick="location.reload()">טעינה מחדש</button><button class="lnk" style="margin-top:14px" data-a="logout">התנתקות</button></main>`}
+let ERRS=0;function reportErr(e){if(ERRS++>3)return;try{SB.from('client_errors').insert({msg:String(e&&e.message||e).slice(0,500),stack:String(e&&e.stack||'').slice(0,1500),view:String(V&&V.scr||'')+'/'+String(V&&V.tab||''),ver:typeof BUILT!=='undefined'?String(BUILT):''}).then(()=>{},()=>{})}catch(x){}}
 function render(){
  const was=inThread(),y=window.scrollY,ae=document.activeElement,typing=ae&&ae.id==='msgtxt',sel=typing?[ae.selectionStart,ae.selectionEnd]:null;if(was&&!V.scrollEnd)PIN=atBottom();
- app.innerHTML=views[V.scr]()+modal()+updBar();hydrate();try{typingJoin()}catch(e){}document.body.classList.toggle('inchat',inThread());
+ let html;try{html=views[V.scr]()+modal()+updBar()}catch(e){console.error(e);html=crashView(e);try{html+=modal()}catch(x){}}
+ app.innerHTML=html;hydrate();try{typingJoin()}catch(e){}document.body.classList.toggle('inchat',inThread());
  if(typing){const t=document.getElementById('msgtxt');if(t){try{t.focus({preventScroll:true});if(sel&&t.value.length>=sel[1])t.setSelectionRange(sel[0],sel[1])}catch(e){}}}
  if(!inThread()){PIN=false;if(V.scrollEnd)V.scrollEnd=false;return}
  const tp=document.querySelector('.top');if(tp)document.documentElement.style.setProperty('--toph',tp.offsetHeight+'px');
@@ -1999,6 +2003,7 @@ const A={
  hkNew:async()=>{const r=await SB.rpc('create_health_key');if(r.error)return toast('לא הצלחנו ליצור מפתח');V.hkNew=r.data;S.hkeys=(S.hkeys||[]).filter(k=>k.client_id!==ME.id).concat([{client_id:ME.id,prefix:String(r.data).slice(0,9),created_at:new Date().toISOString(),last_used_at:null}]);render()},
  hkOff:async()=>{if(!confirm('לנתק את Apple Health? הנתונים שכבר נשמרו נשארים.'))return;const r=await SB.rpc('revoke_health_key');if(r.error)return toast('שגיאה');S.hkeys=(S.hkeys||[]).filter(k=>k.client_id!==ME.id);V.hkNew=null;render();toast('נותק')},
  callStart:d=>callStart(chatCid(),d.v==='1'),
+ crashHome:()=>{V.modal=null;V.cid=null;V.chat=null;V.tab=ME&&ME.role==='trainer'?'clients':'home';render()},
  waOpenT:()=>{try{localStorage.setItem('etp-waopen',waOpenOn()?'0':'1')}catch(e){}render()},
  waPlan:d=>{const c=cl(d.id);if(!c)return;if(!(c.approved&&c.plans.length))return toast('קודם מאשרים את התוכנית');V.cid=null;V.tab='chat';V.chat=c.id;V.chatN=CHAT_PAGE;V.medit=null;V.reply=null;V.pend=null;V.chatRef=null;postMsg(planText(c))},
  qrSend:d=>{const t=qrList()[+d.i];if(!t)return;V.qrOpen=false;postMsg(t)},
