@@ -683,3 +683,39 @@ body:not(.inchat) main .card.alert{border-color:var(--ac)}
 .hb small{font-size:9.5px;opacity:.6;min-height:12px}
 .ok-line{color:var(--ok);font-weight:700;margin:0 0 8px}
 .hsteps li{margin-bottom:8px;line-height:1.5}
+
+/* calls */
+.chathd .callb{width:40px;height:40px;color:var(--ink);flex:none}
+.chathd .chtt{flex:1;min-width:0}
+#callov{position:fixed;inset:0;z-index:300;background:radial-gradient(120% 80% at 50% 0%,#2a1a12,#0b0b0d 70%);color:#fff;display:flex}
+.cstage{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 48px) 20px calc(env(safe-area-inset-bottom) + 36px)}
+#callRemote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+#callov.rv #callRemote{display:block}
+#callLocal{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:14px;width:104px;height:150px;object-fit:cover;border-radius:14px;display:none;transform:scaleX(-1);box-shadow:0 6px 20px #0008;z-index:2;background:#222}
+#callov.lv #callLocal{display:block}
+#callov.lv:not(.rv) #callLocal{position:absolute;inset:0;width:100%;height:100%;border-radius:0;top:0;left:0;z-index:0;opacity:.55}
+.ctop{position:relative;z-index:1;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+#callov.rv .ctop{align-self:stretch;flex-direction:row;justify-content:center;background:linear-gradient(#000a,transparent);margin:-48px -20px 0;padding:56px 20px 30px;gap:10px}
+#callov.rv .ctop .cav{display:none}
+.ctop .av.xl{width:112px;height:112px;font-size:44px;margin-bottom:10px}
+#callov.st-ring .ctop .av.xl{animation:cpulse 1.6s ease-in-out infinite}
+@keyframes cpulse{0%,100%{box-shadow:0 0 0 0 #ff5a1f66}50%{box-shadow:0 0 0 18px #ff5a1f00}}
+.ctop h2{font-size:26px;margin:0}
+.cst{margin:0;font-size:16px;opacity:.85;font-variant-numeric:tabular-nums}
+.cnote{opacity:.7;max-width:280px}
+.cbot{position:relative;z-index:1;width:100%}
+.cctl{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.cctl.two{gap:90px}
+.cbtn{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+.cbtn svg{box-sizing:content-box;padding:17px;border-radius:50%;background:#ffffff26;backdrop-filter:blur(8px)}
+.cbtn.on svg{background:#fff;color:#111}
+.cbtn.red svg{background:#ff3b30}.cbtn.green svg{background:#34c759}
+.cbtn.red svg,.cbtn.green svg{padding:20px}
+.cctl.two .cbtn.green svg{animation:cpulse 1.4s infinite}
+body.incall{overflow:hidden}
+.callln{display:flex;align-items:center;gap:10px;min-width:210px;padding:2px 0}
+.callln .cli{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#ffffff1f;flex:none}
+.callln .cli svg{width:18px;height:18px}
+.callln.miss .cli{color:#ff453a}
+.callln b{display:block;font-size:14.5px}.callln small{opacity:.7;font-size:12px}
+#callRemote,#callLocal{max-height:none;max-width:none;margin:0}#callRemote{border-radius:0}#callov.lv:not(.rv) #callLocal{border-radius:0}

@@ -6,7 +6,8 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'מתחזקים', {
     body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', dir: 'rtl', lang: 'he',
-    tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' }
+    tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' },
+    ...(String(d.tag || '').startsWith('call-') ? { requireInteraction: true, vibrate: [500, 250, 500, 250, 500] } : {})
   }));
 });
 self.addEventListener('notificationclick', e => {

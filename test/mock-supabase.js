@@ -36,6 +36,8 @@ class Q{
  }
 }
 const listeners=[];
+window.__bridgeRecv=(name,ev,payload)=>(window.__mockCh||[]).filter(c=>c._name===name).forEach(c=>c._h.forEach(x=>{if(x.ev===ev)x.cb({payload:JSON.parse(payload)})}));
+window.__pgEmit=(table,event,row)=>(window.__mockCh||[]).forEach(c=>c._pg.forEach(x=>{if(x.f.table===table&&(x.f.event==='*'||x.f.event===event))x.cb({new:row,eventType:event})}));
 const sess=()=>D.session?{user:{id:D.session,email:D.users.find(u=>u.id===D.session).email}}:null;
 export const SB={
  functions:{invoke:async(name,{body})=>{if(name!=='wa-client')return {error:{message:'no fn'}};const q=body.questionnaire||{};if(!q.name)return {error:{context:{json:async()=>({error:'name is required'})}}};let ph=String(body.phone||'').replace(/[^0-9+]/g,'');if(ph&&!ph.startsWith('+'))ph='+972'+ph.replace(/^0/,'');if(ph&&D.clients.some(c=>c.wa_phone===ph))return {data:null,error:{context:{json:async()=>({error:'the number already belongs to x'})}}};const id=uuid();D.users.push({id,email:'wa-'+id+'@whatsapp-client.invalid',password:null});D.profiles.push({id,role:'client',name:q.name});D.clients.push({id,name:q.name,questionnaire:q,plans:[],nutrition:[],targets:null,draft:null,approved_at:null,seen_approval:true,joined_at:now(),wa_phone:ph||null,wa_group:body.group||null,wa_only:true});D.notifications.push(withDefaults('notifications',{client_id:id,type:'draft',ref:id,text:q.name+' · מתאמן וואטסאפ חדש'}));save();return {data:{id},error:null}}},
@@ -43,6 +45,12 @@ export const SB={
  rpc:async(fn,a)=>{
   D.ext_logs=D.ext_logs||[];D.api_keys=D.api_keys||[];
   D.health_keys=D.health_keys||[];D.health_days=D.health_days||[];
+  D.calls=D.calls||[];
+  if(fn==='start_call'){const r={id:uuid(),client_id:a.p_client,caller:D.session,video:!!a.p_video,status:'ringing',created_at:now(),answered_at:null,ended_at:null};D.calls.push(r);save();window.__lastCall=r;return {data:r.id,error:null}}
+  if(fn==='answer_call'){const c=D.calls.find(x=>x.id===a.p_id);if(c){c.status='active';c.answered_at=now();save()}return {data:true,error:null}}
+  if(fn==='end_call'){const c=D.calls.find(x=>x.id===a.p_id);if(c&&['ringing','active'].includes(c.status)){let st=a.p_status||'ended';if(c.status==='ringing'&&st==='ended')st='missed';if(c.status==='active'&&['missed','declined','busy'].includes(st))st='ended';const d=c.answered_at?Math.round((Date.now()-Date.parse(c.answered_at))/1000):0;c.status=st;c.ended_at=now();
+   const t={missed:'שיחה שלא נענתה',declined:'שיחה שנדחתה',busy:'שיחה שלא נענתה (תפוס)',failed:'השיחה לא התחברה'}[st]||(c.video?'שיחת וידאו':'שיחה קולית');
+   D.messages.push({id:uuid(),client_id:c.client_id,sender:c.caller,body:'',ref:{k:'call',t,s:d?Math.floor(d/60)+':'+String(d%60).padStart(2,'0'):'',st,v:c.video,id:c.id,dur:d},created_at:now(),read_at:null,reactions:{}});save()}return {data:null,error:null}}
   if(fn==='create_health_key'){const k='hk_'+[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');D.health_keys=D.health_keys.filter(x=>x.client_id!==D.session);D.health_keys.push({client_id:D.session,prefix:k.slice(0,9),created_at:now(),last_used_at:null});save();return {data:k,error:null}}
   if(fn==='revoke_health_key'){D.health_keys=D.health_keys.filter(x=>x.client_id!==D.session);save();return {data:null,error:null}}
   if(fn==='create_api_key'){const k='mtz_'+[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');const r={id:uuid(),trainer_id:D.session,name:a.p_name||'Muse',prefix:k.slice(0,10),key_hash:'h',created_at:now(),last_used_at:null,revoked_at:null};D.api_keys.push(r);save();return {data:{id:r.id,key:k,prefix:r.prefix},error:null}}
@@ -82,8 +90,10 @@ export const SB={
   createSignedUrl:async p=>({data:{signedUrl:D.files[b+'/'+p]||null},error:null}),
   createSignedUrls:async paths=>({data:paths.map(p=>({signedUrl:D.files[b+'/'+p]||null}))})
  })},
- channel:(name)=>{const bc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('mock-'+name):null,h=[];if(bc)bc.onmessage=e=>h.forEach(x=>{if(x.ev===e.data.event)x.cb({payload:e.data.payload})});return {on(t,f,cb){if(t==='broadcast')h.push({ev:f.event,cb});return this},subscribe(){return this},send(m){if(bc)bc.postMessage({event:m.event,payload:m.payload});return Promise.resolve('ok')},_bc:bc}},
-  removeChannel:(c)=>{try{c&&c._bc&&c._bc.close()}catch(e){}}
+ channel:(name)=>{const bc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('mock-'+name):null,h=[],pg=[];if(bc)bc.onmessage=e=>h.forEach(x=>{if(x.ev===e.data.event)x.cb({payload:e.data.payload})});
+  const ch={on(t,f,cb){if(t==='broadcast')h.push({ev:f.event,cb});if(t==='postgres_changes')pg.push({f,cb});return this},subscribe(){return this},send(m){if(bc)bc.postMessage({event:m.event,payload:m.payload});if(window.__bridgeSend)window.__bridgeSend(name,m.event,JSON.stringify(m.payload));return Promise.resolve('ok')},_bc:bc,_name:name,_h:h,_pg:pg};
+  (window.__mockCh=window.__mockCh||[]).push(ch);return ch},
+  removeChannel:(c)=>{window.__mockCh=(window.__mockCh||[]).filter(x=>x!==c);try{c&&c._bc&&c._bc.close()}catch(e){}}
 };
 // test helper: seed the trainer and banks
 window.__mockSeed=(ex,fd)=>{if(D.users.length)return;const id=uuid();D.users.push({id,email:'eran@test.co',password:'eran12345'});D.profiles.push({id,role:'trainer',name:'ערן פלג'});D.exercises=ex.map(e=>withDefaults('exercises',e));D.foods=fd.map(f=>withDefaults('foods',f));save()};
