@@ -719,3 +719,6 @@ body.incall{overflow:hidden}
 .callln.miss .cli{color:#ff453a}
 .callln b{display:block;font-size:14.5px}.callln small{opacity:.7;font-size:12px}
 #callRemote,#callLocal{max-height:none;max-width:none;margin:0}#callRemote{border-radius:0}#callov.lv:not(.rv) #callLocal{border-radius:0}
+/* chat header (name + call buttons) stays visible while scrolling */
+.chat .chathd{position:sticky;top:var(--toph,64px);z-index:4}
+.chat .thread .dsep{top:calc(var(--toph,64px) + 68px)}
