@@ -45,6 +45,9 @@ export const SB={
  rpc:async(fn,a)=>{
   D.ext_logs=D.ext_logs||[];D.api_keys=D.api_keys||[];
   D.health_keys=D.health_keys||[];D.health_days=D.health_days||[];
+  D.live_runs=D.live_runs||[];D.live_cheers=D.live_cheers||[];
+  if(fn==='live_update'){D.live_runs=D.live_runs.filter(x=>x.client_id!==D.session);D.live_runs.push({client_id:D.session,plan_name:a.p_plan,started_at:a.p_start,total:a.p_total,done:a.p_done,cur:a.p_cur,ended:!!a.p_end,updated_at:now()});save();return {data:null,error:null}}
+  if(fn==='live_cheer'){D.live_cheers.push({id:uuid(),client_id:a.p_client,emoji:a.p_emoji,created_at:now()});save();return {data:null,error:null}}
   D.calls=D.calls||[];D.challenges=D.challenges||[];D.challenge_members=D.challenge_members||[];
   if(fn==='challenge_create'){const r={id:uuid(),title:a.p_title,kind:a.p_kind,starts:a.p_starts,ends:a.p_ends,goal:a.p_goal,prize:a.p_prize,created_at:now()};D.challenges.push(r);save();return {data:r.id,error:null}}
   if(fn==='challenge_delete'){D.challenges=D.challenges.filter(x=>x.id!==a.p_id);D.challenge_members=D.challenge_members.filter(m=>m.challenge_id!==a.p_id);save();return {data:null,error:null}}

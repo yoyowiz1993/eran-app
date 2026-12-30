@@ -60,11 +60,11 @@ async function loadBanks(){
  S.pool=must(ex).map(mapEx);S.foods=must(fd).map(mapFood);const c=must(st);if(c)S.cfg=c.cfg;
 }
 async function loadActivity(){
- const [c,w,m,k,a,ms,pf,pr,fl,pd,hd,hk,chl,chm]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000),SB.from('health_days').select('*').gte('day',dayStr(Date.now(),-60)).order('day'),SB.from('health_keys').select('client_id,prefix,created_at,last_used_at'),SB.from('challenges').select('*').gte('ends',dayStr(Date.now(),-30)).order('starts'),SB.from('challenge_members').select('*')]);
+ const [c,w,m,k,a,ms,pf,pr,fl,pd,hd,hk,chl,chm,lv]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000),SB.from('health_days').select('*').gte('day',dayStr(Date.now(),-60)).order('day'),SB.from('health_keys').select('client_id,prefix,created_at,last_used_at'),SB.from('challenges').select('*').gte('ends',dayStr(Date.now(),-30)).order('starts'),SB.from('challenge_members').select('*'),SB.from('live_runs').select('*').gte('updated_at',new Date(Date.now()-3*3600e3).toISOString())]);
  const fresh=must(c).map(mapClient);
  // keep the trainer's own unsynced edits: replace only clients we don't hold yet, or when nothing is pending
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
- S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);if(!hd.error)S.health=(hd.data||[]).map(mapH);if(!hk.error)S.hkeys=hk.data||[];if(!chl.error)S.chal=chl.data||[];if(!chm.error)S.chm=chm.data||[];S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
+ S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);if(!hd.error)S.health=(hd.data||[]).map(mapH);if(!hk.error)S.hkeys=hk.data||[];if(!chl.error)S.chal=chl.data||[];if(!chm.error)S.chm=chm.data||[];if(!lv.error)S.live=lv.data||[];S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
   const since=dayStr(Date.now(),-60);
   const [n,i,x,ak]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at'),SB.from('ext_logs').select('*').gte('day',since).order('created_at').limit(3000),SB.from('api_keys').select('id,name,prefix,created_at,last_used_at,revoked_at').order('created_at')]);
@@ -590,7 +590,7 @@ function tClients(){
  return `${pushCard(false)}<div class="hd tch"><h2>המתאמנים שלי</h2><span class="row" style="gap:6px"><button class="btn s g" data-a="waNew">+ מוואטסאפ</button><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></span></div>
  ${extReview().length?`<button class="card row alert" data-a="xReview">${ic('bell',22)}<b class="grow">${extReview().length===1?'דיווח אחד מ־Muse ממתין':extReview().length+' דיווחים מ־Muse ממתינים'} לבדיקה</b><span aria-hidden="true">←</span></button>`:''}
  ${S.clients.some(c=>c.waOnly)&&!(S.keys||[]).some(k=>!k.revoked_at)?`<button class="card row" data-a="museOpen"><span class="xi" aria-hidden="true">🔗</span><span class="grow"><b>חיבור Muse</b><span class="mut" style="display:block">כדי שהדיווחים מוואטסאפ יירשמו לבד</span></span><span aria-hidden="true">←</span></button>`:''}
- ${chAdmin()}
+ ${liveCard()}${chAdmin()}
  ${pd.length?`<button class="card row alert" data-a="openClient" data-id="${pd[0].id}">${ic('bell',22)}<b class="grow">${pd.length===1?'תוכנית אחת ממתינה':pd.length+' תוכניות ממתינות'} לאישור</b><span aria-hidden="true">←</span></button>`:''}
  ${(()=>{const rows=S.clients.map(c=>({c,g:glance(c)})).sort((a,b)=>b.g.score-a.g.score||b.g.la-a.g.la);
   const off=rows.filter(r=>r.g.flags.length&&r.g.active).length;
@@ -898,32 +898,66 @@ function exHistSheet(m){const e=ex(m.id),cid=m.cid,ls=S.wlogs.filter(l=>l.cid===
  ${ls.length?ls.slice(0,30).map(l=>{const en=l.entries.find(x=>x.ex===m.id),sets=en.sets.filter(s=>+s.r>0),t=topSet(sets);return `<div class="exhr"><span class="exd">${new Date(l.end).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}<small>${esc(l.planName||'')}</small></span><span class="exs">${sets.map(s=>`<i class="${best&&s.w==best.w&&s.r==best.r&&t===s?'pr':''}">${esc(setShort(s))}</i>`).join('')}</span></div>`}).join(''):'<p class="mut">עוד אין אימונים עם התרגיל הזה.</p>'}
  <button class="btn wide" data-a="closeModal">סגירה</button></div></div>`}
 function lastSet(cid,pid,eid,si){const l=S.wlogs.filter(x=>x.cid===cid&&x.plan===pid&&x.entries.some(e=>e.ex===eid&&e.sets.length)).sort((a,b)=>b.end-a.end)[0];if(!l){const o=lastSession(cid,eid);return o?(o.sets[si]||o.sets[o.sets.length-1]):null}const e=l.entries.find(x=>x.ex===eid);return e.sets[si]||e.sets[e.sets.length-1]}
+/* ---- follow-along coach: voice, wake lock, live presence, celebrations ---- */
+const VOICE={on:(()=>{try{return localStorage.getItem('etp-voice')!=='0'}catch(e){return true}})(),v:null,none:false};
+function heVoice(){if(!('speechSynthesis' in window))return null;if(VOICE.v)return VOICE.v;const vs=speechSynthesis.getVoices();VOICE.v=vs.find(v=>/^he|^iw/i.test(v.lang))||null;VOICE.none=!!vs.length&&!VOICE.v;return VOICE.v}
+try{if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{VOICE.v=null;heVoice()}}catch(e){}
+function say(t,now){if(!VOICE.on||!t||!('speechSynthesis' in window))return;try{const v=heVoice();if(VOICE.none)return;if(now)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='he-IL';if(v)u.voice=v;u.rate=1.05;u.pitch=1.05;speechSynthesis.speak(u)}catch(e){}}
+const sayEx=(e,it,n)=>`${e.name}. ${n} סטים${it&&it.reps?` של ${it.reps}`:''}`;
+let WL=null,wlBusy=false;
+async function wakeOn(){if(WL||wlBusy||!navigator.wakeLock||document.visibilityState!=='visible')return;wlBusy=true;try{WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}catch(e){}wlBusy=false}
+function wakeOff(){try{WL&&WL.release()}catch(e){}WL=null}
+let liveT=0;
+function liveSend(run,end){if(!ME||ME.role!=='client'||!run)return;liveT=Date.now();const c=S.clients.find(x=>x.id===ME.id),p=c&&plan(c,run.plan);
+ const tot=run.entries.reduce((a,e)=>a+e.sets.length,0),dn=run.entries.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0),ce=run.entries.find(x=>x.sets.some(y=>!y.done));
+ SB.rpc('live_update',{p_plan:(p&&p.name)||'אימון',p_total:tot,p_done:dn,p_cur:ce?ex(ce.ex).name:'',p_end:!!end,p_start:new Date(run.start).toISOString()}).then(()=>{},()=>{})}
+const betterSet=(a,b)=>(+a.w||+b.w)?e1rm(a)>e1rm(b)+0.01:+a.r>+b.r;
+function confetti(el){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const cv=document.createElement('canvas');cv.className='cfcv';el.appendChild(cv);const d=Math.min(2,devicePixelRatio||1),W=cv.width=innerWidth*d,H=cv.height=innerHeight*d,x=cv.getContext('2d');
+ const C=['#ff5a1f','#ffd23f','#ffffff','#3ddc84','#5aa9ff','#ff8a3d'],P=Array.from({length:150},()=>({x:W/2+(Math.random()-.5)*W*.2,y:H*.42,vx:(Math.random()-.5)*26*d,vy:(-Math.random()*26-8)*d,r:(4+Math.random()*6)*d,c:C[Math.random()*C.length|0],a:Math.random()*6,va:(Math.random()-.5)*.4,s:Math.random()>.5}));
+ const t0=performance.now();(function f(t){x.clearRect(0,0,W,H);for(const q of P){q.vy+=.7*d;q.vx*=.985;q.x+=q.vx;q.y+=q.vy;q.a+=q.va;x.save();x.translate(q.x,q.y);x.rotate(q.a);x.fillStyle=q.c;if(q.s)x.fillRect(-q.r,-q.r/2.5,q.r*2,q.r/1.25);else{x.beginPath();x.arc(0,0,q.r/1.6,0,7);x.fill()}x.restore()}if(t-t0<3200&&cv.isConnected)requestAnimationFrame(f)})(t0)}
+function prBoom(name,set,prev){const old=document.getElementById('prboom');if(old)old.remove();const el=document.createElement('div');el.id='prboom';el.setAttribute('role','alert');
+ el.innerHTML=`<div class="pbx"><svg class="ch-burst" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${burst(14,98,74)}" fill="#ffd53d" stroke="#000" stroke-width="3"/><polygon points="${burst(13,88,68)}" fill="#ff5a1f" stroke="#000" stroke-width="3"/><polygon points="${burst(12,77,62)}" fill="#17100b" stroke="#000" stroke-width="3"/></svg><div class="pbin"><span class="pbk">🏆 שיא אישי חדש!</span><b class="num" dir="ltr">${esc(set)}</b><span class="pbn">${esc(name)}</span>${prev?`<span class="pbp">השיא הקודם: <bdi dir="ltr">${esc(prev)}</bdi></span>`:''}</div></div><p class="pbt">לחצו כדי להמשיך</p>`;
+ el.addEventListener('click',()=>el.remove());document.body.appendChild(el);confetti(el);buzz([40,60,40,60,120]);say('שיא אישי חדש! אלוף!',true);setTimeout(()=>el.remove(),4200)}
+const CHEER_T={'💪':'כוח','🔥':'אש','👏':'כל הכבוד','🚀':'טיל','יאללה':'יאללה!'};
+function showCheer(e){const old=document.getElementById('cheerfx');if(old)old.remove();const el=document.createElement('div');el.id='cheerfx';el.setAttribute('role','status');const big=e==='יאללה'?'💥':e;
+ el.innerHTML=`<div class="cfb"><span class="cfa">ע</span><span class="grow"><small>ערן שולח לך</small><b>${e==='יאללה'?'יאללה!! 💥':e+' '+CHEER_T[e]}</b></span></div>${Array.from({length:12},(_,i)=>`<i class="cff" style="right:${8+Math.random()*84}%;animation-delay:${(i*0.09).toFixed(2)}s;font-size:${26+Math.random()*22|0}px">${big}</i>`).join('')}`;
+ el.addEventListener('click',()=>el.remove());document.body.appendChild(el);buzz([30,50,30]);say(e==='יאללה'?'ערן אומר: יאללה!':'ערן שולח לך '+CHEER_T[e]);setTimeout(()=>el.remove(),3600)}
+function liveCard(){const now=Date.now(),xs=(S.live||[]).filter(r=>!r.ended&&now-new Date(r.updated_at).getTime()<30*60000);if(!xs.length)return '';
+ return `<div class="card livec"><div class="row"><span class="ldot" aria-hidden="true"></span><b class="grow">באימון עכשיו</b><span class="mut tiny0">${xs.length}</span></div>${xs.map(r=>{const c=S.clients.find(x=>x.id===r.client_id)||{name:'מתאמן'},m=Math.max(1,Math.round((now-new Date(r.started_at).getTime())/60000));
+  return `<div class="lvr"><div class="row">${av(r.client_id,c.name,'s')}<span class="grow"><b>${esc(first(c.name))}</b> <span class="mut">· ${esc(r.plan_name)}</span><span class="mut tiny0" style="display:block">${r.cur?`עכשיו: ${esc(r.cur)} · `:''}${r.done}/${r.total} סטים · ${m} דק׳</span></span></div><i class="bar"><i style="width:${r.total?Math.round(100*r.done/r.total):0}%"></i></i>
+  <div class="lvb">${['💪','🔥','👏','🚀'].map(e=>`<button data-a="liveCheer" data-id="${r.client_id}" data-e="${e}" aria-label="שליחת ${e} ל${esc(first(c.name))}">${e}</button>`).join('')}<button class="ylla" data-a="liveCheer" data-id="${r.client_id}" data-e="יאללה">יאללה!</button></div></div>`}).join('')}</div>`}
+const TIPS=['נשימה עמוקה מהבטן 😮‍💨','לגימה של מים 💧','לשחרר את הכתפיים','להתמקד בתנועה הבאה 🎯','עוד סט אחד קרוב יותר למטרה 💪'];
 function focusView(c,run){
  const p=plan(c,run.plan)||{name:'אימון',items:[]},N=run.entries.length;
  const tot=run.entries.reduce((a,e)=>a+e.sets.length,0),dn=run.entries.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0),all=dn===tot;
  let fx=run.fx;if(!(fx>=0&&fx<N)){fx=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(fx<0)fx=0}
  const en=run.entries[fx],e=ex(en.ex),it=p.items[fx]||{},exDone=en.sets.every(x=>x.done);
  let si=run.fs!=null&&run.fs<en.sets.length?run.fs:en.sets.findIndex(x=>!x.done);const editing=si>=0&&en.sets[si].done;
- const head=`<div class="fhead"><button class="icon" data-a="runList" aria-label="תצוגת רשימה לעריכת כל הסטים">${ic('list',20)}</button><div class="grow fct"><span class="kick">${esc(p.name)}</span><b class="num" id="elapsed">${mmss(runSecs(run))}</b></div><button class="icon" data-a="pauseRun" aria-label="${run.pausedAt?'המשך':'השהייה'}">${run.pausedAt?ic('play',20):'⏸'}</button><button class="icon" data-a="minRun" aria-label="יציאה מהמסך">✕</button></div>
- <span class="meter lt"><i style="width:${tot?100*dn/tot:0}%"></i></span>`;
- if(all)return `<div class="focus">${head}<div class="fdone"><div class="trophy">${ic('flame',56)}</div><h1 class="h1">כל הסטים הושלמו!</h1><p class="mut">${dn} סטים · ${mmss(runSecs(run))}</p><button class="btn wide fmain" data-a="finish">סיום ושליחה לערן</button><button class="btn g wide" data-a="runList">בדיקה ועריכה של הסטים</button></div></div>`;
+ const vol=Math.round(run.entries.reduce((a,x)=>a+x.sets.filter(y=>y.done).reduce((b,y)=>b+(+y.w||0)*(+y.r||0),0),0));
+ const head=`<div class="f2h"><button class="ib" data-a="minRun" aria-label="יציאה מהמסך">✕</button><div class="grow f2clock"><span>${esc(p.name)}</span><b class="num" id="elapsed">${mmss(runSecs(run))}</b></div><button class="ib" data-a="voiceT" aria-label="${VOICE.on?'השתקת המאמן הקולי':'הפעלת המאמן הקולי'}" aria-pressed="${VOICE.on}">${VOICE.on?'🔊':'🔇'}</button><button class="ib" data-a="pauseRun" aria-label="${run.pausedAt?'המשך':'השהייה'}">${run.pausedAt?ic('play',18):'❚❚'}</button><button class="ib" data-a="runList" aria-label="תצוגת רשימה לעריכת כל הסטים">${ic('list',18)}</button></div>
+ <div class="f2seg" role="img" aria-label="${dn} מתוך ${tot} סטים">${run.entries.map((x,i)=>`<i class="${i===fx?'on':''}"><b style="width:${100*x.sets.filter(y=>y.done).length/x.sets.length}%"></b></i>`).join('')}</div>`;
+ if(all)return `<div class="focus f2">${head}<div class="f2done"><div class="f2trophy">🏆</div><h1>כל הסטים הושלמו!</h1><div class="f2stat"><div><b class="num">${dn}</b>סטים</div><div><b class="num">${mmss(runSecs(run))}</b>זמן</div><div><b class="num">${vol>=1000?(vol/1000).toFixed(1)+'ט׳':nf(vol)}</b>נפח</div></div><button class="f2go" data-a="finish"><span class="f2gl"></span>סיום ושליחה לערן 🚀</button><button class="lnk" data-a="runList">בדיקה ועריכה של הסטים</button></div></div>`;
  const cur=si>=0?en.sets[si]:null,prev=si>=0?lastSet(c.id,run.plan,en.ex,si):null,best=bestOf(c.id,en.ex);
  const isLast=!editing&&dn===tot-1;
- const step=(k,v,lab,st,dd)=>`<div class="fstep"><span class="mut">${lab}</span><div class="sp"><button class="icon" data-a="fstep" data-e="${fx}" data-s="${si}" data-k="${k}" data-v="${-dd}" aria-label="הפחתת ${lab}">−</button><input type="number" inputmode="decimal" step="${st}" min="0" value="${esc(v)}" data-in="${k}" data-e="${fx}" data-s="${si}" aria-label="${lab}"><button class="icon" data-a="fstep" data-e="${fx}" data-s="${si}" data-k="${k}" data-v="${dd}" aria-label="הוספת ${lab}">+</button></div></div>`;
- return `<div class="focus">${head}
+ const dial=(k,v,lab,st,dd,pv)=>{const dif=pv!=null&&pv!==''&&v!==''&&v!=null?Math.round(((+v)-(+pv))*10)/10:null;
+  return `<div class="f2dial"><span class="f2dl">${lab}</span><input type="number" inputmode="decimal" step="${st}" min="0" value="${esc(v)}" data-in="${k}" data-e="${fx}" data-s="${si}" aria-label="${lab}" placeholder="0"><div class="f2db"><button data-a="fstep" data-e="${fx}" data-s="${si}" data-k="${k}" data-v="${-dd}" aria-label="הפחתת ${lab}">−</button><button data-a="fstep" data-e="${fx}" data-s="${si}" data-k="${k}" data-v="${dd}" aria-label="הוספת ${lab}">+</button></div>
+  <span class="f2dg">${pv!=null&&pv!==''?`פעם קודמת <b>${esc(pv)}</b>${dif?` <em class="${dif>0?'up':'dn'}">${dif>0?'▲':'▼'} ${Math.abs(dif)}</em>`:''}`:'&nbsp;'}</span></div>`};
+ const media=!e.vk&&!e.link&&e.anim;
+ return `<div class="focus f2" data-fx="${fx}">${head}
  ${run.pausedAt?`<div class="fpause"><b>האימון מושהה</b><span class="mut">השעון עצר.</span><button class="btn" data-a="pauseRun">${ic('play',16)} המשך</button></div>`:''}
- <div class="fnav"><button class="icon" data-a="fx" data-v="-1" ${fx===0?'disabled':''} aria-label="התרגיל הקודם">→</button><span>תרגיל ${fx+1} מתוך ${N}</span><button class="icon" data-a="fx" data-v="1" ${fx===N-1?'disabled':''} aria-label="התרגיל הבא">←</button></div>
- <h1 class="fname">${esc(e.name)}</h1>
- <p class="mut fsub">${esc(e.muscle||'')} · ${en.sets.length}×${esc(it.reps)}${+it.kg?` · ${esc(it.kg)} ק״ג`:''} · מנוחה ${esc(it.rest)} שנ׳</p>
- ${hasVid(e)?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}`:''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
- <div class="fsets">${en.sets.map((x,i)=>`<button class="${x.done?'ok':''} ${i===si?'cur':''}" data-a="fset" data-i="${i}" aria-label="סט ${i+1}${x.done?' (בוצע)':''}">${x.done?ic('check',14):i+1}</button>`).join('')}</div>
- ${cur?`<div class="fbig">סט ${si+1}<small> מתוך ${en.sets.length}</small>${editing?'<span class="kick"> · עריכה</span>':''}</div>
- ${(()=>{const ls=lastSession(c.id,en.ex);return `<div class="fref">${ls?`<span class="frl">פעם קודמת · ${new Date(ls.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}</span><span class="frs">${ls.sets.map((x,i)=>`<i class="${i===si?'on':''}">${esc(setShort(x))}</i>`).join('')}</span>`:'<span class="frl">פעם ראשונה בתרגיל הזה</span>'}${best?`<span class="frb">${ic('flame',13)} השיא: ${setTxt(best)}</span>`:''}${ls?`<button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button>`:''}</div>`})()}
- <div class="fsteps">${step('w',cur.w,'משקל (ק״ג)',0.5,2.5)}${step('r',cur.r,'חזרות',1,1)}</div>
- ${editing?`<button class="btn wide fmain" data-a="fset" data-i="-1">${ic('check',18)} שמירה</button>`
- :`<button class="btn wide fmain" data-a="setDone" data-e="${fx}" data-s="${si}">${ic('check',20)} ${isLast?'סיימתי את הסט האחרון':'סיימתי את הסט · למנוחה'}</button>`}`
- :`<div class="fdone sm"><b>${ic('check',18)} התרגיל הושלם</b><span class="mut">אפשר לגעת בסט כדי לתקן משקל או חזרות.</span></div>`}
- <div class="frow">${fx<N-1?`<button class="lnk" data-a="fx" data-v="1">${exDone?'לתרגיל הבא ←':'דילוג על התרגיל ←'}</button>`:''}<button class="lnk" data-a="finish">סיום ושליחה עכשיו</button></div>
+ <section class="f2hero${V.lastFx!==run.start+":"+fx?' in':''}">${(V.lastFx=run.start+":"+fx,'')}
+  <div class="f2ht"><span class="f2n">תרגיל ${fx+1}<small>/${N}</small></span>${e.muscle?`<span class="f2m">${esc(e.muscle)}</span>`:''}</div>
+  <div class="f2hb"><div class="grow"><h1 class="f2name">${esc(e.name)}</h1><p class="f2meta">${en.sets.length} סטים × ${esc(it.reps||'')} חזרות · מנוחה ${esc(it.rest||60)} שנ׳</p></div>${media?`<button class="f2thumb" data-a="vid" data-id="${e.id}" aria-label="הדגמה של ${esc(e.name)}"><img src="${esc(e.anim)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`:''}</div>
+  <div class="f2hn"><button class="ib s" data-a="fx" data-v="-1" ${fx===0?'disabled':''} aria-label="התרגיל הקודם">→</button>${hasVid(e)&&!media?`<button class="f2vb" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>`:media?`<button class="f2vb" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'▶ הדגמה'}</button>`:'<span></span>'}<button class="ib s" data-a="fx" data-v="1" ${fx===N-1?'disabled':''} aria-label="התרגיל הבא">←</button></div>
+ </section>
+ ${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}${e.cue?`<p class="f2cue">💡 ${esc(e.cue)}</p>`:''}
+ <div class="f2sets"><div class="f2sl">${cur?`סט <b class="num">${si+1}</b><small>/${en.sets.length}</small>${editing?' <em>עריכה</em>':''}`:'<b>✓ הושלם</b>'}</div><div class="f2pills">${en.sets.map((x,i)=>`<button class="${x.done?'ok':''} ${i===si?'cur':''}" data-a="fset" data-i="${i}" aria-label="סט ${i+1}${x.done?' (בוצע)':''}">${x.done?ic('check',14):i+1}</button>`).join('')}</div></div>
+ ${cur?`<div class="f2dials">${dial('w',cur.w,'ק״ג',0.5,2.5,prev?prev.w:null)}${dial('r',cur.r,'חזרות',1,1,prev?prev.r:null)}</div>
+ <div class="f2rec">${best?`<span>🏆 השיא: <b>${setTxt(best)}</b></span>`:'<span>✨ פעם ראשונה בתרגיל</span>'}${vol?`<span>🏋️ היום: <b>${vol>=1000?(vol/1000).toFixed(1)+' טון':nf(vol)+' ק״ג'}</b></span>`:''}${best||prev?`<button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button>`:''}</div>
+ ${editing?`<button class="f2go" data-a="fset" data-i="-1"><span class="f2gl"></span>${ic('check',20)} שמירה</button>`
+ :`<button class="f2go" data-a="setDone" data-e="${fx}" data-s="${si}"><span class="f2gl"></span>${ic('check',22)} ${isLast?'הסט האחרון!':'סט הושלם'}</button>`}`
+ :`<div class="f2exd"><b>${ic('check',18)} התרגיל הושלם</b><span class="mut">אפשר לגעת בסט כדי לתקן.</span>${fx<N-1?`<button class="f2go sm" data-a="fx" data-v="1"><span class="f2gl"></span>לתרגיל הבא ←</button>`:''}</div>`}
+ <div class="frow">${fx<N-1&&!exDone?`<button class="lnk" data-a="fx" data-v="1">דילוג על התרגיל ←</button>`:'<span></span>'}<button class="lnk" data-a="finish">סיום ושליחה עכשיו</button></div>
  </div>`;
 }
 function session(c,run){
@@ -945,13 +979,43 @@ function session(c,run){
 const RR=112,RC=2*Math.PI*RR;
 function restOv(){
  const r=V.rest;if(!r)return'';
- if(r.done)return `<div class="ov go" role="alertdialog" aria-label="המנוחה הסתיימה"><div class="big">יאללה!</div><p>המנוחה הסתיימה. הבא בתור:</p><h2>${esc(r.next)}</h2><button class="btn wide" data-a="restClose">ממשיכים</button></div>`;
+ if(r.done)return `<div class="ov go" role="alertdialog" aria-label="המנוחה הסתיימה"><div class="big">יאללה!</div><p>הבא בתור:</p><h2>${esc(r.next)}</h2>${r.sub?`<p class="gosub">${esc(r.sub)}</p>`:''}<button class="btn wide" data-a="restClose">ממשיכים 💪</button></div>`;
  const ms=Math.max(0,r.end-Date.now());
- return `<div class="ov" role="dialog" aria-label="טיימר מנוחה"><span class="kick">מנוחה</span><div class="ringw"><svg class="ring" viewBox="0 0 260 260"><circle class="trk" cx="130" cy="130" r="${RR}"/><circle class="prg" id="rest-r" cx="130" cy="130" r="${RR}" stroke-dasharray="${RC}" stroke-dashoffset="${RC*(1-ms/(r.dur*1000))}"/></svg><div class="big num" id="rest-n">${mmss(Math.ceil(ms/1000))}</div></div><p>הבא: <b>${esc(r.next)}</b></p><div class="row"><button class="btn g" data-a="restAdd">+15 שנ׳</button><button class="btn" data-a="restClose">דילוג על המנוחה</button></div></div>`;
+ return `<div class="ov rest2" role="dialog" aria-label="טיימר מנוחה"><span class="rk">מנוחה</span><div class="ringw"><svg class="ring" viewBox="0 0 260 260"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient></defs><circle class="trk" cx="130" cy="130" r="${RR}"/><circle class="prg" id="rest-r" cx="130" cy="130" r="${RR}" stroke="url(#rg)" stroke-dasharray="${RC}" stroke-dashoffset="${RC*(1-ms/(r.dur*1000))}"/></svg><div class="big num" id="rest-n">${mmss(Math.ceil(ms/1000))}</div></div>
+ <p class="rtip">${esc(r.tip||'')}</p>
+ <div class="rnext">${r.img?`<img src="${esc(r.img)}" alt="" referrerpolicy="no-referrer">`:'<span class="rni">⚡</span>'}<span class="grow"><small>הבא בתור</small><b>${esc(r.next)}</b>${r.sub?`<span>${esc(r.sub)}</span>`:''}</span></div>
+ <div class="row"><button class="btn g" data-a="restAdd">+15 שנ׳</button><button class="btn" data-a="restClose">דילוג על המנוחה</button></div></div>`;
+}
+async function storyShare(){
+ const m=V.sum;if(!m)return;toast('מכינים את התמונה…');
+ const W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('900 italic 100px Rubik');await document.fonts.load('700 60px Heebo')}catch(e){}
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1a0d06');g.addColorStop(.5,'#0b0b0d');g.addColorStop(1,'#0b0b0d');x.fillStyle=g;x.fillRect(0,0,W,H);
+ let rg=x.createRadialGradient(W*.85,H*.12,0,W*.85,H*.12,900);rg.addColorStop(0,'#ff5a1f88');rg.addColorStop(1,'#ff5a1f00');x.fillStyle=rg;x.fillRect(0,0,W,H);
+ rg=x.createRadialGradient(W*.1,H*.9,0,W*.1,H*.9,800);rg.addColorStop(0,'#ffd23f40');rg.addColorStop(1,'#ffd23f00');x.fillStyle=rg;x.fillRect(0,0,W,H);
+ x.strokeStyle='#ffffff10';x.lineWidth=2;for(let i=-H;i<W;i+=60){x.beginPath();x.moveTo(i,H);x.lineTo(i+H*.45,0);x.stroke()}
+ const img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src='/brand/wordart.webp'});
+ if(img){const w=640,h=w*img.height/img.width;x.drawImage(img,(W-w)/2,140,w,h)}
+ x.direction='rtl';x.textAlign='center';
+ const tape=(t,y,rot,bg,fg,size)=>{x.save();x.translate(W/2,y);x.rotate(rot);x.font=`900 ${size}px Rubik`;const tw=x.measureText(t).width+60;x.fillStyle=bg;x.fillRect(-tw/2,-size*.85,tw,size*1.3);x.fillStyle=fg;x.fillText(t,0,size*.25);x.restore()};
+ tape('האימון של היום ✓',640,-.03,'#ffd23f','#0a0a0a',64);
+ x.fillStyle='#fff';x.font='900 italic 104px Rubik';let t=m.name;while(x.measureText(t).width>W-140&&t.length>4)t=t.slice(0,-2);if(t!==m.name)t+='…';x.fillText(t,W/2,830);
+ x.fillStyle='#ffffffaa';x.font='500 44px Heebo';x.fillText(new Date(m.at||Date.now()).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'}),W/2,910);
+ const vol=m.vol>=1000?(m.vol/1000).toFixed(1):nf(m.vol),stats=[[String(m.min),'דקות'],[String(m.sets),'סטים'],[vol,m.vol>=1000?'טון הורמו':'ק״ג הורמו']];
+ stats.forEach(([v,l],i)=>{const cx=W-200-i*340,cy=1200;x.fillStyle='#ffffff10';x.beginPath();x.roundRect(cx-150,cy-170,300,300,44);x.fill();x.strokeStyle='#ffffff22';x.lineWidth=3;x.stroke();
+  x.fillStyle=i===2?'#ffd23f':'#fff';x.font='900 italic 118px Rubik';x.fillText(v,cx,cy+10);x.fillStyle='#ffffffb0';x.font='600 40px Heebo';x.fillText(l,cx,cy+80)});
+ let y=1500;if(m.prs&&m.prs.length){x.fillStyle='#ff5a1f';x.beginPath();x.roundRect(110,y-80,W-220,110+Math.min(3,m.prs.length)*72,40);x.fill();x.fillStyle='#fff';x.font='900 italic 64px Rubik';x.fillText(m.prs.length===1?'🏆 שיא אישי חדש!':`🏆 ${m.prs.length} שיאים אישיים!`,W/2,y);x.font='600 46px Heebo';
+  m.prs.slice(0,3).forEach((p,i)=>{x.fillText(`${p.name} · ${setTxt(p.set)}`.slice(0,40),W/2,y+80+i*72)});y+=200+Math.min(3,m.prs.length)*72}
+ else{x.fillStyle='#ffffffcc';x.font='800 italic 60px Rubik';x.fillText('עוד אימון בכיס 💪',W/2,y)}
+ x.fillStyle='#ff5a1f';x.font='900 italic 54px Rubik';x.fillText('מתחזקים עם ערן פלג',W/2,H-170);x.fillStyle='#ffffff80';x.font='500 36px Heebo';x.fillText('היידה באבי 🔥',W/2,H-110);
+ const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)return toast('לא הצלחנו ליצור תמונה');
+ const file=new File([blob],'מתחזקים-אימון.png',{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
+ const u=URL.createObjectURL(blob);V.modal={k:'storyImg',u};render();
 }
 function sumOv(){
  const m=V.sum;if(!m)return'';
- return `<div class="ov sum" role="dialog" aria-label="סיכום אימון"><div class="trophy">${ic('flame',48)}</div><h1 class="h1">כל הכבוד!</h1><p>${esc(m.name)} · נשלח לערן</p><div class="sgrid"><div><b class="num">${m.min}</b>דקות</div><div><b class="num">${m.sets}</b>סטים</div><div><b class="num">${m.vol.toLocaleString('he-IL')}</b>ק״ג נפח</div></div>${m.prs&&m.prs.length?`<div class="prnew"><b>${ic('flame',18)} ${m.prs.length===1?'שיא אישי חדש!':m.prs.length+' שיאים אישיים חדשים!'}</b>${m.prs.map(x=>`<div>${esc(x.name)} · <span>${setTxt(x.set)}</span></div>`).join('')}</div>`:''}${m.lid?`<button class="btn g wide" style="max-width:380px" data-a="ask" data-k="workout" data-id="${m.lid}">${ic('chat',18)} שאלה או הערה לערן על האימון</button>`:''}<button class="btn wide" style="max-width:380px" data-a="sumClose">סגירה</button></div>`;
+ return `<div class="ov sum" role="dialog" aria-label="סיכום אימון"><div class="trophy">${ic('flame',48)}</div><h1 class="h1">כל הכבוד!</h1><p>${esc(m.name)} · נשלח לערן</p><div class="sgrid"><div><b class="num">${m.min}</b>דקות</div><div><b class="num">${m.sets}</b>סטים</div><div><b class="num">${m.vol.toLocaleString('he-IL')}</b>ק״ג נפח</div></div>${m.prs&&m.prs.length?`<div class="prnew"><b>${ic('flame',18)} ${m.prs.length===1?'שיא אישי חדש!':m.prs.length+' שיאים אישיים חדשים!'}</b>${m.prs.map(x=>`<div>${esc(x.name)} · <span>${setTxt(x.set)}</span></div>`).join('')}</div>`:''}<button class="btn wide story" style="max-width:380px" data-a="story">📸 שיתוף לסטורי</button>${m.lid?`<button class="btn g wide" style="max-width:380px" data-a="ask" data-k="workout" data-id="${m.lid}">${ic('chat',18)} שאלה או הערה לערן על האימון</button>`:''}<button class="btn wide" style="max-width:380px" data-a="sumClose">סגירה</button></div>`;
 }
 
 /* client home */
@@ -1111,6 +1175,7 @@ function pushCard(full){
 function openGo(q){
  const cv=q.get('call');if(cv&&ME&&/^[0-9a-f-]{36}$/.test(cv)){callFromPush(cv);if(!q.get('go'))return}
  const go=q.get('go');if(!go||!ME)return;
+ if(go==='live'){if(ME.role==='trainer'){V.tab='clients';V.scr=null;render();window.scrollTo(0,0)}return}
  if(go==='challenge'){const id=q.get('ch');if(id&&/^[0-9a-f-]{36}$/.test(id)){V.modal={k:'chal',id};chBoard(id,true).then(()=>render()).catch(()=>{});render()}return}
  if(ME.role==='trainer'){V.cid=null;if(go==='chat'){V.tab='chat';V.chat=q.get('c')||null;V.scrollEnd=true}else if(go==='feed')V.tab='feed';else V.tab='clients'}
  else if(V.scr==='c'){V.tab=['chat','home','meals','workout','progress'].includes(go)?go:'home';if(go==='chat')V.scrollEnd=true}
@@ -1839,6 +1904,7 @@ function modal(){
  if(m.k==='exh')return exHistSheet(m);
  if(m.k==='muse')return wrap(museSheet());
  if(m.k==='chal')return wrap(chSheet(m));
+ if(m.k==='storyImg')return wrap(`<h3>התמונה לסטורי</h3><p class="mut">לחיצה ארוכה על התמונה ← שמירה, ואז מעלים לסטורי.</p><img class="storyimg" src="${m.u}" alt="תמונת סיכום האימון"><a class="btn wide" href="${m.u}" download="מתחזקים-אימון.png">הורדה</a>`);
  if(m.k==='chNew')return wrap(chNewForm());
  if(m.k==='waNew')return wrap(waNewForm());
  if(m.k==='xrev')return wrap(reviewSheet());
@@ -1973,27 +2039,34 @@ const A={
  cancelEx:()=>{if(V.isNew)S.pool=S.pool.filter(e=>e.id!==V.isNew);V.edit=V.isNew=null;render()},
  delEx:d=>ask('למחוק את התרגיל מהמאגר? הוא יוסר גם מתוכניות קיימות.',()=>{S.pool=S.pool.filter(e=>e.id!==d.id);S.clients.forEach(c=>c.plans.forEach(p=>p.items=p.items.filter(i=>i.ex!==d.id)));V.edit=V.isNew=null}),
  rmVid:d=>{const e=S.pool.find(x=>x.id===d.id);if(e){delete e.vk;save();render()}},
- start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),mode:'focus',fx:0,entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:(()=>{const w=prevW(c.id,p.id,it.ex,si);return w!==''&&w!=null?w:(+it.kg?String(it.kg):'')})(),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
+ start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),mode:'focus',fx:0,entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:(()=>{const w=prevW(c.id,p.id,it.ex,si);return w!==''&&w!=null?w:(+it.kg?String(it.kg):'')})(),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0);{const r=S.active[c.id],e0=ex(r.entries[0].ex);say('יאללה, מתחילים! תרגיל ראשון: '+sayEx(e0,p.items[0],r.entries[0].sets.length),true);liveSend(r);wakeOn()}},
  vid:d=>{V.open=V.open===d.id?null:d.id;render()},
  setDone:d=>{
   const c=curC(),run=S.active[c.id],p=plan(c,run.plan),en=run.entries[+d.e],s=en.sets[+d.s];
   s.done=!s.done;save();V.just=s.done?d.e+'-'+d.s:null;buzz(s.done?[15,40,15]:8);
   if(s.done){
+   const pb=bestOf(c.id,en.ex),earlier=en.sets.filter((x,i)=>i!==+d.s&&x.done&&+x.r>0);
+   const isPR=+s.r>0&&pb&&betterSet(s,pb)&&earlier.every(x=>betterSet(s,x));
    en.sets.forEach((x,i)=>{if(i>+d.s&&!x.done&&(x.w===''||x.w==null)&&s.w!=='')x.w=s.w});
-   const si=en.sets.findIndex(x=>!x.done);let next=null;
-   if(si>=0)next=`${ex(en.ex).name} · סט ${si+1}`;
-   else{const ne=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(ne>=0)next=ex(run.entries[ne].ex).name}
-   run.fs=null;if(si<0){const ne=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(ne>=0)run.fx=ne}save();
-   if(next){const rest=Math.max(5,+((p.items[+d.e]||{}).rest)||60);V.rest={end:Date.now()+rest*1000,dur:rest,next,done:false}}
-   else toast('כל הסטים הושלמו! אפשר לסיים ולשלוח לערן');
-  }
+   const si=en.sets.findIndex(x=>!x.done);let next=null,sub='',img='',sayN='';
+   const setSub=(ee,k)=>{const x=ee.sets[k];return `סט ${k+1} מתוך ${ee.sets.length}${x?` · ${+x.w?x.w+' ק״ג × ':''}${x.r} חזרות`:''}`};
+   if(si>=0){const e0=ex(en.ex);next=e0.name;sub=setSub(en,si);img=(!e0.vk&&!e0.link&&e0.anim)||'';sayN=`יאללה! סט ${si+1}`}
+   else{const ne=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(ne>=0){const e1=ex(run.entries[ne].ex),k=run.entries[ne].sets.findIndex(y=>!y.done);next=e1.name;sub=setSub(run.entries[ne],k);img=(!e1.vk&&!e1.link&&e1.anim)||'';sayN='יאללה! התרגיל הבא: '+sayEx(e1,p.items[ne],run.entries[ne].sets.length)}}
+   run.fs=null;if(si<0){const ne=run.entries.findIndex(x=>x.sets.some(y=>!y.done));if(ne>=0)run.fx=ne}save();liveSend(run);
+   if(next){const rest=Math.max(5,+((p.items[+d.e]||{}).rest)||60);V.rest={end:Date.now()+rest*1000,dur:rest,next,sub,img,say:sayN,tip:TIPS[Math.random()*TIPS.length|0],done:false};if(!isPR)say(si>=0?`מעולה. ${rest} שניות מנוחה`:`תרגיל הושלם! ${rest} שניות מנוחה`,true)}
+   else{toast('כל הסטים הושלמו! אפשר לסיים ולשלוח לערן');if(!isPR)say('כל הסטים הושלמו! אלוף. עכשיו סיום ושליחה לערן',true)}
+   if(isPR)setTimeout(()=>prBoom(ex(en.ex).name,setShort(s),setShort(pb)),60);
+  }else liveSend(run);
   render();
  },
  restAdd:()=>{if(V.rest){V.rest.end+=15000;V.rest.dur+=15}},
  restClose:()=>{V.rest=null;render()},
  runList:()=>{const r=S.active[V.cid];if(r){r.mode='list';save()}render();window.scrollTo(0,0)},
  runFocus:()=>{const r=S.active[V.cid];if(r){r.mode='focus';r.fs=null;save()}render();window.scrollTo(0,0)},
- fx:d=>{const r=S.active[V.cid];if(!r)return;const n=r.entries.length,cur=r.fx>=0?r.fx:0;r.fx=Math.min(n-1,Math.max(0,cur+(+d.v)));r.fs=null;V.open=null;save();render();window.scrollTo(0,0)},
+ fx:d=>{const r=S.active[V.cid];if(!r)return;const n=r.entries.length,cur=r.fx>=0?r.fx:0;r.fx=Math.min(n-1,Math.max(0,cur+(+d.v)));r.fs=null;V.open=null;save();render();window.scrollTo(0,0);if(r.fx!==cur){const c=curC(),p=plan(c,r.plan)||{items:[]};say(sayEx(ex(r.entries[r.fx].ex),p.items[r.fx],r.entries[r.fx].sets.length),true)}},
+ voiceT:()=>{VOICE.on=!VOICE.on;try{localStorage.setItem('etp-voice',VOICE.on?'1':'0')}catch(e){}if(VOICE.on){heVoice();if(VOICE.none)toast('אין קול בעברית בטלפון הזה. אפשר להוסיף בהגדרות ← נגישות ← תוכן מוקרא');else say('המאמן הקולי פועל',true)}else try{speechSynthesis.cancel()}catch(e){}render()},
+ liveCheer:async d=>{buzz(12);const r=await SB.rpc('live_cheer',{p_client:d.id,p_emoji:d.e});if(r.error)return toast('לא נשלח. נסו שוב');const c=S.clients.find(x=>x.id===d.id);toast(`${d.e==='יאללה'?'יאללה!':d.e} נשלח ל${c?first(c.name):'מתאמן'}`)},
+ story:()=>storyShare(),
  fset:d=>{const r=S.active[V.cid];if(!r)return;r.fs=+d.i<0?null:+d.i;save();render()},
  fstep:d=>{const r=S.active[V.cid];if(!r)return;const st=r.entries[+d.e].sets[+d.s];const v=Math.max(0,Math.round(((+st[d.k]||0)+(+d.v))*10)/10);st[d.k]=v;save();render()},
  finish:()=>{
@@ -2006,14 +2079,14 @@ const A={
   S.wlogs.push(l);put('workout_logs',{id:l.id,client_id:c.id,plan_id:l.plan,plan_name:l.planName,started_at:new Date(l.start).toISOString(),ended_at:new Date(l.end).toISOString(),entries});notify(c.id,'workout',l.id,`${c.name} · סיום אימון: ${p.name} (${n}/${tot} סטים)${prs.length?` · ${prs.length===1?'שיא אישי חדש':prs.length+' שיאים אישיים חדשים'} 🏆`:''}`);
   const vol=Math.round(entries.reduce((a,e)=>a+e.sets.reduce((b,x)=>b+(+x.w||0)*(+x.r||0),0),0));
   V.sum={lid:l.id,name:p.name,min:Math.max(1,Math.round(runSecs(run)/60)),sets:n,vol,prs};V.min=false;
-  delete S.active[c.id];V.rest=null;V.exOpen=null;save();render();window.scrollTo(0,0);cheer('האימון נשלח לערן');
+  liveSend(run,true);wakeOff();V.sum.at=l.end;V.sum.prsN=prs.length;delete S.active[c.id];V.rest=null;V.exOpen=null;save();render();window.scrollTo(0,0);cheer('האימון נשלח לערן');say('כל הכבוד! האימון נשלח לערן',true);
  },
- cancelRun:()=>ask('לבטל את האימון? הסטים שסומנו לא יישמרו.',()=>{delete S.active[V.cid];V.rest=null;V.min=false},'כן, לבטל'),
+ cancelRun:()=>ask('לבטל את האימון? הסטים שסומנו לא יישמרו.',()=>{liveSend(S.active[V.cid],true);wakeOff();delete S.active[V.cid];V.rest=null;V.min=false},'כן, לבטל'),
  pauseRun:()=>{const r=S.active[V.cid];if(!r)return;if(r.pausedAt){r.pausedMs=(r.pausedMs||0)+(Date.now()-r.pausedAt);r.pausedAt=null}else{r.pausedAt=Date.now();V.rest=null}save();render()},
  minRun:()=>{V.min=true;V.rest=null;V.tab='home';render();window.scrollTo(0,0)},
  openRun:()=>{V.min=false;V.modal=null;render();window.scrollTo(0,0)},
  runFinishThen:d=>{V.modal=null;const before=!!S.active[V.cid];A.finish();if(before&&!S.active[V.cid]&&d.then==='logout')doLogout()},
- runCancelThen:d=>{delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
+ runCancelThen:d=>{liveSend(S.active[V.cid],true);wakeOff();delete S.active[V.cid];V.rest=null;V.min=false;V.modal=null;save();if(d.then==='logout')doLogout();else{render();toast('האימון בוטל')}},
  pick:d=>{const c=curC(),m=c.nutrition.find(x=>x.id===d.m),o=optText(m.cats[d.c][+d.i]),dr=draft(c.id,m.id),a=dr.picks[d.c];buzz(8);const i=a.indexOf(o),n=pickLim(m,d.c);if(i>=0)a.splice(i,1);else{a.push(o);if(n)while(a.length>n)a.shift()}save();render()},
  pushOn:()=>enablePush(),
  reactOpen:d=>{V.modal={k:'react',id:d.id};render()},
@@ -2250,7 +2323,8 @@ window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join-'))
 
 setInterval(()=>{
  const r=V.rest;
- if(r&&!r.done){const left=Math.max(0,Math.ceil((r.end-Date.now())/1000));const n=document.getElementById('rest-n'),g=document.getElementById('rest-r');if(n)n.textContent=mmss(left);if(g)g.setAttribute('stroke-dashoffset',RC*(1-Math.max(0,r.end-Date.now())/(r.dur*1000)));if(left<=0){r.done=true;beep();render()}}
+ if(r&&!r.done){const left=Math.max(0,Math.ceil((r.end-Date.now())/1000));const n=document.getElementById('rest-n'),g=document.getElementById('rest-r');if(n)n.textContent=mmss(left);if(g)g.setAttribute('stroke-dashoffset',RC*(1-Math.max(0,r.end-Date.now())/(r.dur*1000)));if(r.said!==left){r.said=left;if(left===10&&r.dur>15)say('עוד עשר שניות');else if(left>=1&&left<=3)say(['','אחת','שתיים','שלוש'][left],true)}if(left<=0){r.done=true;beep();buzz([60,40,60]);say(r.say||'יאללה!',true);render()}}
+ if(ME&&ME.role==='client'){const run=S.active[ME.id];if(run&&!run.pausedAt&&!V.min)wakeOn();else if(WL)wakeOff();if(run&&Date.now()-liveT>240000)liveSend(run)}
  if(V.scr==='c'){const run=S.active[V.cid];if(run)for(const id of ['elapsed','elapsed2']){const el=document.getElementById(id);if(el)el.textContent=mmss(runSecs(run))}}
 },250);
 
@@ -2285,6 +2359,8 @@ function subscribe(){
  if(chan)return;
  chan=SB.channel('live-'+ME.id);
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>callIncoming(p.new));
+ chan.on('postgres_changes',{event:'*',schema:'public',table:'live_runs'},p=>{const r=p.new;if(!r||!r.client_id||ME.role!=='trainer')return;S.live=(S.live||[]).filter(x=>x.client_id!==r.client_id).concat([r]);if(V.tab==='clients'&&!V.modal){clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},400)}});
+ chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'live_cheers'},p=>{const r=p.new;if(r&&ME.role==='client'&&r.client_id===ME.id&&S.active[ME.id]&&Date.now()-new Date(r.created_at).getTime()<60000)showCheer(r.emoji)});
  chan.on('postgres_changes',{event:'*',schema:'public',table:'challenges'},p=>{const r=p.new;if(p.eventType==='DELETE'){S.chal=(S.chal||[]).filter(x=>x.id!==(p.old||{}).id)}else if(r&&r.id){S.chal=(S.chal||[]).filter(x=>x.id!==r.id).concat([r])}clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},600)});
  chan.on('postgres_changes',{event:'*',schema:'public',table:'challenge_members'},p=>{const r=p.new&&p.new.challenge_id?p.new:p.old;if(!r)return;if(p.eventType==='DELETE')S.chm=(S.chm||[]).filter(m=>!(m.challenge_id===r.challenge_id&&m.client_id===r.client_id));else if(!chMine(r.challenge_id,r.client_id))S.chm=(S.chm||[]).concat([r]);if(V.board)delete V.board[r.challenge_id];clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},600)});
  chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>{const r=p.new;if(CALL&&r&&r.id===CALL.id&&r.status==='active'&&CALL.dir==='in'&&CALL.st==='ring')return callClose('נענתה במכשיר אחר');if(CALL&&r&&r.id===CALL.id&&!['ringing','active'].includes(r.status)&&CALL.st!=='end')callClose(r.status==='declined'?'השיחה נדחתה':r.status==='busy'?'תפוס':CALL.t0?'השיחה הסתיימה':'השיחה הסתיימה')});
