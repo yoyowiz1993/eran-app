@@ -842,7 +842,7 @@ fieldset.chk{border:0;padding:0;margin:0 0 10px;display:flex;gap:8px;flex-wrap:w
 .ov.rest2{background:radial-gradient(80% 50% at 50% 30%,#ff5a1f30,transparent 70%),#0b0b0d;gap:16px}
 .rest2 .rk{font:900 italic 18px Rubik,sans-serif;background:#ffd23f;color:#0a0a0a;padding:3px 14px;transform:rotate(-2deg)}
 .rest2 .ring .prg{stroke-width:16;filter:drop-shadow(0 0 10px #ff5a1f99)}
-.rest2 .ringw .big{font:900 italic clamp(64px,19vw,92px) Rubik,sans-serif}
+.rest2 .ringw .big{font:900 italic clamp(50px,14.5vw,74px) Rubik,sans-serif;padding-inline-end:.06em}
 .rtip{color:#ffffffb0;font-size:16px!important}
 .rnext{display:flex;align-items:center;gap:12px;background:#ffffff0d;border:1px solid #ffffff1a;border-radius:20px;padding:10px 12px;width:min(360px,88vw);text-align:start}
 .rnext img{width:58px;height:58px;border-radius:14px;background:#fff;object-fit:contain;flex:none}.rni{width:58px;height:58px;border-radius:14px;background:#ff5a1f;display:grid;place-items:center;font-size:26px;flex:none}
