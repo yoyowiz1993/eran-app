@@ -1904,14 +1904,32 @@ async function decodeImage(file){
  }catch(e){return null}finally{URL.revokeObjectURL(u)}
 }
 function cMeals(c){
- const tg=c.targets;
- return `<h2>התפריט להיום</h2>${c.nutrition.length?dayCard(c):''}${waterCard(c)}<p class="mut">בכל קטגוריה סמנו מה שאכלתם. הסיכום למעלה מתעדכן לפי מה שסימנתם. צרפו תמונה ושלחו לערן.</p>
- ${c.nutrition.map(m=>{const d=draft(c.id,m.id);const sent=S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];
-  return `<div class="card mcard"><div class="row"><h3 class="grow"><span>${esc(m.name)}</span></h3>${sent?`<span class="okt">נשלח ב-${hm(sent.t)}</span>`:''}</div>
-  ${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${pickN(m,k)>1?`<span class="pickc ${d.picks[k].length>=pickN(m,k)?'ok':''}">בחרו ${pickN(m,k)} · ${d.picks[k].length}/${pickN(m,k)}</span>`:''}</span>${m.cats[k].map((o,i)=>{const ot=optText(o),on=d.picks[k].includes(ot);const v=optFull(o);return `<button class="chip mc ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><span>${on?ic('check',16):''}${esc(ot)}</span>${v?`<small class="mac">${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</small>`:''}</button>`}).join('')}</div>`:'').join('')}
-  ${(()=>{const v=picksMac(m,d.picks);return v?`<p class="msum">בארוחה הזו: <b>${nf(v.kcal)} קק״ל</b> · חלבון ${Math.round(v.p)} · פחמימה ${Math.round(v.c)} · שומן ${Math.round(v.f)} ג׳</p>`:''})()}
-  <div class="mphotos">${d.photos.length?`<div class="mgrid">${d.photos.map((u,i)=>`<div class="mth"><img src="${esc(u)}" alt="תמונה ${i+1} של הארוחה"><button class="mx" data-a="rmPhoto" data-m="${m.id}" data-i="${i}" aria-label="הסרת תמונה ${i+1}">✕</button></div>`).join('')}${d.photos.length<MAXPH?`<label class="mth madd" aria-label="הוספת תמונה">${ic('camera',22)}<span>הוספה</span><input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`:''}</div><p class="tiny">${d.photos.length} מתוך ${MAXPH} תמונות</p>`:`<label class="btn g upl">${ic('camera',18)} צילום או העלאת תמונות של הארוחה<input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
-  ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן על הארוחה</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}${extraCard(c)}`;
+ const tg=c.targets,e=eaten(c),b=burned(c),bal=e.kcal-b.total;
+ const sentOf=m=>S.mlogs.filter(l=>l.cid===c.id&&l.meal===m.id&&l.date===today()).sort((a,b)=>b.t-a.t)[0];
+ if(V.mealOpen===undefined){const nx=c.nutrition.find(m=>!sentOf(m));V.mealOpen=nx?nx.id:null}
+ const pct=(v,t)=>t?Math.min(100,Math.round(100*v/t)):0,R=54,C=2*Math.PI*R;
+ const mac=(k,l,v,t)=>`<div class="nmac"><span class="nml"><i class="cdot" style="background:var(--${k})"></i>${l}</span><span class="num nmv">${v}<small>${t?` / ${t}`:''} ג׳</small></span><span class="hmb"><i style="width:${pct(v,t)}%;background:var(--${k})"></i></span></div>`;
+ const hero=c.nutrition.length||tg?`<section class="htoday ntoday">
+  <div class="hcal" style="width:124px;height:124px"><svg class="hring" width="124" height="124" viewBox="0 0 124 124" aria-hidden="true"><defs><linearGradient id="ncg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient></defs><circle cx="62" cy="62" r="${R}" fill="none" stroke="var(--card2)" stroke-width="11"/><circle cx="62" cy="62" r="${R}" fill="none" stroke="url(#ncg)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-(tg?Math.min(1,e.kcal/tg.kcal):0))}" transform="rotate(-90 62 62)"/></svg><div class="hcin"><b class="num">${nf(e.kcal)}</b><small>${tg?`מתוך ${nf(tg.kcal)}`:'קק״ל'}</small><span>${tg?(e.kcal>tg.kcal?`${nf(e.kcal-tg.kcal)} מעל`:`נשארו ${nf(tg.kcal-e.kcal)}`):''}</span></div></div>
+  <div class="hminis">${mac('protein','חלבון',e.p,tg&&tg.p)}${mac('carb','פחמימה',e.c,tg&&tg.c)}${mac('fat','שומן',e.f,tg&&tg.fat)}</div>
+  <div class="hfoot"><span>${bal>0?'עודף':'גירעון'} <b class="num ${bal>0?'sk-or':'sk-ok'}">${nf(Math.abs(bal))}</b></span><span>שריפה <b class="num">${nf(b.total)}</b></span><span>${e.n}/${c.nutrition.length} ארוחות</span><button class="hadd" data-a="foodAdd">${ic('plus',14)} מזון</button></div>
+ </section>`:'';
+ const meals=c.nutrition.map((m,mi)=>{const d=draft(c.id,m.id),sent=sentOf(m),o=V.mealOpen===m.id,v=picksMac(m,d.picks),nPick=CATS.reduce((a,[k])=>a+(d.picks[k]||[]).length,0),chg=sent&&mealChanged(d,sent);
+  const st=sent?(chg?['יש שינויים','warn']:[`✓ ${hm(sent.t)}`,'ok']):nPick?[`${nPick} נבחרו`,'']:null;
+  const body=`${CATS.map(([k,l])=>(m.cats[k]||[]).length?`<div class="ncat"><span class="ncl"><i class="cdot" style="background:var(--${k})"></i>${l}${pickN(m,k)>1?`<span class="pickc ${d.picks[k].length>=pickN(m,k)?'ok':''}">${d.picks[k].length}/${pickN(m,k)}</span>`:''}</span><div class="nchips">${m.cats[k].map((o2,i)=>{const ot=optText(o2),on=d.picks[k].includes(ot),vv=optFull(o2);return `<button class="nchip ${on?'on':''}" style="--cc:var(--${k})" aria-pressed="${on}" data-a="pick" data-m="${m.id}" data-c="${k}" data-i="${i}"><b>${on?'✓ ':''}${esc(ot)}</b>${vv?`<small>${nf(vv.kcal)} קק״ל · ח ${Math.round(vv.p)}</small>`:''}</button>`}).join('')}</div></div>`:'').join('')}
+   ${v?`<div class="nsum"><b class="num">${nf(v.kcal)}</b> קק״ל · ח ${Math.round(v.p)} · פ ${Math.round(v.c)} · ש ${Math.round(v.f)}</div>`:''}
+   <div class="nph">${d.photos.map((u,i)=>`<div class="mth"><img src="${esc(u)}" alt="תמונה ${i+1} של הארוחה"><button class="mx" data-a="rmPhoto" data-m="${m.id}" data-i="${i}" aria-label="הסרת תמונה ${i+1}">✕</button></div>`).join('')}${d.photos.length<MAXPH?`<label class="mth madd" aria-label="הוספת תמונה">${ic('camera',20)}<span>${d.photos.length?'עוד':'תמונה'}</span><input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`:''}</div>
+   ${!sent?`<button class="f2go sm" data-a="sendMeal" data-m="${m.id}"><span class="f2gl"></span>שליחה לערן</button>`:chg?`<button class="f2go sm" data-a="sendMeal" data-m="${m.id}"><span class="f2gl"></span>שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} נשלח לערן ב-${hm(sent.t)}</div>`}
+   ${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}`;
+  return `<div class="nmeal${o?' open':''}${sent&&!chg?' sent':''}"><button class="nmh" data-a="mealOpen" data-id="${m.id}" aria-expanded="${o}"><span class="nmi">${sent&&!chg?ic('check',18):['🌅','☀️','🍎','🌙','🥗','🍽️'][mi%6]}</span><span class="grow"><b>${esc(m.name)}</b><small>${v?`${nf(v.kcal)} קק״ל · ח ${Math.round(v.p)}`:CATS.filter(([k])=>(m.cats[k]||[]).length).map(([,l])=>l).join(' · ')}</small></span>${st?`<span class="mep ${st[1]}">${st[0]}</span>`:''}<span class="mech" aria-hidden="true">${CHEV}</span></button>${o?`<div class="nmb">${body}</div>`:''}</div>`}).join('');
+ const fl=flogsOn(c.id),flt=fl.reduce((a,x)=>a+x.kcal,0);
+ return `<h2>התפריט להיום</h2>${hero}
+ ${c.nutrition.length?`<div class="nmeals">${meals}</div>`:'<div class="pgempty"><span>🍽️</span><b>ערן בונה לך תוכנית תזונה</b><small>תקבלו הודעה ברגע שהיא מוכנה.</small></div>'}
+ <div class="megrp hgrp">
+  ${fold('nOpen','extra','🍫','#ff8a3d','מחוץ לתפריט',fl.length?`${fl.length} פריטים היום`:'משהו שאכלתם ולא בתפריט',fl.length?[`${nf(flt)} קק״ל`,'']:null,extraCard(c))}
+  <div id="sk-water">${fold('nOpen','water','💧','#4fc3f7','מים',waterOn(c)>=waterGoal(c)?'עמדת ביעד 🎉':`עוד ${lit(Math.max(0,waterGoal(c)-waterOn(c)))} ל׳ ליעד`,[`${lit(waterOn(c))}/${lit(waterGoal(c))}`,waterOn(c)>=waterGoal(c)?'ok':''],waterCard(c))}</div>
+  ${c.nutrition.length||tg?fold('nOpen','how','ℹ️','#8a8f9c','איך מחשבים את הגירעון?','שריפה צפויה פחות מה שאכלת',null,`<p class="mut brk" style="margin:0">${b.apple?`שריפה היום: חילוף חומרים במנוחה ${nf(b.rest)} + פעילות לפי Apple Health ${nf(b.apple)}`:`שריפה היום: חילוף חומרים במנוחה ${nf(b.rest)} + צעדים ${nf(b.steps)} + פעילות ואימונים ${nf(b.act)}`}.<br>הגירעון = השריפה הצפויה להיום פחות מה שאכלת עד עכשיו. הוא יקטן עם כל ארוחה, ויגדל עם צעדים ופעילות.</p>`):''}
+ </div>`;
 }
 function cMe(c){
  const q=c.q,lk=cks(c.id).pop(),wt=lk?lk.w:q.weight,bmi=q.height&&wt?(wt/((q.height/100)**2)).toFixed(1):'–',open=k=>V.meOpen===k;
@@ -2053,6 +2071,7 @@ const A={
  meSec:d=>{V.meOpen=V.meOpen===d.k?null:d.k;render()},
  fold:d=>{V[d.st]=V[d.st]===d.k?null:d.k;render()},
  wpOpen:d=>{V.wpOpen=V.wpOpen===d.id?null:d.id;render()},
+ mealOpen:d=>{V.mealOpen=V.mealOpen===d.id?null:d.id;render()},
  ckOpen:d=>{V.ckOpen=V.ckOpen||new Set();V.ckOpen.has(d.id)?V.ckOpen.delete(d.id):V.ckOpen.add(d.id);render()},
  ckForm:()=>{V.ckForm=!V.ckForm;render()},
  wlOpen:d=>{V.wlOpen=V.wlOpen||new Set();V.wlOpen.has(d.id)?V.wlOpen.delete(d.id):V.wlOpen.add(d.id);render()},
@@ -2236,7 +2255,7 @@ recSend:()=>recStop(true),recCancel:()=>recStop(false),
   let paths=[];if(dr.photos.length){toast(dr.photos.length>1?`שולחים ${dr.photos.length} תמונות…`:'שולחים…');try{paths=await Promise.all(dr.photos.map(u=>upPhoto(u,'meal')));path=paths[0]}catch(e){console.error(e);if(paths.length)SB.storage.from('photos').remove(paths).then(()=>{},()=>{});return toast('העלאת התמונות נכשלה. בדקו את החיבור ונסו שוב')}}
   const l={id:newId(),cid:c.id,meal:m.id,mealName:m.name,date:today(),t:Date.now(),picks:JSON.parse(JSON.stringify(dr.picks)),photo:path,photos:paths};{const v=picksMac(m,dr.picks);if(v)l.picks._m=Object.fromEntries(MK.map(q=>[q,Math.round(v[q])]))}
   S.mlogs.push(l);put('meal_logs',{id:l.id,client_id:c.id,meal_id:l.meal,meal_name:l.mealName,day:l.date,picks:l.picks,photo_path:path||null,photo_paths:paths});notify(c.id,'meal',l.id,`${c.name} · דיווח ארוחה: ${m.name}${paths.length>1?` (עם ${paths.length} תמונות)`:paths.length?' (עם תמונה)':''}`);
-  dr.photoSent=photoSig(dr.photos);save();render();cheer('הארוחה נשלחה לערן');
+  dr.photoSent=photoSig(dr.photos);{const c2=curC(),nx=c2&&c2.nutrition.find(x=>!S.mlogs.some(l=>l.cid===c2.id&&l.meal===x.id&&l.date===today()));V.mealOpen=nx?nx.id:null}save();render();cheer('הארוחה נשלחה לערן');
  }
 };
 function qGo(i){
