@@ -672,7 +672,7 @@ function cLog(c){
 function tPool(){
  const t=V.ptab||'ex';
  const red=coverage().red;
- return `<h2>מאגרים</h2><div class="seg">${[['ex','תרגילים'],['food','מזונות'],['cov','בדיקת כיסוי'+(red?` <i class="badge">${red}</i>`:'')],['imp','ייבוא וייצוא'],['cfg','הגדרות חישוב']].map(([k,l])=>`<button data-a="ptab" data-t="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>${({ex:poolEx,food:poolFood,cov:poolCov,imp:poolImp,cfg:poolCfg})[t]()}`;
+ return `<h2>מאגרים</h2><div class="seg">${[['ex','תרגילים'],['vid','סרטונים'],['food','מזונות'],['cov','בדיקת כיסוי'+(red?` <i class="badge">${red}</i>`:'')],['imp','ייבוא וייצוא'],['cfg','הגדרות חישוב']].map(([k,l])=>`<button data-a="ptab" data-t="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>${({ex:poolEx,vid:poolVid,food:poolFood,cov:poolCov,imp:poolImp,cfg:poolCfg})[t]()}`;
 }
 const srch=ph=>`<input type="search" id="psrch" class="srch" placeholder="${ph}" autocomplete="off">`;
 function filterPool(q){q=q.trim().toLowerCase();let grp=null,n=0;const fin=()=>{if(grp)grp.hidden=q&&!n};
@@ -741,13 +741,23 @@ function coverage(){
  return {gaps,red:gaps.filter(g=>g.sev===2).length,amber:gaps.filter(g=>g.sev===1).length};
 }
 const cc=(n,need)=>`<td><span class="cv ${n===0?'c0':n<need?'c1':'c2'}">${n}</span></td>`;
+// every exercise and how clients see it: Eran's video, a temporary 3D animation, or nothing yet
+function poolVid(){
+ const st=e=>e.vk||e.link?'own':e.anim?'tmp':'none',all=S.pool.filter(e=>e.name),f=V.vf||'all';
+ const n={all:all.length,own:0,tmp:0,none:0};all.forEach(e=>n[st(e)]++);
+ const L={all:'הכל',own:'סרטון שלך',tmp:'הדגמה זמנית',none:'בלי הדגמה'},P={own:['ok','▶ סרטון שלך'],tmp:['tmp','3D זמני'],none:['no','אין הדגמה']};
+ const rows=m=>all.filter(e=>(f==='all'||st(e)===f)&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle)))).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+ return `<p class="mut" style="margin:4px 0 10px">לוחצים על תרגיל כדי לראות מה המתאמנים רואים. סרטון שתעלה (בעריכת התרגיל) מחליף את ההדגמה הזמנית.</p>
+ <div class="chips vf">${Object.keys(L).map(k=>`<button class="chip${f===k?' on':''}" data-a="vf" data-t="${k}">${L[k]} <b class="num">${n[k]}</b></button>`).join('')}</div>${srch('חיפוש תרגיל…')}
+ ${[...MUSCLES,''].map(m=>{const es=rows(m);return es.length?`<h3 class="cl" data-grp style="margin-top:18px">${m||'אחר'}</h3>${es.map(e=>{const s2=st(e),o=V.vopen===e.id;return `<div class="card vrow${o?' open':''}" data-s="${esc((e.name+' '+e.muscle).toLowerCase())}"><button class="vhd" data-a="vopen" data-id="${e.id}"><span class="grow">${esc(e.name)}</span><span class="vst ${P[s2][0]}">${P[s2][1]}</span></button>${o?`<div class="vbody">${s2==='none'?'<p class="mut">עדיין אין הדגמה לתרגיל הזה. המתאמנים לא רואים כפתור "איך מבצעים?".</p>':vidEl(e)}<button class="btn s g" style="margin-top:10px" data-a="vEdit" data-id="${e.id}">${s2==='own'?'עריכת התרגיל':'העלאת סרטון'}</button></div>`:''}</div>`}).join('')}`:''}).join('')}`;
+}
 function poolCov(){
  const C=coverage(),nv=S.pool.filter(e=>e.name&&!e.vk&&!e.link),noVid=nv.length,bare=nv.filter(e=>!e.anim),tmp=nv.filter(e=>e.anim);
  const list=(area,sev)=>C.gaps.filter(g=>g.area===area&&g.sev===sev);
- const gl=(arr,cls)=>arr.length?`<ul class="gl ${cls}">${arr.slice(0,V.covAll?999:8).map(g=>`<li>${esc(g.t)}</li>`).join('')}${arr.length>8&&!V.covAll?`<li><button class="lnk" data-a="covAll">ועוד ${arr.length-8}…</button></li>`:''}</ul>`:'';
+ const gl=(arr,cls)=>arr.length?`<ul class="gapl ${cls}">${arr.slice(0,V.covAll?999:8).map(g=>`<li>${esc(g.t)}</li>`).join('')}${arr.length>8&&!V.covAll?`<li><button class="lnk" data-a="covAll">ועוד ${arr.length-8}…</button></li>`:''}</ul>`:'';
  return `<div class="stats three"><div><b style="color:#ff6b6b">${C.red}</b>חסרים</div><div><b style="color:var(--carb)">${C.amber}</b>דלים</div><div><b>${noVid}</b>בלי סרטון שלך</div></div>
  <p class="mut">אדום: התוכנית האוטומטית לא תוכל לשבץ תרגיל או מזון מהסוג הזה. כתום: יש מעט מדי, ולכן פחות גיוון. כדאי להשלים קודם את האדומים.</p>
- ${noVid?`<div class="card"><h3>סרטונים לצילום</h3><p class="mut" style="margin:2px 0 8px">${tmp.length} מוצגים כרגע עם הדגמה מונפשת זמנית · ${bare.length} בלי שום הדגמה. סרטון שתעלה מחליף את ההדגמה אוטומטית.</p>${bare.length?`<b class="tiny0">בלי הדגמה (כדאי לצלם קודם)</b><ul class="gl r">${bare.map(e=>`<li>${esc(e.name)}</li>`).join('')}</ul>`:''}${tmp.length?`<b class="tiny0">עם הדגמה זמנית</b><ul class="gl a">${tmp.slice(0,V.vidAll?999:8).map(e=>`<li>${esc(e.name)}</li>`).join('')}${tmp.length>8&&!V.vidAll?`<li><button class="lnk" data-a="vidAll">ועוד ${tmp.length-8}…</button></li>`:''}</ul>`:''}</div>`:''}
+ ${noVid?`<div class="card row"><span class="grow"><b>סרטונים לצילום</b><span class="mut" style="display:block">${tmp.length} עם הדגמה מונפשת זמנית · ${bare.length} בלי שום הדגמה</span></span><button class="btn s g" data-a="ptab" data-t="vid">לרשימה</button></div>`:''}
  <div class="card"><h3>תרגילים</h3>${gl(list('ex',2),'r')}${gl(list('ex',1),'a')}${!list('ex',2).length&&!list('ex',1).length?'<p class="okt">אין פערים</p>':''}</div>
  ${CTX.map(([cn,pl,eqs])=>`<div class="card"><h3>${cn}</h3><table class="cov"><thead><tr><th></th>${[1,2,3].map(L=>`<th>${LVL[L]}</th>`).join('')}</tr></thead><tbody>${Object.entries(PAT).map(([pat,pn])=>`<tr><th>${pn}</th>${[1,2,3].map(L=>cc(exN(pl,eqs,pat,L),NEED[pat])).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}
  <div class="card"><h3>מזונות</h3>${gl(list('food',2),'r')}${gl(list('food',1),'a')}${!list('food',2).length&&!list('food',1).length?'<p class="okt">אין פערים</p>':''}</div>
@@ -1857,7 +1867,9 @@ const A={
  openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':c&&c.approved?'today':'profile'})},
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
- vidAll:()=>{V.vidAll=true;render()},
+ vf:d=>{V.vf=d.t;V.vopen=null;render()},
+ vopen:d=>{V.vopen=V.vopen===d.id?null:d.id;render()},
+ vEdit:d=>{go({ptab:'ex',edit:d.id,fedit:null});setTimeout(()=>{const el=document.querySelector('form[data-f=saveEx]');if(el)window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+scrollY-90))},60)},
  covAll:()=>{V.covAll=true;render()},
  impKind:d=>{V.impKind=d.t;render()},
  impPaste:()=>{const t=(V.impTxt||'').trim();if(!t)return toast('הדביקו טבלה קודם');V.imp={sets:[buildImport(V.impKind||'ex',parseTable(t))]};render()},

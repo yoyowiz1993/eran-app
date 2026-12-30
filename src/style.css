@@ -724,3 +724,12 @@ body.incall{overflow:hidden}
 .chat .thread .dsep{top:calc(var(--toph,64px) + 68px)}
 .crash{padding:40px 22px;text-align:center}.crash h2{margin-bottom:8px}
 .exanim{display:block;width:100%;max-width:240px;image-rendering:auto;margin:8px auto 2px;border-radius:12px;background:#fff}
+
+.gapl{margin:8px 0 0;padding-inline-start:20px}.gapl li{margin:5px 0}.gapl.r li::marker{color:#ff6b6b}.gapl.a li::marker{color:var(--carb)}
+.chips.vf{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips.vf .chip b{opacity:.7;margin-inline-start:4px}
+.vrow{padding:0;margin:8px 0;overflow:hidden}
+.vrow .vhd{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-align:start;cursor:pointer}
+.vst{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px}
+.vst.ok{background:#30d15822;color:var(--ok,#30d158)}.vst.tmp{background:#ffcc0022;color:var(--carb)}.vst.no{background:#ff6b6b22;color:#ff6b6b}
+.vbody{padding:0 16px 14px}.vbody video{width:100%;border-radius:12px}
