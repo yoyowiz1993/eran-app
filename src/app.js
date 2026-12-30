@@ -742,11 +742,12 @@ function coverage(){
 }
 const cc=(n,need)=>`<td><span class="cv ${n===0?'c0':n<need?'c1':'c2'}">${n}</span></td>`;
 function poolCov(){
- const C=coverage(),noVid=S.pool.filter(e=>!e.vk&&!e.link).length;
+ const C=coverage(),nv=S.pool.filter(e=>e.name&&!e.vk&&!e.link),noVid=nv.length,bare=nv.filter(e=>!e.anim),tmp=nv.filter(e=>e.anim);
  const list=(area,sev)=>C.gaps.filter(g=>g.area===area&&g.sev===sev);
  const gl=(arr,cls)=>arr.length?`<ul class="gl ${cls}">${arr.slice(0,V.covAll?999:8).map(g=>`<li>${esc(g.t)}</li>`).join('')}${arr.length>8&&!V.covAll?`<li><button class="lnk" data-a="covAll">ועוד ${arr.length-8}…</button></li>`:''}</ul>`:'';
- return `<div class="stats three"><div><b style="color:#ff6b6b">${C.red}</b>חסרים</div><div><b style="color:var(--carb)">${C.amber}</b>דלים</div><div><b>${noVid}</b>תרגילים בלי סרטון</div></div>
+ return `<div class="stats three"><div><b style="color:#ff6b6b">${C.red}</b>חסרים</div><div><b style="color:var(--carb)">${C.amber}</b>דלים</div><div><b>${noVid}</b>בלי סרטון שלך</div></div>
  <p class="mut">אדום: התוכנית האוטומטית לא תוכל לשבץ תרגיל או מזון מהסוג הזה. כתום: יש מעט מדי, ולכן פחות גיוון. כדאי להשלים קודם את האדומים.</p>
+ ${noVid?`<div class="card"><h3>סרטונים לצילום</h3><p class="mut" style="margin:2px 0 8px">${tmp.length} מוצגים כרגע עם הדגמה מונפשת זמנית · ${bare.length} בלי שום הדגמה. סרטון שתעלה מחליף את ההדגמה אוטומטית.</p>${bare.length?`<b class="tiny0">בלי הדגמה (כדאי לצלם קודם)</b><ul class="gl r">${bare.map(e=>`<li>${esc(e.name)}</li>`).join('')}</ul>`:''}${tmp.length?`<b class="tiny0">עם הדגמה זמנית</b><ul class="gl a">${tmp.slice(0,V.vidAll?999:8).map(e=>`<li>${esc(e.name)}</li>`).join('')}${tmp.length>8&&!V.vidAll?`<li><button class="lnk" data-a="vidAll">ועוד ${tmp.length-8}…</button></li>`:''}</ul>`:''}</div>`:''}
  <div class="card"><h3>תרגילים</h3>${gl(list('ex',2),'r')}${gl(list('ex',1),'a')}${!list('ex',2).length&&!list('ex',1).length?'<p class="okt">אין פערים</p>':''}</div>
  ${CTX.map(([cn,pl,eqs])=>`<div class="card"><h3>${cn}</h3><table class="cov"><thead><tr><th></th>${[1,2,3].map(L=>`<th>${LVL[L]}</th>`).join('')}</tr></thead><tbody>${Object.entries(PAT).map(([pat,pn])=>`<tr><th>${pn}</th>${[1,2,3].map(L=>cc(exN(pl,eqs,pat,L),NEED[pat])).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}
  <div class="card"><h3>מזונות</h3>${gl(list('food',2),'r')}${gl(list('food',1),'a')}${!list('food',2).length&&!list('food',1).length?'<p class="okt">אין פערים</p>':''}</div>
@@ -1856,6 +1857,7 @@ const A={
  openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':c&&c.approved?'today':'profile'})},
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
+ vidAll:()=>{V.vidAll=true;render()},
  covAll:()=>{V.covAll=true;render()},
  impKind:d=>{V.impKind=d.t;render()},
  impPaste:()=>{const t=(V.impTxt||'').trim();if(!t)return toast('הדביקו טבלה קודם');V.imp={sets:[buildImport(V.impKind||'ex',parseTable(t))]};render()},
