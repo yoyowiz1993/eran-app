@@ -265,9 +265,24 @@ function profileBody(c){
  ${QS.map(s=>{const r=s.f.filter(f=>!['name','age','height','weight'].includes(f.k)&&q[f.k]);return r.length?`<div class="card"><h3>${s.t}</h3><dl>${r.map(f=>`<dt>${f.l}</dt><dd>${esc(q[f.k])}</dd>`).join('')}</dl></div>`:''}).join('')}`;
 }
 function wlogCard(l,isNew){
- const done=l.entries.reduce((a,e)=>a+e.sets.length,0),min=Math.max(1,Math.round((l.end-l.start)/60000));
- return `<div class="card log ${isNew?'new':''}"><div class="row"><b class="grow">אימון: ${esc(l.planName)}</b>${isNew?'<span class="badge">חדש</span>':''}</div><div class="mut">${fmt(l.end)} · ${min} דק׳ · ${done} סטים</div>
- ${l.entries.map(e=>`<div class="ln"><span>${esc(ex(e.ex).name)}</span><span dir="ltr">${e.sets.map(s=>`${esc(s.w===''?'–':s.w)}×${esc(s.r)}`).join(' · ')||'לא בוצע'}</span></div>`).join('')}</div>`;
+ const did=l.entries.filter(e=>e.sets.length),skip=l.entries.filter(e=>!e.sets.length),done=did.reduce((a,e)=>a+e.sets.length,0),min=Math.max(1,Math.round((l.end-l.start)/60000));
+ const vol=did.reduce((a,e)=>a+e.sets.reduce((b,x)=>b+(+x.w||0)*(+x.r||0),0),0);
+ const prev=eid=>{const o=S.wlogs.filter(x=>x.cid===l.cid&&x.end<l.end&&x.entries.some(e=>e.ex===eid&&e.sets.length)).sort((a,b)=>b.end-a.end)[0];if(!o)return null;return Math.max(...o.entries.find(e=>e.ex===eid).sets.map(x=>+x.w||0))};
+ const rows=did.map(e=>{const top=Math.max(...e.sets.map(x=>+x.w||0)),pw=prev(e.ex),b=bestOf(l.cid,e.ex),pr=!!b&&e.sets.includes(b)&&(S.wlogs.filter(x=>x.cid===l.cid&&x.entries.some(y=>y.ex===e.ex&&y.sets.length)).length>1);return {e,top,d:pw==null||!top?null:top-pw,pr}});
+ const prs=rows.filter(r=>r.pr).length,open=V.wlOpen&&V.wlOpen.has(l.id),dt=new Date(l.end);
+ const kg=n=>n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+' טון':nf(Math.round(n))+' ק״ג';
+ return `<div class="card wl ${open?'open':''} ${isNew?'new':''}">
+ <button class="wlh" data-a="wlOpen" data-id="${l.id}" aria-expanded="${!!open}">
+  <span class="wld"><small>${dt.toLocaleDateString('he-IL',{weekday:'short'})}</small><b>${dt.getDate()}</b><small>${dt.toLocaleDateString('he-IL',{month:'short'})}</small></span>
+  <span class="grow"><b class="wlt">${esc(l.planName)}${isNew?' <span class="badge">חדש</span>':''}</b>
+  <span class="wlc"><span>⏱ ${min} דק׳</span><span>🔁 ${done} סטים</span>${vol?`<span>🏋️ ${kg(vol)}</span>`:''}${prs?`<span class="pr">🏆 ${prs} שיא${prs>1?'ים':''}</span>`:''}</span></span>
+  <span class="wlx" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
+ ${open?`<div class="wlb">
+  <div class="wls"><div><b>${did.length}/${l.entries.length}</b>תרגילים</div><div><b>${done}</b>סטים</div><div><b>${vol?kg(vol):'–'}</b>נפח</div><div><b>${min}</b>דקות</div></div>
+  ${rows.map(({e,top,d,pr})=>`<div class="wle"><div class="row"><b class="grow">${esc(ex(e.ex).name)}</b>${pr?'<span class="tag pr">🏆 שיא</span>':d>0?`<span class="tag up">▲ ${d} ק״ג</span>`:d<0?`<span class="tag dn">▼ ${-d} ק״ג</span>`:''}</div>
+   <div class="wsets">${e.sets.map((x,k)=>`<span class="wset ${top&&+x.w===top&&e.sets.some(y=>+y.w!==top)?'top':''}"><i>${k+1}</i><b>${esc(x.w===''?'–':x.w)}</b><small>${+x.w?'ק״ג':''} × ${esc(x.r)}</small></span>`).join('')}</div></div>`).join('')}
+  ${skip.length?`<p class="wlskip">דילגת על: ${skip.map(e=>esc(ex(e.ex).name)).join(' · ')}</p>`:''}
+ </div>`:''}</div>`;
 }
 function mlogCard(l,isNew){
  return `<div class="card log ${isNew?'new':''}"><div class="row"><b class="grow">ארוחה: ${esc(l.mealName)}${l.picks._m?` <span class="mut">· ${nf(l.picks._m.kcal)} קק״ל · ח ${l.picks._m.p}</span>`:''}</b>${isNew?'<span class="badge">חדש</span>':''}</div><div class="mut">${fmt(l.t)}</div>
@@ -1916,6 +1931,7 @@ const A={
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
+ wlOpen:d=>{V.wlOpen=V.wlOpen||new Set();V.wlOpen.has(d.id)?V.wlOpen.delete(d.id):V.wlOpen.add(d.id);render()},
  chNew:()=>{V.modal={k:'chNew'};render()},
  chOpen:d=>{V.modal={k:'chal',id:d.id};chBoard(d.id,true).then(()=>render());render()},
  chJoin:async d=>{const r=await SB.rpc('challenge_join',{p_id:d.id,p_join:true});if(r.error)return toast('לא הצלחנו לצרף');S.chm=(S.chm||[]).concat([{challenge_id:d.id,client_id:ME.id}]);toast('הצטרפת! בהצלחה 💪');V.modal={k:'chal',id:d.id};await chBoard(d.id,true);render()},

@@ -758,3 +758,32 @@ main .seg button{flex:1 1 30%;white-space:nowrap;min-width:0}
 .board .rk{min-width:28px;text-align:center;font-weight:800;font-size:17px}
 .board .sc{font-weight:700;font-size:13.5px;white-space:nowrap}
 fieldset.chk{border:0;padding:0;margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap}fieldset.chk legend{font-weight:700;margin-bottom:6px}
+
+/* workout log cards: collapsed summary, opens to sets */
+.card.wl{padding:0;overflow:hidden}
+.wlh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer}
+.wlh:focus-visible{outline:2px solid var(--ac2);outline-offset:-2px;border-radius:inherit}
+.wld{flex:none;width:54px;height:60px;border-radius:14px;background:linear-gradient(160deg,var(--ac,#ff5a1f),#ff8a3d);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.wld b{font-family:Rubik,sans-serif;font-size:22px;font-weight:900}.wld small{font-size:11px;opacity:.9}
+.wlt{display:block;font-size:16.5px}
+.wlc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wlc span{font-size:12.5px;background:var(--card2);border-radius:20px;padding:3px 9px;white-space:nowrap}
+.wlc .pr,.tag.pr{background:#ffd23f22;color:#ffd23f}
+.wlx{flex:none;transition:transform .2s;opacity:.7;display:grid}
+.wl.open .wlx{transform:rotate(180deg)}
+.wlb{padding:0 14px 14px;animation:wlin .22s ease}
+@keyframes wlin{from{opacity:0;transform:translateY(-6px)}}
+.wls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.wls div{background:var(--card2);border-radius:12px;padding:8px 4px;text-align:center;font-size:11.5px;color:var(--mut)}
+.wls b{display:block;font-size:16px;color:var(--ink);font-family:Rubik,sans-serif}
+.wle{border-top:1px solid var(--line);padding:10px 0}
+.wle .row b{font-size:15px}
+.tag{font-size:12px;font-weight:700;border-radius:20px;padding:2px 8px;white-space:nowrap}
+.tag.up{background:#2ecc7122;color:#2ecc71}.tag.dn{background:#ff6b6b22;color:#ff8f8f}
+.wsets{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:8px}
+.wset{display:flex;flex-direction:column;align-items:center;background:var(--card2);border-radius:12px;padding:7px 4px 6px;text-align:center;position:relative;line-height:1.15}
+.wset i{position:absolute;top:3px;right:6px;font-style:normal;font-size:10px;opacity:.55}
+.wset b{display:block;font-size:18px;font-variant-numeric:tabular-nums;font-family:Rubik,sans-serif}.wset small{font-size:11px;opacity:.75;white-space:nowrap}
+.wset.top{box-shadow:inset 0 0 0 1.5px var(--ac,#ff5a1f)}
+.wlskip{margin:10px 0 0;font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){.wlb{animation:none}.wlx{transition:none}}
