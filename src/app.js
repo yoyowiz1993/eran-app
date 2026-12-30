@@ -441,11 +441,17 @@ async function dlPhoto(it,cname){
  }catch(e){console.error(e);toast('לא הצלחנו להוריד את התמונה. נסו שוב')}
 }
 const sgn=x=>(x>0?'+':'')+x.toFixed(1);
-function ckCard(k,prev,isNew){
- const dl=prev?k.w-prev.w:null;
- return `<div class="card log ${isNew?'new':''}"><div class="row"><b class="grow">שקילה · ${dlong(k.date)}</b>${isNew?'<span class="badge">חדש</span>':''}</div>
- <div class="row"><span class="wbig">${esc(k.w)} ק״ג</span>${dl!=null?`<span class="mut" dir="ltr">${sgn(dl)}</span>`:''}</div>
- <div class="thumbs">${PH.map(([p,l])=>pimg(k.ph[p],l)).join('')}</div>${ME&&ME.role==='client'?`<button class="lnk" data-a="ask" data-k="checkin" data-id="${k.id}">${ic('chat',16)} שאלה לערן על השקילה</button>`:''}</div>`;
+const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+function fold(st,k,icon,col,title,sub,pill,body){const o=V[st]===k;return `<div class="mesec${o?' open':''}"><button class="mer" data-a="fold" data-st="${st}" data-k="${k}" aria-expanded="${o}"><span class="mei" style="--c:${col}">${icon}</span><span class="grow"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${pill?`<span class="mep ${pill[1]||''}">${pill[0]}</span>`:''}<span class="mech" aria-hidden="true">${CHEV}</span></button>${o?`<div class="meb">${body}</div>`:''}</div>`}
+const goalDir=c=>{const g=String((c.q||{}).goal||'');return /חיטוב|ירידה|הרזיה/.test(g)?-1:/מסה|עלייה/.test(g)?1:0};
+function ckCard(k,prev,isNew,c){
+ const dl=prev?Math.round((k.w-prev.w)*10)/10:null,dir=c?goalDir(c):0,good=dl==null||!dl?null:dir?(Math.sign(dl)===dir):null,n=PH.filter(([p])=>k.ph[p]).length;
+ V.ckOpen=V.ckOpen||new Set();const o=V.ckOpen.has(k.id)||isNew,d=new Date(k.date+'T12:00');
+ return `<div class="ckr${o?' open':''}${isNew?' new':''}"><button class="ckh" data-a="ckOpen" data-id="${k.id}" aria-expanded="${o}">
+  <span class="ckd"><b>${d.getDate()}</b><small>${d.toLocaleDateString('he-IL',{month:'short'})}</small></span>
+  <span class="grow"><b class="ckw num">${esc(k.w)}<small> ק״ג</small></b>${n?`<small class="mut">📷 ${n} תמונות</small>`:'<small class="mut">בלי תמונות</small>'}</span>
+  ${isNew?'<span class="badge">חדש</span>':''}${dl!=null?`<span class="ckdl ${good===true?'good':good===false?'bad':''}"><bdi dir="ltr">${dl>0?'▲':dl<0?'▼':'='} ${Math.abs(dl).toFixed(1)}</bdi></span>`:''}<span class="mech" aria-hidden="true">${CHEV}</span></button>
+  ${o?`<div class="ckb"><div class="thumbs">${PH.map(([p,l])=>pimg(k.ph[p],l)).join('')}</div>${ME&&ME.role==='client'?`<button class="lnk" data-a="ask" data-k="checkin" data-id="${k.id}">${ic('chat',16)} שאלה לערן על השקילה</button>`:''}</div>`:''}</div>`;
 }
 function chart(ks){
  const W=600,H=230,pl=48,pr=20,pt=30,pb=36;
@@ -475,24 +481,36 @@ function compare(ks){
   :`<div class="two">${pimg(A.ph[pose],dlong(A.date))}${pimg(B.ph[pose],dlong(B.date))}</div>`;
  return `<div class="card cmpcard"><div class="row"><h3 class="grow">השוואת תמונות</h3>${both?`<button class="lnk" data-a="cmpMode">${mode==='slide'?'צד לצד':'סליידר'}</button>`:''}</div>${head}${body}</div>`;
 }
+function wHero(c,ks){
+ const f=ks[0],l=ks[ks.length-1],dl=Math.round((l.w-f.w)*10)/10,dir=goalDir(c),good=!dl?null:dir?Math.sign(dl)===dir:null,ds=daysSince(l.date);
+ return `<section class="pghero"><div class="row"><span class="pgk">משקל נוכחי</span><span class="grow"></span><span class="mep ${ds>=7?'warn':'ok'}">${ds===0?'נשקל היום':ds===1?'אתמול':`לפני ${ds} ימים`}</span></div>
+ <div class="pgw"><b class="num">${esc(l.w)}</b><small>ק״ג</small>${ks.length>1?`<span class="pgd ${good===true?'good':good===false?'bad':''}"><bdi dir="ltr">${dl>0?'▲':dl<0?'▼':''} ${Math.abs(dl).toFixed(1)}</bdi> ק״ג</span>`:''}</div>
+ <p class="pgs">${ks.length>1?`מ־${esc(f.w)} ק״ג ב־${dlong(f.date)} · ${ks.length} שקילות`:'השקילה הראשונה. מכאן מתחילים 💪'}</p>
+ ${ks.length>1?`<div class="pgch">${chart(ks)}</div>`:''}</section>`;
+}
 function progressBody(c,fresh){
- const ks=cks(c.id);
- const top=weekSummary(c)+prBlock(c);
- if(!ks.length)return top+'<h3 style="margin-top:20px">משקל</h3><p class="empty">עדיין אין שקילות.</p>';
- const f=ks[0],l=ks[ks.length-1];
- return top+`<h3 style="margin-top:20px">משקל</h3><div class="stats three"><div><b>${esc(f.w)}</b>התחלה</div><div><b>${esc(l.w)}</b>נוכחי</div><div><b dir="ltr">${sgn(l.w-f.w)}</b>שינוי (ק״ג)</div></div>
- <div class="card"><h3>גרף משקל</h3>${chart(ks)}</div>${compare(ks)}
- <h3 style="margin-top:20px">כל השקילות</h3>${ks.map((k,i)=>ckCard(k,ks[i-1],fresh.includes(k.id))).reverse().join('')}`;
+ const ks=cks(c.id),ws=weekSummary(c),prs=prBlock(c);
+ if(V.pgOpen===undefined&&fresh&&fresh.length)V.pgOpen='all';
+ const wpN=ks.filter(k=>PH.slice(0,3).some(([p])=>k.ph[p])).length;
+ const rows=[
+  ws?fold('pgOpen','week','📅','#5aa9ff','הסיכום השבועי','אימונים, נפח ותזונה ב־7 ימים',null,ws):'',
+  ks.length?fold('pgOpen','cmp','📸','#ff8a3d','השוואת תמונות','לפני ואחרי, עם סליידר',[wpN>=2?`${wpN} שקילות`:'צריך 2',wpN>=2?'ok':''],compare(ks)):'',
+  prs?fold('pgOpen','pr','🏆','#ffd23f','שיאים אישיים','הסט הכי טוב בכל תרגיל',null,prs):'',
+  ks.length?fold('pgOpen','all','⚖️','#3ddc84','כל השקילות',`${ks.length} שקילות`,fresh&&fresh.length?[`${fresh.length} חדשות`,'ok']:null,`<div class="cklist">${ks.map((k,i)=>ckCard(k,ks[i-1],fresh.includes(k.id),c)).reverse().join('')}</div>`):''
+ ].filter(Boolean).join('');
+ return (ks.length?wHero(c,ks):`<div class="pgempty"><span>⚖️</span><b>עדיין אין שקילות</b><small>אחרי השקילה הראשונה יופיעו כאן הגרף וההתקדמות.</small></div>`)+(rows?`<div class="megrp pgg">${rows}</div>`:'');
 }
 function cProgress(c){
- const ks=cks(c.id),last=ks[ks.length-1],ds=last?daysSince(last.date):null;
+ const ks=cks(c.id),last=ks[ks.length-1],ds=last?daysSince(last.date):null,due=ds==null||ds>=7;
  const d=V.ck||(V.ck={date:today(),w:'',ph:{}});
- return `<h2>ההתקדמות שלי</h2>
- <div class="card ckin"><div class="row"><h3 class="grow"><span>שקילה שבועית</span></h3>${last?`<span class="${ds>=7?'due':'okt'}">${ds>=7?'הגיע הזמן לשקילה':ds===0?'שקילה אחרונה היום':'שקילה אחרונה לפני '+ds+' ימים'}</span>`:''}</div>
- <p class="mut">פעם בשבוע: 3 תמונות גוף (חזית, צד, גב), תמונה של המשקל, והמשקל שלך.</p>
+ if(V.ckForm===undefined)V.ckForm=due;
+ const nph=PH.filter(([k])=>d.ph[k]).length;
+ const form=`<p class="mut ckhint">3 תמונות גוף (חזית, צד, גב), תמונה של המשקל, והמשקל שלך.</p>
  <div class="two"><label>תאריך<input type="date" value="${esc(d.date)}" max="${today()}" data-ch="ck" data-k="date"></label><label>משקל (ק״ג)<input type="number" inputmode="decimal" step="0.1" min="20" max="400" value="${esc(d.w)}" data-ch="ck" data-k="w" placeholder="68.4"></label></div>
  <div class="slots">${PH.map(([k,l])=>`<label class="slot">${d.ph[k]?`<img src="${esc(d.ph[k])}" alt="${l}">`:'<span class="ph" aria-hidden="true">+</span>'}<b>${l}</b><input type="file" accept="image/*" hidden data-ch="ckPhoto" data-k="${k}"></label>`).join('')}</div>
- <button class="btn wide" data-a="sendCk">שליחה לערן</button></div>
+ <button class="f2go sm" data-a="sendCk"><span class="f2gl"></span>שליחה לערן ${nph?`· ${nph}/4 תמונות`:''}</button>`;
+ return `<h2>ההתקדמות שלי</h2>
+ <div class="ckcta${V.ckForm?' open':''}${due?' due':''}"><button class="mer" data-a="ckForm" aria-expanded="${!!V.ckForm}"><span class="mei" style="--c:#ff5a1f">⚖️</span><span class="grow"><b>שקילה שבועית</b><small>${last?(due?'הגיע הזמן לשקילה':ds===0?'נשקלת היום 👍':`שקילה אחרונה לפני ${ds} ימים · הבאה בעוד ${7-ds}`):'השקילה הראשונה שלך'}</small></span>${due?'<span class="mep warn">עכשיו</span>':''}<span class="mech" aria-hidden="true">${CHEV}</span></button>${V.ckForm?`<div class="meb">${form}</div>`:''}</div>
  ${progressBody(c,[])}`;
 }
 
@@ -683,7 +701,7 @@ function reviewSheet(){const xs=extReview();return `<h3>לבדיקה מ־Muse</h
 function cLog(c){
  const fresh=V.fresh||[];
  const xl=(S.ext||[]).filter(x=>x.cid===c.id),hideW=new Set(xl.filter(x=>x.kind==='workout'&&x.link).map(x=>x.link.id)),hideK=new Set(xl.filter(x=>x.kind==='weight'&&x.status!=='undone'&&x.link).map(x=>x.link.id));
- const items=[...xl.map(x=>({t:x.t,h:extCard(x)})),...S.wlogs.filter(l=>l.cid===c.id&&!hideW.has(l.id)).map(l=>({t:l.end,h:wlogCard(l,fresh.includes(l.id))})),...S.mlogs.filter(l=>l.cid===c.id).map(l=>({t:l.t,h:mlogCard(l,fresh.includes(l.id))})),...cks(c.id).map((k,i,a)=>(hideK.has(k.id)&&!PH.some(([p])=>k.ph[p])?null:{t:k.t,h:ckCard(k,a[i-1],fresh.includes(k.id))})).filter(Boolean),...flogDays(c.id).map(g=>({t:g.t,h:flogCard(g)}))].sort((a,b)=>b.t-a.t);
+ const items=[...xl.map(x=>({t:x.t,h:extCard(x)})),...S.wlogs.filter(l=>l.cid===c.id&&!hideW.has(l.id)).map(l=>({t:l.end,h:wlogCard(l,fresh.includes(l.id))})),...S.mlogs.filter(l=>l.cid===c.id).map(l=>({t:l.t,h:mlogCard(l,fresh.includes(l.id))})),...cks(c.id).map((k,i,a)=>(hideK.has(k.id)&&!PH.some(([p])=>k.ph[p])?null:{t:k.t,h:ckCard(k,a[i-1],fresh.includes(k.id),c)})).filter(Boolean),...flogDays(c.id).map(g=>({t:g.t,h:flogCard(g)}))].sort((a,b)=>b.t-a.t);
  return items.map(i=>i.h).join('')||'<p class="empty">עדיין אין דיווחים מהמתאמן.</p>';
 }
 function tPool(){
@@ -2009,7 +2027,7 @@ const A={
    if(old)Object.assign(old,rec);else S.checkins.push(rec);
    put('checkins',{id:rec.id,client_id:c.id,day:rec.date,weight:rec.w,photos:rec.ph},'client_id,day');
    notify(c.id,'checkin',rec.id,`${c.name} · שקילה שבועית: ${rec.w} ק״ג${prev?` (${sgn(rec.w-prev.w)})`:''}${Object.keys(ph).length?' + תמונות':''}`);
-   V.ck=null;save();render();cheer(old?'השקילה עודכנה ונשלחה לערן':'השקילה נשלחה לערן');
+   V.ck=null;V.ckForm=false;V.pgOpen=null;save();render();cheer(old?'השקילה עודכנה ונשלחה לערן':'השקילה נשלחה לערן');
   };
   const miss=PH.filter(([k])=>!d.ph[k]).map(([,l])=>l);
   if(miss.length)ask(`לשלוח בלי תמונה של: ${miss.join(', ')}?`,doit,'כן, לשלוח');else doit();
@@ -2020,6 +2038,9 @@ const A={
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
  meSec:d=>{V.meOpen=V.meOpen===d.k?null:d.k;render()},
+ fold:d=>{V[d.st]=V[d.st]===d.k?null:d.k;render()},
+ ckOpen:d=>{V.ckOpen=V.ckOpen||new Set();V.ckOpen.has(d.id)?V.ckOpen.delete(d.id):V.ckOpen.add(d.id);render()},
+ ckForm:()=>{V.ckForm=!V.ckForm;render()},
  wlOpen:d=>{V.wlOpen=V.wlOpen||new Set();V.wlOpen.has(d.id)?V.wlOpen.delete(d.id):V.wlOpen.add(d.id);render()},
  chNew:()=>{V.modal={k:'chNew'};render()},
  chOpen:d=>{V.modal={k:'chal',id:d.id};chBoard(d.id,true).then(()=>render());render()},
