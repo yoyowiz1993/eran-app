@@ -1882,7 +1882,29 @@ function cMeals(c){
   <div class="mphotos">${d.photos.length?`<div class="mgrid">${d.photos.map((u,i)=>`<div class="mth"><img src="${esc(u)}" alt="תמונה ${i+1} של הארוחה"><button class="mx" data-a="rmPhoto" data-m="${m.id}" data-i="${i}" aria-label="הסרת תמונה ${i+1}">✕</button></div>`).join('')}${d.photos.length<MAXPH?`<label class="mth madd" aria-label="הוספת תמונה">${ic('camera',22)}<span>הוספה</span><input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`:''}</div><p class="tiny">${d.photos.length} מתוך ${MAXPH} תמונות</p>`:`<label class="btn g upl">${ic('camera',18)} צילום או העלאת תמונות של הארוחה<input type="file" accept="image/*" multiple hidden data-ch="photo" data-m="${m.id}"></label>`}</div>
   ${!sent?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחה לערן</button>`:mealChanged(d,sent)?`<button class="btn wide" data-a="sendMeal" data-m="${m.id}">שליחת השינויים לערן</button>`:`<div class="sentok">${ic('check',18)} הארוחה נשלחה לערן ב-${hm(sent.t)}</div>`}${sent?`<div class="row lnks"><button class="lnk" data-a="ask" data-k="meal" data-id="${sent.id}">${ic('chat',16)} שאלה לערן על הארוחה</button><button class="lnk del" data-a="delMeal" data-m="${m.id}">מחיקת הדיווח</button></div>`:''}</div>`}).join('')||'<p class="empty">ערן עדיין בונה לך תוכנית תזונה.</p>'}${extraCard(c)}`;
 }
-function cMe(c){return `<h2>${esc(c.name)}</h2>${meCard()}${pushCard(true)}${remCard(c)}${healthConnCard(c)}<p class="mut">הפרטים מהשאלון. לשינוי פרטים פנו לערן.</p>${profileBlock(c)}<button class="btn g wide" data-a="logout">התנתקות</button>`}
+function cMe(c){
+ const q=c.q,lk=cks(c.id).pop(),wt=lk?lk.w:q.weight,bmi=q.height&&wt?(wt/((q.height/100)**2)).toFixed(1):'–',open=k=>V.meOpen===k;
+ const pr=prefsOf(c),remN=['on_weigh','on_workout','on_meal','on_weekly'].filter(k=>pr[k]).length,hk=hKey(c.id),ld=(S.health||[]).filter(x=>x.cid===c.id).sort((a,b)=>b.at-a.at)[0];
+ const pushSt={on:['פעיל','ok'],off:['כבוי',''],ios:['דורש התקנה','warn'],denied:['חסום','warn']}[PUSH]||['—',''];
+ const row=(k,icon,col,title,sub,pill,body)=>`<div class="mesec${open(k)?' open':''}"><button class="mer" data-a="meSec" data-k="${k}" aria-expanded="${open(k)}"><span class="mei" style="--c:${col}">${icon}</span><span class="grow"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${pill?`<span class="mep ${pill[1]}">${pill[0]}</span>`:''}<span class="mech" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>${open(k)?`<div class="meb">${body}</div>`:''}</div>`;
+ const qsec=QS.map((sec,i)=>{const r=sec.f.filter(f=>!['name','age','height','weight'].includes(f.k)&&q[f.k]);if(!r.length)return '';return row('q'+i,['👤','🎯','🍽️','🩺','🏋️','📝','💬'][i]||'📄','#8a8f9c',sec.t,`${r.length} פרטים`,null,`<dl class="medl">${r.map(f=>`<dt>${f.l}</dt><dd>${esc(q[f.k])}</dd>`).join('')}</dl>`)}).join('');
+ return `<section class="mehero">
+  <label class="meav" aria-label="${ME.avatar?'החלפת תמונת הפרופיל':'הוספת תמונת פרופיל'}">${av(ME.id,ME.name,'xl')}<span class="mecam">${ic('camera',15)}</span><input type="file" accept="image/*" data-ch="avatar" hidden></label>
+  <h2 class="men">${esc(c.name)}</h2>
+  <p class="mes">${q.goal?`<span class="megoal">🎯 ${esc(q.goal)}</span>`:''}${c.joined?`<span>מתאמן/ת מאז ${new Date(c.joined).toLocaleDateString('he-IL',{month:'long',year:'numeric'})}</span>`:''}</p>
+  ${ME.avatar?'<button class="lnk tiny0" data-a="rmAvatar">הסרת התמונה</button>':''}
+  <div class="mest"><div><b class="num">${esc(q.age||'–')}</b>גיל</div><div><b class="num">${esc(q.height||'–')}</b>ס״מ</div><div><b class="num">${esc(wt||'–')}</b>ק״ג</div><div><b class="num">${bmi}</b>BMI</div></div>
+ </section>
+ <h4 class="meh">הגדרות</h4><div class="megrp">
+ ${PUSH==='off'?`<div class="mesec"><div class="mer"><span class="mei" style="--c:#ff5a1f">🔔</span><span class="grow"><b>התראות לטלפון</b><small>הודעות מערן ועדכונים בתוכנית</small></span><button class="btn s" data-a="pushOn">הפעלה</button></div></div>`
+  :row('push','🔔','#ff5a1f','התראות לטלפון','הודעות מערן ועדכונים בתוכנית',pushSt,pushCard(true))}
+ ${row('rem','⏰','#5aa9ff','תזכורות','שקילה, אימונים, ארוחות וסיכום שבועי',[remN?`${remN} פעילות`:'כבויות',remN?'ok':''],remCard(c))}
+ ${row('health','❤️','#ff4d6d','Apple Health',ld&&ld.at?`סונכרן ${agoT(ld.at)}`:'צעדים, קלוריות, אימונים ושינה',[hk?'מחובר':'לא מחובר',hk?'ok':''],healthConnCard(c))}
+ <div class="mesec"><div class="mer"><span class="mei" style="--c:#ffd23f">🔊</span><span class="grow"><b>מאמן קולי באימון</b><small>מקריא תרגילים וסופר את המנוחה</small></span><button class="tgl${VOICE.on?' on':''}" data-a="voiceT" role="switch" aria-checked="${VOICE.on}" aria-label="מאמן קולי"><i></i></button></div></div>
+ </div>
+ ${qsec?`<h4 class="meh">הפרטים שלי <span>· לשינוי פנו לערן</span></h4><div class="megrp">${qsec}</div>`:''}
+ <button class="melo" data-a="logout">התנתקות</button>${BUILT?`<p class="mever">${verTxt()}</p>`:''}`;
+}
 
 /* modal */
 function modal(){
@@ -1997,6 +2019,7 @@ const A={
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
+ meSec:d=>{V.meOpen=V.meOpen===d.k?null:d.k;render()},
  wlOpen:d=>{V.wlOpen=V.wlOpen||new Set();V.wlOpen.has(d.id)?V.wlOpen.delete(d.id):V.wlOpen.add(d.id);render()},
  chNew:()=>{V.modal={k:'chNew'};render()},
  chOpen:d=>{V.modal={k:'chal',id:d.id};chBoard(d.id,true).then(()=>render());render()},
