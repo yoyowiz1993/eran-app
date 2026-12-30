@@ -723,3 +723,4 @@ body.incall{overflow:hidden}
 .chat .chathd{position:sticky;top:var(--toph,64px);z-index:4}
 .chat .thread .dsep{top:calc(var(--toph,64px) + 68px)}
 .crash{padding:40px 22px;text-align:center}.crash h2{margin-bottom:8px}
+.exanim{display:block;width:100%;max-width:240px;image-rendering:auto;margin:8px auto 2px;border-radius:12px;background:#fff}

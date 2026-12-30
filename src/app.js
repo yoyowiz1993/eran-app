@@ -37,7 +37,7 @@ const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
 const ts=v=>v?Date.parse(v):null;
 const mapClient=r=>({id:r.id,name:r.name,joined:ts(r.joined_at),q:r.questionnaire||{},plans:r.plans||[],nutrition:r.nutrition||[],targets:r.targets||null,waterGoal:+r.water_goal||0,draft:r.draft||null,approved:ts(r.approved_at),seen:r.seen_approval,waPhone:r.wa_phone||'',waGroup:r.wa_group||'',waOnly:!!r.wa_only});
 const mapX=r=>({id:r.id,cid:r.client_id,kind:r.kind,day:r.day,data:r.data||{},status:r.status,t:ts(r.created_at),link:r.link||null,src:r.source});
-const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec,core:r.core!==false});
+const mapEx=r=>({id:r.id,name:r.name,muscle:r.muscle,cue:r.cue,link:r.link,vk:r.video_path||null,place:r.place||[],eq:r.eq,pat:r.pat,lvl:r.lvl,stress:r.stress||[],sec:r.sec,core:r.core!==false,anim:r.anim||null});
 const mapFood=r=>({id:r.id,name:r.name,cat:r.cat,kcal:+r.kcal,p:+r.p,c:+r.c,f:+r.f,meals:r.meals,tags:r.tags||[],un:r.un,unp:r.unp,ug:+r.ug,core:r.core!==false,barcode:r.barcode||''});
 const mapW=r=>({id:r.id,cid:r.client_id,plan:r.plan_id,planName:r.plan_name,start:ts(r.started_at),end:ts(r.ended_at),entries:r.entries});
 const mapM=r=>({id:r.id,cid:r.client_id,meal:r.meal_id,mealName:r.meal_name,date:r.day,t:ts(r.created_at),picks:r.picks||{},photo:r.photo_path||'',photos:Array.isArray(r.photo_paths)&&r.photo_paths.length?r.photo_paths:r.photo_path?[r.photo_path]:[]});
@@ -164,7 +164,9 @@ async function hydrate(){
  for(const im of imgs){const k=im.dataset.pk,u=k.startsWith('data:')?k:IMG[k];if(u)im.src=u;else im.outerHTML='<div class="noimg">התמונה לא נמצאה</div>'}
  for(const v of vids){const u=VURL[v.dataset.vk];if(u)v.src=u;else v.outerHTML='<p class="mut">הסרטון לא נמצא.</p>'}
 }
-const vidEl=e=>(e.vk?`<video data-vk="${esc(e.vk)}" controls playsinline preload="none"></video>`:'')+(e.link?`<a class="lnk" href="${esc(e.link)}" target="_blank" rel="noopener">לצפייה בסרטון ההדגמה ↗</a>`:'');
+// Eran's own video first; until he films one, a temporary animation (ExerciseDB) shows the movement
+const hasVid=e=>!!(e&&(e.vk||e.link||e.anim));
+const vidEl=e=>(e.vk?`<video data-vk="${esc(e.vk)}" controls playsinline preload="none"></video>`:'')+(e.link?`<a class="lnk" href="${esc(e.link)}" target="_blank" rel="noopener">לצפייה בסרטון ההדגמה ↗</a>`:'')+(!e.vk&&!e.link&&e.anim?`<img class="exanim" src="${esc(e.anim)}" alt="הדגמה של ${esc(e.name)}" loading="lazy" referrerpolicy="no-referrer"><small class="mut tiny0">הדגמה מונפשת זמנית · ExerciseDB</small>`:'');
 
 /* ---------- voice note player (one shared player, WhatsApp-style) ---------- */
 const VPLAY='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',VPAUSE='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>';
@@ -883,7 +885,7 @@ function focusView(c,run){
  <div class="fnav"><button class="icon" data-a="fx" data-v="-1" ${fx===0?'disabled':''} aria-label="התרגיל הקודם">→</button><span>תרגיל ${fx+1} מתוך ${N}</span><button class="icon" data-a="fx" data-v="1" ${fx===N-1?'disabled':''} aria-label="התרגיל הבא">←</button></div>
  <h1 class="fname">${esc(e.name)}</h1>
  <p class="mut fsub">${esc(e.muscle||'')} · ${en.sets.length}×${esc(it.reps)} · מנוחה ${esc(it.rest)} שנ׳</p>
- ${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}`:''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
+ ${hasVid(e)?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}`:''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
  <div class="fsets">${en.sets.map((x,i)=>`<button class="${x.done?'ok':''} ${i===si?'cur':''}" data-a="fset" data-i="${i}" aria-label="סט ${i+1}${x.done?' (בוצע)':''}">${x.done?ic('check',14):i+1}</button>`).join('')}</div>
  ${cur?`<div class="fbig">סט ${si+1}<small> מתוך ${en.sets.length}</small>${editing?'<span class="kick"> · עריכה</span>':''}</div>
  ${(()=>{const ls=lastSession(c.id,en.ex);return `<div class="fref">${ls?`<span class="frl">פעם קודמת · ${new Date(ls.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}</span><span class="frs">${ls.sets.map((x,i)=>`<i class="${i===si?'on':''}">${esc(setShort(x))}</i>`).join('')}</span>`:'<span class="frl">פעם ראשונה בתרגיל הזה</span>'}${best?`<span class="frb">${ic('flame',13)} השיא: ${setTxt(best)}</span>`:''}${ls?`<button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button>`:''}</div>`})()}
@@ -904,7 +906,7 @@ function session(c,run){
  <div class="${run.pausedAt?'dim':''}">
  ${run.entries.map((en,ei)=>{const e=ex(en.ex),it=p.items[ei]||{},d=en.sets.filter(x=>x.done).length;
   if(d===en.sets.length&&V.exOpen!==ei)return `<button class="card fold" data-a="exOpen" data-e="${ei}"><span class="okic">${ic('check',18)}</span><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block;text-align:right" dir="ltr">${en.sets.map(x=>`${esc(x.w===''?0:x.w)}×${esc(x.r)}`).join(' · ')}</span></span></button>`;
-  return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות · מנוחה ${esc(it.rest)} שנ׳</div>${(()=>{const b=bestOf(c.id,en.ex);return b?`<div class="prh">${ic('flame',14)} <button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button> · השיא שלך: <span>${setTxt(b)}</span></div>`:''})()}</div>${e.vk||e.link?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
+  return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות · מנוחה ${esc(it.rest)} שנ׳</div>${(()=>{const b=bestOf(c.id,en.ex);return b?`<div class="prh">${ic('flame',14)} <button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button> · השיא שלך: <span>${setTxt(b)}</span></div>`:''})()}</div>${hasVid(e)?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
   ${V.open===e.id?vidEl(e):''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
   <div class="sh"><span>סט</span><span>משקל (ק״ג)</span><span>חזרות</span><span></span></div>
   ${en.sets.map((x,si)=>`<div class="set ${x.done?'ok':''} ${ei===ce&&si===cs?'cur':''} ${V.just===ei+'-'+si?'just':''}"><span class="n num">${si+1}</span><input type="number" inputmode="decimal" step="0.5" min="0" value="${esc(x.w)}" data-in="w" data-e="${ei}" data-s="${si}" aria-label="משקל סט ${si+1}"><input type="number" inputmode="numeric" min="0" value="${esc(x.r)}" data-in="r" data-e="${ei}" data-s="${si}" aria-label="חזרות סט ${si+1}"><button class="btn s" data-a="setDone" data-e="${ei}" data-s="${si}">${x.done?ic('check',18)+' בוצע':'סט הושלם'}</button></div>`).join('')}</div>`}).join('')}
