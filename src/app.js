@@ -60,11 +60,11 @@ async function loadBanks(){
  S.pool=must(ex).map(mapEx);S.foods=must(fd).map(mapFood);const c=must(st);if(c)S.cfg=c.cfg;
 }
 async function loadActivity(){
- const [c,w,m,k,a,ms,pf,pr,fl,pd,hd,hk]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000),SB.from('health_days').select('*').gte('day',dayStr(Date.now(),-60)).order('day'),SB.from('health_keys').select('client_id,prefix,created_at,last_used_at')]);
+ const [c,w,m,k,a,ms,pf,pr,fl,pd,hd,hk,chl,chm]=await Promise.all([all('clients','joined_at'),all('workout_logs','ended_at'),all('meal_logs','created_at'),all('checkins','day'),all('activity_days','day'),all('messages','created_at'),all('client_prefs','client_id'),SB.from('profiles').select('id,name,role,avatar'),all('food_logs','created_at'),SB.from('products').select('*').eq('source','user').limit(3000),SB.from('health_days').select('*').gte('day',dayStr(Date.now(),-60)).order('day'),SB.from('health_keys').select('client_id,prefix,created_at,last_used_at'),SB.from('challenges').select('*').gte('ends',dayStr(Date.now(),-30)).order('starts'),SB.from('challenge_members').select('*')]);
  const fresh=must(c).map(mapClient);
  // keep the trainer's own unsynced edits: replace only clients we don't hold yet, or when nothing is pending
  S.clients=fresh.map(n=>{const o=S.clients.find(x=>x.id===n.id);return o&&ME.role==='trainer'&&dirty()?o:n});
- S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);if(!hd.error)S.health=(hd.data||[]).map(mapH);if(!hk.error)S.hkeys=hk.data||[];S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
+ S.wlogs=must(w).map(mapW);S.mlogs=must(m).map(mapM);S.checkins=must(k).map(mapK);S.acts=a.error?[]:(a.data||[]).map(mapA);if(!hd.error)S.health=(hd.data||[]).map(mapH);if(!hk.error)S.hkeys=hk.data||[];if(!chl.error)S.chal=chl.data||[];if(!chm.error)S.chm=chm.data||[];S.prefs=pf.error?[]:(pf.data||[]);S.flogs=fl.error?(S.flogs||[]):(fl.data||[]).map(mapFL);{const keep=new Map((S.products||[]).map(x=>[x.id,x]));if(!pd.error)(pd.data||[]).forEach(r=>keep.set(r.id,mapP(r)));S.products=[...keep.values()];const miss=[...new Set(S.flogs.map(x=>x.pid).filter(id=>id&&!keep.has(id)))].slice(0,200);if(miss.length){const q=await SB.from('products').select('*').in('id',miss);if(!q.error)S.products=S.products.concat((q.data||[]).map(mapP))}}if(!pr.error)S.people=Object.fromEntries((pr.data||[]).map(x=>[x.id,x]));if(!ms.error){const got=(ms.data||[]).map(mapMsg),ids=new Set(got.map(x=>x.id));S.msgs=got.concat(S.msgs.filter(x=>x.pending&&!ids.has(x.id)))}
  if(ME.role==='trainer'){
   const since=dayStr(Date.now(),-60);
   const [n,i,x,ak]=await Promise.all([all('notifications','created_at',false).limit(400),all('invites','created_at'),SB.from('ext_logs').select('*').gte('day',since).order('created_at').limit(3000),SB.from('api_keys').select('id,name,prefix,created_at,last_used_at,revoked_at').order('created_at')]);
@@ -575,6 +575,7 @@ function tClients(){
  return `${pushCard(false)}<div class="hd tch"><h2>המתאמנים שלי</h2><span class="row" style="gap:6px"><button class="btn s g" data-a="waNew">+ מוואטסאפ</button><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></span></div>
  ${extReview().length?`<button class="card row alert" data-a="xReview">${ic('bell',22)}<b class="grow">${extReview().length===1?'דיווח אחד מ־Muse ממתין':extReview().length+' דיווחים מ־Muse ממתינים'} לבדיקה</b><span aria-hidden="true">←</span></button>`:''}
  ${S.clients.some(c=>c.waOnly)&&!(S.keys||[]).some(k=>!k.revoked_at)?`<button class="card row" data-a="museOpen"><span class="xi" aria-hidden="true">🔗</span><span class="grow"><b>חיבור Muse</b><span class="mut" style="display:block">כדי שהדיווחים מוואטסאפ יירשמו לבד</span></span><span aria-hidden="true">←</span></button>`:''}
+ ${chAdmin()}
  ${pd.length?`<button class="card row alert" data-a="openClient" data-id="${pd[0].id}">${ic('bell',22)}<b class="grow">${pd.length===1?'תוכנית אחת ממתינה':pd.length+' תוכניות ממתינות'} לאישור</b><span aria-hidden="true">←</span></button>`:''}
  ${(()=>{const rows=S.clients.map(c=>({c,g:glance(c)})).sort((a,b)=>b.g.score-a.g.score||b.g.la-a.g.la);
   const off=rows.filter(r=>r.g.flags.length&&r.g.active).length;
@@ -984,7 +985,7 @@ function cHome(c){
   <button class="sk-stat" data-a="tab" data-t="progress"><b class="num"><bdi dir="ltr">${wDiff==null?esc(String(lk?lk.w:(c.q.weight||'–'))):(wDiff>0?'+':wDiff<0?'−':'')+Math.abs(wDiff)}</bdi></b><span>${wDiff==null?'ק״ג משקל נוכחי':'ק״ג מההתחלה'}</span></button>
  </section>
  ${goalsCard(c,wk,wc)}
- <div id="sk-water">${waterCard(c)}</div><div id="sk-act">${actCard(c)}</div>${healthCard(c)}`;
+ <div id="sk-water">${waterCard(c)}</div><div id="sk-act">${actCard(c)}</div>${healthCard(c)}${chCard(c)}`;
 }
 /* ---- motivation: goals, streaks, weekly summary, personal records ---- */
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
@@ -1095,6 +1096,7 @@ function pushCard(full){
 function openGo(q){
  const cv=q.get('call');if(cv&&ME&&/^[0-9a-f-]{36}$/.test(cv)){callFromPush(cv);if(!q.get('go'))return}
  const go=q.get('go');if(!go||!ME)return;
+ if(go==='challenge'){const id=q.get('ch');if(id&&/^[0-9a-f-]{36}$/.test(id)){V.modal={k:'chal',id};chBoard(id,true).then(()=>render()).catch(()=>{});render()}return}
  if(ME.role==='trainer'){V.cid=null;if(go==='chat'){V.tab='chat';V.chat=q.get('c')||null;V.scrollEnd=true}else if(go==='feed')V.tab='feed';else V.tab='clients'}
  else if(V.scr==='c'){V.tab=['chat','home','meals','workout','progress'].includes(go)?go:'home';if(go==='chat')V.scrollEnd=true}
  render();
@@ -1470,6 +1472,47 @@ const ACTS={walk:['הליכה מהירה',4.3],run:['ריצה',9],bike:['רכי�
 const MK=['kcal','p','c','f'];
 const curW=c=>{const ks=cks(c.id);return +(ks.length?ks[ks.length-1].w:c.q.weight)||70};
 const actDay=(cid,d=today())=>S.acts.find(a=>a.cid===cid&&a.date===d);
+/* ---- group challenges: Eran starts one, clients opt in, the board shows members only ---- */
+const CHK={steps:{t:'צעדים',ic:'👟',u:n=>nf(n)+' צעדים',g:'צעדים בסך הכל'},workouts:{t:'אימונים',ic:'🏋️',u:n=>n+' אימונים',g:'אימונים'},water:{t:'מים',ic:'💧',u:n=>(n/1000).toFixed(1)+' ליטר',g:'מ״ל בסך הכל'}};
+const chList=()=>(S.chal||[]);
+const chNow=()=>chList().filter(x=>x.ends>=today());
+const chMine=(id,cid=ME.id)=>(S.chm||[]).some(m=>m.challenge_id===id&&m.client_id===cid);
+const chCount=id=>(S.chm||[]).filter(m=>m.challenge_id===id).length;
+const chDays=x=>{const a=new Date(today()+'T12:00'),s0=new Date(x.starts+'T12:00'),e=new Date(x.ends+'T12:00');return a<s0?{pre:Math.round((s0-a)/864e5)}:{left:Math.round((e-a)/864e5)}};
+const chWhen=x=>{const d=chDays(x);return d.pre!=null?(d.pre===1?'מתחיל מחר':`מתחיל בעוד ${d.pre} ימים`):d.left<0?'הסתיים':d.left===0?'יום אחרון!':d.left===1?'נשאר יום אחד':`נשארו ${d.left} ימים`};
+const chFmt=(x,n)=>CHK[x.kind].u(n||0);
+async function chBoard(id,force){V.board=V.board||{};if(V.board[id]&&!force&&Date.now()-V.board[id].t<60000)return V.board[id].rows;const r=await SB.rpc('challenge_board',{p_id:id});const rows=r.error?null:(r.data||[]);V.board[id]={t:Date.now(),rows};return rows}
+function chCard(c){ // client home
+ const xs=chNow();const ended=chList().filter(x=>x.ends<today()&&chMine(x.id)).slice(-1);
+ if(!xs.length&&!ended.length)return '';
+ return [...xs,...ended].map(x=>{const mine=chMine(x.id),K=CHK[x.kind],b=V.board&&V.board[x.id]&&V.board[x.id].rows,rk=b?b.findIndex(r=>r.client_id===ME.id):-1;
+  if(mine&&!b)chBoard(x.id).then(()=>render());
+  return `<div class="card chal"><div class="row"><span class="chic" aria-hidden="true">${K.ic}</span><span class="grow"><b>${esc(x.title)}</b><span class="mut" style="display:block">${chWhen(x)} · ${chCount(x.id)} משתתפים${x.prize?` · 🎁 ${esc(x.prize)}`:''}</span></span></div>
+  ${mine?(b&&rk>=0?`<div class="chme"><span class="rk">${rk<3?['🥇','🥈','🥉'][rk]:'#'+(rk+1)}</span><span class="grow">${chFmt(x,b[rk].score)}${x.goal?`<i class="bar"><i style="width:${Math.min(100,Math.round(100*b[rk].score/x.goal))}%"></i></i>`:''}</span></div>`:'')+`<button class="btn s g" data-a="chOpen" data-id="${x.id}">לטבלה</button>`
+  :x.ends>=today()?`<p class="mut" style="margin:8px 0">${x.goal?`היעד: ${chFmt(x,x.goal)}. `:''}הנתונים נאספים לבד מהאפליקציה. בטבלה רואים רק שם פרטי ותוצאה.</p><button class="btn s" data-a="chJoin" data-id="${x.id}">אני בפנים 💪</button>`:''}</div>`}).join('');
+}
+function chAdmin(){ // trainer, clients tab
+ const xs=chNow();
+ return `<div class="card chal"><div class="row"><span class="chic" aria-hidden="true">🏆</span><b class="grow">אתגרים</b><button class="btn s" data-a="chNew">+ אתגר</button></div>
+ ${xs.length?xs.map(x=>`<button class="row chrow" data-a="chOpen" data-id="${x.id}"><span>${CHK[x.kind].ic}</span><span class="grow"><b>${esc(x.title)}</b><span class="mut" style="display:block">${chWhen(x)} · ${chCount(x.id)} משתתפים</span></span><span aria-hidden="true">←</span></button>`).join(''):'<p class="mut" style="margin:6px 0 0">אין אתגר פעיל. אתגר קבוצתי של שבוע־שבועיים מגביר התמדה.</p>'}</div>`;
+}
+function chSheet(m){
+ const x=chList().find(y=>y.id===m.id);if(!x)return '<h3>האתגר לא נמצא</h3>';
+ const b=V.board&&V.board[x.id]&&V.board[x.id].rows;if(!b){chBoard(x.id).then(()=>render())}
+ const mx=b&&b.length?Math.max(1,x.goal||0,...b.map(r=>+r.score)):1,tr=ME.role==='trainer';
+ return `<h3>${CHK[x.kind].ic} ${esc(x.title)}</h3><p class="mut">${new Date(x.starts+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}–${new Date(x.ends+'T12:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})} · ${chWhen(x)}${x.goal?` · יעד ${chFmt(x,x.goal)}`:''}${x.prize?`<br>🎁 ${esc(x.prize)}`:''}</p>
+ ${!b?'<p class="mut">טוען…</p>':!b.length?'<p class="mut">עוד אף אחד לא הצטרף.</p>':`<ol class="board">${b.map((r,i)=>`<li class="${r.client_id===ME.id?'me':''}"><span class="rk">${i<3&&+r.score>0?['🥇','🥈','🥉'][i]:i+1}</span>${av(r.client_id,r.name,'s')}<span class="grow"><b>${esc(r.name)}${r.client_id===ME.id?' (את/ה)':''}</b><i class="bar"><i style="width:${Math.round(100*(+r.score)/mx)}%"></i></i></span><span class="num sc">${chFmt(x,+r.score)}</span></li>`).join('')}</ol>`}
+ <p class="tiny">${x.kind==='steps'?'הצעדים נספרים ממה שנרשם באפליקציה או מ־Apple Health.':x.kind==='water'?'נספרים המים שנרשמו באפליקציה.':'נספרים אימונים שהסתיימו באפליקציה.'} מתעדכן כל כמה דקות.</p>
+ ${tr?`<button class="lnk" data-a="chDel" data-id="${x.id}" style="color:#ff6b6b">מחיקת האתגר</button>`:chMine(x.id)&&x.ends>=today()?`<button class="lnk" data-a="chLeave" data-id="${x.id}">יציאה מהאתגר</button>`:''}`;
+}
+function chNewForm(){const t=today(),e=dayStr(Date.now(),7);
+ return `<h3>אתגר קבוצתי חדש</h3><form data-f="chNew" novalidate>
+ <fieldset class="q"><legend>סוג האתגר</legend>${Object.entries(CHK).map(([k,v],i)=>`<label class="opt"><input type="radio" name="kind" value="${k}" ${i?'':'checked'}>${v.ic} ${v.t}</label>`).join('')}</fieldset>
+ <label>שם האתגר<input name="title" maxlength="60" placeholder="100 אלף צעדים בשבוע" required></label>
+ <div class="row" style="gap:8px"><label class="grow">התחלה<input type="date" name="starts" value="${t}"></label><label class="grow">סיום<input type="date" name="ends" value="${e}"></label></div>
+ <label>יעד אישי <span class="mut">(לא חובה · צעדים / אימונים / מ״ל)</span><input type="number" name="goal" inputmode="numeric" min="1" placeholder="100000"></label>
+ <label>פרס <span class="mut">(לא חובה)</span><input name="prize" maxlength="120" placeholder="אימון אישי חינם למקום הראשון"></label>
+ <button class="btn wide">פתיחת האתגר ושליחת התראה לכולם</button></form>`}
 /* ---- Apple Health (synced by an iPhone Shortcut) ---- */
 const hDay=(cid,d=today())=>(S.health||[]).find(h=>h.cid===cid&&h.date===d);
 const hKey=cid=>(S.hkeys||[]).find(k=>k.client_id===cid);
@@ -1780,6 +1823,8 @@ function modal(){
   <div class="mstack"><button class="btn" data-a="runFinishThen" data-then="${then}">סיום ושליחה לערן</button><button class="btn g" data-a="runCancelThen" data-then="${then}">ביטול האימון</button><button class="btn g" data-a="openRun">${then==='logout'?'חזרה לאימון':'להמשיך את האימון'}</button></div>`)}
  if(m.k==='exh')return exHistSheet(m);
  if(m.k==='muse')return wrap(museSheet());
+ if(m.k==='chal')return wrap(chSheet(m));
+ if(m.k==='chNew')return wrap(chNewForm());
  if(m.k==='waNew')return wrap(waNewForm());
  if(m.k==='xrev')return wrap(reviewSheet());
  if(m.k==='confirm')return wrap(`<h3>${esc(m.msg)}</h3><div class="row" style="margin-top:16px"><button class="btn" data-a="yes">${esc(m.yes||'כן, למחוק')}</button><button class="btn g" data-a="closeModal">ביטול</button></div>`);
@@ -1871,6 +1916,11 @@ const A={
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
+ chNew:()=>{V.modal={k:'chNew'};render()},
+ chOpen:d=>{V.modal={k:'chal',id:d.id};chBoard(d.id,true).then(()=>render());render()},
+ chJoin:async d=>{const r=await SB.rpc('challenge_join',{p_id:d.id,p_join:true});if(r.error)return toast('לא הצלחנו לצרף');S.chm=(S.chm||[]).concat([{challenge_id:d.id,client_id:ME.id}]);toast('הצטרפת! בהצלחה 💪');V.modal={k:'chal',id:d.id};await chBoard(d.id,true);render()},
+ chLeave:async d=>{if(!confirm('לצאת מהאתגר?'))return;const r=await SB.rpc('challenge_join',{p_id:d.id,p_join:false});if(r.error)return toast('שגיאה');S.chm=(S.chm||[]).filter(m=>!(m.challenge_id===d.id&&m.client_id===ME.id));V.modal=null;render()},
+ chDel:async d=>{if(!confirm('למחוק את האתגר? הטבלה תימחק לכולם.'))return;const r=await SB.rpc('challenge_delete',{p_id:d.id});if(r.error)return toast('שגיאה');S.chal=(S.chal||[]).filter(x=>x.id!==d.id);V.modal=null;render();toast('האתגר נמחק')},
  vopen:d=>{V.vopen=V.vopen===d.id?null:d.id;render()},
  vEdit:d=>{go({ptab:'ex',edit:d.id,fedit:null});setTimeout(()=>{const el=document.querySelector('form[data-f=saveEx]');if(el)window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+scrollY-90))},60)},
  covAll:()=>{V.covAll=true;render()},
@@ -2087,6 +2137,10 @@ const CH={
  photo:async(d,el)=>{const fs=[...(el.files||[])];el.value='';if(!fs.length)return;const dr=draft(V.cid,d.m),room=MAXPH-dr.photos.length;if(room<=0)return toast(`אפשר עד ${MAXPH} תמונות לארוחה`);let bad=0;for(const f of fs.slice(0,room)){try{dr.photos.push(await shrink(f))}catch(e){bad++}}if(fs.length>room)toast(`נוספו ${room} תמונות. אפשר עד ${MAXPH} לארוחה`);else if(bad)toast('חלק מהתמונות לא נקראו');try{save()}catch(e){}render()}
 };
 const F={
+ chNew:async(d,fd)=>{const kind=fd.get('kind')||'steps',title=String(fd.get('title')||'').trim()||({steps:'אתגר צעדים',workouts:'אתגר אימונים',water:'אתגר מים'})[kind],st=fd.get('starts'),en=fd.get('ends'),goal=+fd.get('goal')||null,prize=String(fd.get('prize')||'').trim();
+  if(!st||!en||en<st)return toast('תאריך הסיום צריך להיות אחרי ההתחלה');if((new Date(en)-new Date(st))/864e5>92)return toast('עד 3 חודשים לאתגר');
+  const r=await SB.rpc('challenge_create',{p_title:title,p_kind:kind,p_starts:st,p_ends:en,p_goal:goal,p_prize:prize||null});if(r.error)return toast('לא הצלחנו לפתוח את האתגר');
+  S.chal=(S.chal||[]).concat([{id:r.data,title,kind,starts:st,ends:en,goal,prize:prize||null}]);V.modal={k:'chal',id:r.data};render();toast('האתגר נפתח ונשלחה התראה למתאמנים 🏆')},
  waSave:async(d,fd)=>{const r=await SB.rpc('set_client_wa',{p_client:d.id,p_phone:String(fd.get('phone')||''),p_group:String(fd.get('group')||'')});if(r.error)return toast(/duplicate|unique/i.test(r.error.message)?'המספר כבר שייך למתאמן אחר':/check/i.test(r.error.message)?'המספר לא תקין':'לא הצלחנו לשמור');await refresh();toast('נשמר')},
  waNew:async(d,fd)=>{if(V.busy)return;const q={};QF.forEach(f=>{if(!WA_KEYS.includes(f.k))return;q[f.k]=f.t==='check'?fd.getAll(f.k).join(', '):String(fd.get(f.k)||'').trim()});
   V.busy=true;render();const r=await SB.functions.invoke('wa-client',{body:{questionnaire:q,phone:q.phone,group:String(fd.get('group')||'').trim()}});V.busy=false;
@@ -2215,6 +2269,8 @@ function subscribe(){
  if(chan)return;
  chan=SB.channel('live-'+ME.id);
  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>callIncoming(p.new));
+ chan.on('postgres_changes',{event:'*',schema:'public',table:'challenges'},p=>{const r=p.new;if(p.eventType==='DELETE'){S.chal=(S.chal||[]).filter(x=>x.id!==(p.old||{}).id)}else if(r&&r.id){S.chal=(S.chal||[]).filter(x=>x.id!==r.id).concat([r])}clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},600)});
+ chan.on('postgres_changes',{event:'*',schema:'public',table:'challenge_members'},p=>{const r=p.new&&p.new.challenge_id?p.new:p.old;if(!r)return;if(p.eventType==='DELETE')S.chm=(S.chm||[]).filter(m=>!(m.challenge_id===r.challenge_id&&m.client_id===r.client_id));else if(!chMine(r.challenge_id,r.client_id))S.chm=(S.chm||[]).concat([r]);if(V.board)delete V.board[r.challenge_id];clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},600)});
  chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>{const r=p.new;if(CALL&&r&&r.id===CALL.id&&r.status==='active'&&CALL.dir==='in'&&CALL.st==='ring')return callClose('נענתה במכשיר אחר');if(CALL&&r&&r.id===CALL.id&&!['ringing','active'].includes(r.status)&&CALL.st!=='end')callClose(r.status==='declined'?'השיחה נדחתה':r.status==='busy'?'תפוס':CALL.t0?'השיחה הסתיימה':'השיחה הסתיימה')});
  chan.on('postgres_changes',{event:'*',schema:'public',table:'health_days'},p=>{const r=p.new;if(!r||!r.client_id)return;S.health=S.health||[];const h=mapH(r),i=S.health.findIndex(x=>x.cid===h.cid&&x.date===h.date);if(i<0)S.health.push(h);else S.health[i]=h;const k=hKey(h.cid);if(k)k.last_used_at=r.synced_at;clearTimeout(hT);hT=setTimeout(()=>{if(!document.querySelector('input:focus,textarea:focus'))render()},800)});
  if(ME.role==='trainer'){chan.on('postgres_changes',{event:'*',schema:'public',table:'ext_logs'},p=>{const r=p.new;if(!r||!r.id)return;S.ext=S.ext||[];const x=mapX(r),i=S.ext.findIndex(y=>y.id===x.id);if(i<0)S.ext.push(x);else S.ext[i]=x;clearTimeout(xT);xT=setTimeout(()=>refresh(),1200)})}
@@ -2234,7 +2290,7 @@ const IDB={db:null,open(){if(this.db)return this.db;this.db=new Promise((res,rej
  async get(k){try{const db=await this.open();return await new Promise(res=>{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>res(t.result);t.onerror=()=>res(null)})}catch(e){return null}},
  async set(k,v){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})}catch(e){}},
  async del(k){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}}};
-const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr','ext','health','hkeys'];
+const CACHE_KEYS=['pool','foods','cfg','clients','invites','wlogs','mlogs','checkins','acts','msgs','prefs','people','notifs','flogs','qr','ext','health','hkeys','chal','chm'];
 let cacheT=null;
 function cacheSave(){if(!ME)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const snap={v:1,at:Date.now(),ME,S:{}};CACHE_KEYS.forEach(k=>{if(S[k]!==undefined)snap.S[k]=k==='msgs'?S.msgs.filter(m=>!m.pending&&!m.failed):S[k]});snap.S.products=(S.products||[]).slice(-600);IDB.set('boot-'+ME.id,snap)},800)}
 function startView(code){

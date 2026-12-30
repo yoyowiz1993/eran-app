@@ -743,3 +743,18 @@ body.incall{overflow:hidden}
 /* tab bars with many tabs wrap into rows instead of squeezing the labels */
 main .seg{flex-wrap:wrap}
 main .seg button{flex:1 1 30%;white-space:nowrap;min-width:0}
+
+/* group challenges */
+.chal .chic{font-size:24px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--card2);flex:none}
+.chal .chrow{width:100%;background:none;border:0;color:inherit;font:inherit;text-align:start;padding:10px 0;border-top:1px solid var(--line);gap:10px;cursor:pointer}
+.chal .chrow:first-of-type{margin-top:8px}
+.chme{display:flex;align-items:center;gap:10px;margin:10px 0}
+.chme .rk{font-size:22px;font-weight:900;min-width:36px;text-align:center}
+.bar{display:block;height:7px;border-radius:7px;background:var(--card2);overflow:hidden;margin-top:5px}
+.bar>i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--yl,#ffd23f),var(--ac,#ff5a1f))}
+.board{list-style:none;margin:10px 0;padding:0}
+.board li{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line)}
+.board li.me{background:#ffd23f14;border-radius:10px}
+.board .rk{min-width:28px;text-align:center;font-weight:800;font-size:17px}
+.board .sc{font-weight:700;font-size:13.5px;white-space:nowrap}
+fieldset.chk{border:0;padding:0;margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap}fieldset.chk legend{font-weight:700;margin-bottom:6px}

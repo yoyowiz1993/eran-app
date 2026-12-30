@@ -45,7 +45,14 @@ export const SB={
  rpc:async(fn,a)=>{
   D.ext_logs=D.ext_logs||[];D.api_keys=D.api_keys||[];
   D.health_keys=D.health_keys||[];D.health_days=D.health_days||[];
-  D.calls=D.calls||[];
+  D.calls=D.calls||[];D.challenges=D.challenges||[];D.challenge_members=D.challenge_members||[];
+  if(fn==='challenge_create'){const r={id:uuid(),title:a.p_title,kind:a.p_kind,starts:a.p_starts,ends:a.p_ends,goal:a.p_goal,prize:a.p_prize,created_at:now()};D.challenges.push(r);save();return {data:r.id,error:null}}
+  if(fn==='challenge_delete'){D.challenges=D.challenges.filter(x=>x.id!==a.p_id);D.challenge_members=D.challenge_members.filter(m=>m.challenge_id!==a.p_id);save();return {data:null,error:null}}
+  if(fn==='challenge_join'){D.challenge_members=D.challenge_members.filter(m=>!(m.challenge_id===a.p_id&&m.client_id===D.session));if(a.p_join)D.challenge_members.push({challenge_id:a.p_id,client_id:D.session,joined_at:now()});save();return {data:null,error:null}}
+  if(fn==='challenge_board'){const c=D.challenges.find(x=>x.id===a.p_id);if(!c)return {data:[],error:null};const rows=D.challenge_members.filter(m=>m.challenge_id===c.id).map(m=>{const cl=(D.clients||[]).find(x=>x.id===m.client_id)||{};let score=0,days=0;
+   if(c.kind==='workouts'){const w=(D.workout_logs||[]).filter(x=>x.client_id===m.client_id&&String(x.ended_at).slice(0,10)>=c.starts&&String(x.ended_at).slice(0,10)<=c.ends);score=w.length;days=new Set(w.map(x=>String(x.ended_at).slice(0,10))).size}
+   else{const ad=(D.activity_days||[]).filter(x=>x.client_id===m.client_id&&x.day>=c.starts&&x.day<=c.ends);score=ad.reduce((s,x)=>s+(c.kind==='water'?(x.water_ml||0):(x.steps||0)),0);days=ad.length}
+   return {client_id:m.client_id,name:String(cl.name||'מתאמן').split(' ')[0],avatar:null,score,days}}).sort((x,y)=>y.score-x.score);return {data:rows,error:null}}
   if(fn==='start_call'){const r={id:uuid(),client_id:a.p_client,caller:D.session,video:!!a.p_video,status:'ringing',created_at:now(),answered_at:null,ended_at:null};D.calls.push(r);save();window.__lastCall=r;return {data:r.id,error:null}}
   if(fn==='answer_call'){const c=D.calls.find(x=>x.id===a.p_id);if(c){c.status='active';c.answered_at=now();save()}return {data:true,error:null}}
   if(fn==='end_call'){const c=D.calls.find(x=>x.id===a.p_id);if(c&&['ringing','active'].includes(c.status)){let st=a.p_status||'ended';if(c.status==='ringing'&&st==='ended')st='missed';if(c.status==='active'&&['missed','declined','busy'].includes(st))st='ended';const d=c.answered_at?Math.round((Date.now()-Date.parse(c.answered_at))/1000):0;c.status=st;c.ended_at=now();
