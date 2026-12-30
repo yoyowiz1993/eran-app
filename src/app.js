@@ -595,8 +595,9 @@ function cWorkoutEdit(c){
   ${p.items.map((it,i)=>{const e=ex(it.ex);return `<div class="it"><div class="itn"><b>${esc(e.name)}</b><span class="mut">${esc(e.muscle)}${e.vk||e.link?' · יש סרטון':''}</span></div>
    <label>סטים<input type="number" inputmode="numeric" min="1" max="12" value="${esc(it.sets)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="sets"></label>
    <label>חזרות<input type="number" inputmode="numeric" min="1" value="${esc(it.reps)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="reps"></label>
-   <label>מנוחה (שנ׳)<input type="number" inputmode="numeric" min="0" step="15" value="${esc(it.rest)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="rest"></label>
-   <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button></div>`}).join('')}
+   <label>ק״ג<input type="number" inputmode="decimal" min="0" step="0.5" value="${+it.kg?esc(it.kg):''}" placeholder="${(()=>{const a=autoKg(c.id,it.ex);return a?a.kg:'–'})()}" data-ch="itemKg" data-p="${p.id}" data-i="${i}"></label>
+   <label>מנוחה (ש׳)<input type="number" inputmode="numeric" min="0" step="15" value="${esc(it.rest)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="rest"></label>
+   <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button>${(()=>{const a=autoKg(c.id,it.ex);return a?`<p class="itkg">${+it.kg?`יעד ${esc(it.kg)} ק״ג · `:''}באימון האחרון (${new Date(a.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}): עד <b>${a.kg} ק״ג</b>${+it.kg?'':' · מוצג כברירת מחדל'}</p>`:''})()}</div>`}).join('')}
   <select data-ch="addItem" data-p="${p.id}" aria-label="הוספת תרגיל"><option value="">+ הוספת תרגיל מהמאגר…</option>${exOpts()}</select></div>`).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
 }
 function cNutEdit(c){
@@ -871,6 +872,8 @@ function cWork(c){
 const runSecs=r=>Math.max(0,Math.floor((Date.now()-r.start-(r.pausedMs||0)-(r.pausedAt?Date.now()-r.pausedAt:0))/1000));
 const runBar=r=>`<button class="runbar" data-a="openRun"><span class="dot ${r.pausedAt?'r':''}"></span><b>${r.pausedAt?'אימון מושהה':'אימון פעיל'}</b><span class="num" id="elapsed2">${mmss(runSecs(r))}</span><span class="grow"></span><span>חזרה לאימון ←</span></button>`;
 // the last workout (any plan) that had this exercise
+// highest weight the client lifted on this exercise in her most recent workout of it
+function autoKg(cid,eid){const l=lastSession(cid,eid);if(!l)return null;const kg=Math.max(0,...l.sets.map(s=>+s.w||0));return kg?{kg,t:l.t}:null}
 function lastSession(cid,eid){const l=S.wlogs.filter(x=>x.cid===cid&&x.entries.some(e=>e.ex===eid&&e.sets.some(s=>+s.r>0))).sort((a,b)=>b.end-a.end)[0];if(!l)return null;const e=l.entries.find(x=>x.ex===eid);return {t:l.end,sets:e.sets.filter(s=>+s.r>0)}}
 const setShort=s=>+s.w?`${s.w}×${s.r}`:`${s.r} חז׳`;
 function exHistSheet(m){const e=ex(m.id),cid=m.cid,ls=S.wlogs.filter(l=>l.cid===cid&&l.entries.some(x=>x.ex===m.id&&x.sets.some(s=>+s.r>0))).sort((a,b)=>b.end-a.end),best=bestOf(cid,m.id),h=exHistory(cid,m.id),vals=h.map(x=>+x.set.w?e1rm(x.set):+x.set.r);
@@ -895,7 +898,7 @@ function focusView(c,run){
  ${run.pausedAt?`<div class="fpause"><b>האימון מושהה</b><span class="mut">השעון עצר.</span><button class="btn" data-a="pauseRun">${ic('play',16)} המשך</button></div>`:''}
  <div class="fnav"><button class="icon" data-a="fx" data-v="-1" ${fx===0?'disabled':''} aria-label="התרגיל הקודם">→</button><span>תרגיל ${fx+1} מתוך ${N}</span><button class="icon" data-a="fx" data-v="1" ${fx===N-1?'disabled':''} aria-label="התרגיל הבא">←</button></div>
  <h1 class="fname">${esc(e.name)}</h1>
- <p class="mut fsub">${esc(e.muscle||'')} · ${en.sets.length}×${esc(it.reps)} · מנוחה ${esc(it.rest)} שנ׳</p>
+ <p class="mut fsub">${esc(e.muscle||'')} · ${en.sets.length}×${esc(it.reps)}${+it.kg?` · ${esc(it.kg)} ק״ג`:''} · מנוחה ${esc(it.rest)} שנ׳</p>
  ${hasVid(e)?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרת הסרטון':'▶ איך מבצעים?'}</button>${V.open===e.id?`<div class="fvid">${vidEl(e)}</div>`:''}`:''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
  <div class="fsets">${en.sets.map((x,i)=>`<button class="${x.done?'ok':''} ${i===si?'cur':''}" data-a="fset" data-i="${i}" aria-label="סט ${i+1}${x.done?' (בוצע)':''}">${x.done?ic('check',14):i+1}</button>`).join('')}</div>
  ${cur?`<div class="fbig">סט ${si+1}<small> מתוך ${en.sets.length}</small>${editing?'<span class="kick"> · עריכה</span>':''}</div>
@@ -917,7 +920,7 @@ function session(c,run){
  <div class="${run.pausedAt?'dim':''}">
  ${run.entries.map((en,ei)=>{const e=ex(en.ex),it=p.items[ei]||{},d=en.sets.filter(x=>x.done).length;
   if(d===en.sets.length&&V.exOpen!==ei)return `<button class="card fold" data-a="exOpen" data-e="${ei}"><span class="okic">${ic('check',18)}</span><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block;text-align:right" dir="ltr">${en.sets.map(x=>`${esc(x.w===''?0:x.w)}×${esc(x.r)}`).join(' · ')}</span></span></button>`;
-  return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות · מנוחה ${esc(it.rest)} שנ׳</div>${(()=>{const b=bestOf(c.id,en.ex);return b?`<div class="prh">${ic('flame',14)} <button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button> · השיא שלך: <span>${setTxt(b)}</span></div>`:''})()}</div>${hasVid(e)?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
+  return `<div class="card ex ${ei===ce?'curx':''}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${en.sets.length} סטים × ${esc(it.reps)} חזרות${+it.kg?` · ${esc(it.kg)} ק״ג`:''} · מנוחה ${esc(it.rest)} שנ׳</div>${(()=>{const b=bestOf(c.id,en.ex);return b?`<div class="prh">${ic('flame',14)} <button class="lnk" data-a="exHist" data-id="${en.ex}">היסטוריה</button> · השיא שלך: <span>${setTxt(b)}</span></div>`:''})()}</div>${hasVid(e)?`<button class="btn s g" data-a="vid" data-id="${e.id}">${V.open===e.id?'הסתרה':'איך מבצעים?'}</button>`:''}</div>
   ${V.open===e.id?vidEl(e):''}${e.cue?`<p class="cue">${esc(e.cue)}</p>`:''}
   <div class="sh"><span>סט</span><span>משקל (ק״ג)</span><span>חזרות</span><span></span></div>
   ${en.sets.map((x,si)=>`<div class="set ${x.done?'ok':''} ${ei===ce&&si===cs?'cur':''} ${V.just===ei+'-'+si?'just':''}"><span class="n num">${si+1}</span><input type="number" inputmode="decimal" step="0.5" min="0" value="${esc(x.w)}" data-in="w" data-e="${ei}" data-s="${si}" aria-label="משקל סט ${si+1}"><input type="number" inputmode="numeric" min="0" value="${esc(x.r)}" data-in="r" data-e="${ei}" data-s="${si}" aria-label="חזרות סט ${si+1}"><button class="btn s" data-a="setDone" data-e="${ei}" data-s="${si}">${x.done?ic('check',18)+' בוצע':'סט הושלם'}</button></div>`).join('')}</div>`}).join('')}
@@ -1334,7 +1337,7 @@ function waOpen(text){if(!text)return;try{navigator.clipboard&&navigator.clipboa
  if(mob)location.href=u;else window.open(u,'_blank','noopener')}
 function waStrip(){const on=waOpenOn();return `<div class="wastrip"><span class="grow">${on?'בשליחה ייפתח וואטסאפ עם ההודעה: בוחרים את הקבוצה ושולחים. מה שלא תשלחו, Muse ישלח.':'Muse ישלח את ההודעות לקבוצה, תוך שעה לכל היותר.'}</span><button class="lnk small" data-a="waOpenT">${on?'לשלוח רק דרך Muse':'לפתוח וואטסאפ בשליחה'}</button></div>`}
 function planText(c){const L=['התוכנית שלך 💪'];
- const ps=c.plans.filter(p=>p.items.length);if(ps.length){L.push('','🏋️ אימונים');ps.forEach(p=>{L.push('',`*${p.name}*`);p.items.forEach(it=>L.push(`• ${ex(it.ex).name} – ${it.sets}×${it.reps}${+it.rest?` · מנוחה ${it.rest} שנ׳`:''}`))})}
+ const ps=c.plans.filter(p=>p.items.length);if(ps.length){L.push('','🏋️ אימונים');ps.forEach(p=>{L.push('',`*${p.name}*`);p.items.forEach(it=>L.push(`• ${ex(it.ex).name} – ${it.sets}×${it.reps}${+it.kg?` · ${it.kg} ק״ג`:''}${+it.rest?` · מנוחה ${it.rest} שנ׳`:''}`))})}
  if(c.nutrition.length){L.push('','🍽️ תזונה');c.nutrition.forEach(m=>{L.push('',`*${m.name}*`);CATS.forEach(([k,l])=>{const o=m.cats[k]||[];if(o.length)L.push(`${l}: ${o.map(optText).join(' / ')}`)})})}
  if(c.targets&&c.targets.kcal)L.push('',`יעד יומי: כ־${nf(c.targets.kcal)} קק״ל`);
  L.push('','שלחו לי כאן משקל, ארוחות ואימונים, ואני רושם הכל 👊');return L.join('\n').slice(0,2000)}
@@ -1904,7 +1907,7 @@ const A={
  cancelEx:()=>{if(V.isNew)S.pool=S.pool.filter(e=>e.id!==V.isNew);V.edit=V.isNew=null;render()},
  delEx:d=>ask('למחוק את התרגיל מהמאגר? הוא יוסר גם מתוכניות קיימות.',()=>{S.pool=S.pool.filter(e=>e.id!==d.id);S.clients.forEach(c=>c.plans.forEach(p=>p.items=p.items.filter(i=>i.ex!==d.id)));V.edit=V.isNew=null}),
  rmVid:d=>{const e=S.pool.find(x=>x.id===d.id);if(e){delete e.vk;save();render()}},
- start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),mode:'focus',fx:0,entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:prevW(c.id,p.id,it.ex,si),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
+ start:d=>{const c0=curC();if(S.active[c0.id]){V.min=false;render();return toast('יש אימון פעיל. סיימו או בטלו אותו לפני אימון חדש')}V.min=false;V.exOpen=null;V.just=null;const c=curC(),p=plan(c,d.p);S.active[c.id]={plan:p.id,start:Date.now(),mode:'focus',fx:0,entries:p.items.map(it=>({ex:it.ex,sets:Array.from({length:Math.max(1,+it.sets||1)},(_,si)=>({w:(()=>{const w=prevW(c.id,p.id,it.ex,si);return w!==''&&w!=null?w:(+it.kg?String(it.kg):'')})(),r:it.reps,done:false}))}))};save();V.open=null;render();window.scrollTo(0,0)},
  vid:d=>{V.open=V.open===d.id?null:d.id;render()},
  setDone:d=>{
   const c=curC(),run=S.active[c.id],p=plan(c,run.plan),en=run.entries[+d.e],s=en.sets[+d.s];
@@ -2059,6 +2062,7 @@ const CH={
  avatar:(d,el)=>{const f=el.files&&el.files[0];el.value='';if(f)setAvatar(f)},
  planName:(d,el)=>{plan(tgt(),d.p).name=el.value.trim()||'תוכנית ללא שם';save()},
  item:(d,el)=>{plan(tgt(),d.p).items[+d.i][d.k]=Math.max(0,+el.value||0);save()},
+ itemKg:(d,el)=>{const v=Math.round(Math.max(0,Math.min(500,+el.value||0))*4)/4;const it=plan(tgt(),d.p).items[+d.i];if(v)it.kg=v;else delete it.kg;save();render()},
  addItem:(d,el)=>{if(!el.value)return;plan(tgt(),d.p).items.push({ex:el.value,sets:3,reps:10,rest:90});save();render()},
  mealPick:(d,el)=>{const m=tgt().nutrition.find(m=>m.id===d.m);m.pick=Object.assign({},m.pick,{[d.c]:+el.value||0});save();render()},
  mealName:(d,el)=>{tgt().nutrition.find(m=>m.id===d.m).name=el.value.trim()||'ארוחה';save()},

@@ -733,3 +733,13 @@ body.incall{overflow:hidden}
 .vst{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px}
 .vst.ok{background:#30d15822;color:var(--ok,#30d158)}.vst.tmp{background:#ffcc0022;color:var(--carb)}.vst.no{background:#ff6b6b22;color:#ff6b6b}
 .vbody{padding:0 16px 14px}.vbody video{width:100%;border-radius:12px}
+
+/* plan editor: weight per exercise */
+.it{grid-template-columns:minmax(0,1fr) 60px 60px 70px 72px 44px}
+@media(max-width:540px){.it{grid-template-columns:repeat(4,minmax(0,1fr)) 40px}.itn{grid-column:1/-1}}
+.it label{font-size:12.5px;white-space:nowrap}
+.it input::placeholder{color:var(--mut);opacity:.75}
+.itkg{grid-column:1/-1;margin:2px 0 0;font-size:12.5px;color:var(--mut)}
+/* tab bars with many tabs wrap into rows instead of squeezing the labels */
+main .seg{flex-wrap:wrap}
+main .seg button{flex:1 1 30%;white-space:nowrap;min-width:0}
