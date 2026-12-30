@@ -1175,7 +1175,7 @@ function pushCard(full){
 function openGo(q){
  const cv=q.get('call');if(cv&&ME&&/^[0-9a-f-]{36}$/.test(cv)){callFromPush(cv);if(!q.get('go'))return}
  const go=q.get('go');if(!go||!ME)return;
- if(go==='live'){if(ME.role==='trainer'){V.tab='clients';V.scr=null;render();window.scrollTo(0,0)}return}
+ if(go==='live'){if(ME.role==='trainer'){V.scr='t';V.tab='clients';V.cid=null;V.chat=null;V.modal=null;render();window.scrollTo(0,0)}return}
  if(go==='challenge'){const id=q.get('ch');if(id&&/^[0-9a-f-]{36}$/.test(id)){V.modal={k:'chal',id};chBoard(id,true).then(()=>render()).catch(()=>{});render()}return}
  if(ME.role==='trainer'){V.cid=null;if(go==='chat'){V.tab='chat';V.chat=q.get('c')||null;V.scrollEnd=true}else if(go==='feed')V.tab='feed';else V.tab='clients'}
  else if(V.scr==='c'){V.tab=['chat','home','meals','workout','progress'].includes(go)?go:'home';if(go==='chat')V.scrollEnd=true}
@@ -2161,7 +2161,7 @@ const A={
  hkNew:async()=>{const r=await SB.rpc('create_health_key');if(r.error)return toast('לא הצלחנו ליצור מפתח');V.hkNew=r.data;S.hkeys=(S.hkeys||[]).filter(k=>k.client_id!==ME.id).concat([{client_id:ME.id,prefix:String(r.data).slice(0,9),created_at:new Date().toISOString(),last_used_at:null}]);render()},
  hkOff:async()=>{if(!confirm('לנתק את Apple Health? הנתונים שכבר נשמרו נשארים.'))return;const r=await SB.rpc('revoke_health_key');if(r.error)return toast('שגיאה');S.hkeys=(S.hkeys||[]).filter(k=>k.client_id!==ME.id);V.hkNew=null;render();toast('נותק')},
  callStart:d=>callStart(chatCid(),d.v==='1'),
- crashHome:()=>{V.modal=null;V.cid=null;V.chat=null;V.tab=ME&&ME.role==='trainer'?'clients':'home';render()},
+ crashHome:()=>{V.modal=null;V.chat=null;if(ME&&ME.role==='trainer'){V.scr='t';V.cid=null;V.tab='clients'}else{if(ME&&!['c','noclient'].includes(V.scr))V.scr='c';V.tab='home'}render()},
  waOpenT:()=>{try{localStorage.setItem('etp-waopen',waOpenOn()?'0':'1')}catch(e){}render()},
  waPlan:d=>{const c=cl(d.id);if(!c)return;if(!(c.approved&&c.plans.length))return toast('קודם מאשרים את התוכנית');V.cid=null;V.tab='chat';V.chat=c.id;V.chatN=CHAT_PAGE;V.medit=null;V.reply=null;V.pend=null;V.chatRef=null;postMsg(planText(c))},
  qrSend:d=>{const t=qrList()[+d.i];if(!t)return;V.qrOpen=false;postMsg(t)},
