@@ -258,7 +258,13 @@ function field(f,val){
  else inp=`<input name="${f.k}" type="${f.t}" value="${v}"${f.t==='number'?' inputmode="decimal"':''}${f.t==='tel'?' class="ltr"':''}${req}>`;
  return `<label>${f.l}${f.opt?' <span class="mut">(לא חובה)</span>':''}${inp}</label>`;
 }
-function profileBlock(c){return waCard(c)+profileBody(c)}
+function profileBlock(c){
+ const q=c.q,lk=cks(c.id).pop(),wt=lk?lk.w:q.weight,bmi=q.height&&wt?(wt/((q.height/100)**2)).toFixed(1):'–';
+ const qsec=QS.map((sec,i)=>{const r=sec.f.filter(f=>!['name','age','height','weight'].includes(f.k)&&q[f.k]);if(!r.length)return '';return fold('tpOpen','q'+i,['👤','🎯','🍽️','🩺','🏋️','📝','💬'][i]||'📄','#8a8f9c',sec.t,`${r.length} פרטים`,null,`<dl class="medl">${r.map(f=>`<dt>${f.l}</dt><dd>${esc(q[f.k])}</dd>`).join('')}</dl>`)}).join('');
+ return `<div class="mest tpst"><div><b class="num">${esc(q.age||'–')}</b>גיל</div><div><b class="num">${esc(q.height||'–')}</b>ס״מ</div><div><b class="num">${esc(wt||'–')}</b>ק״ג${lk?' ✓':''}</div><div><b class="num">${bmi}</b>BMI</div></div>
+ <div class="megrp hgrp">${fold('tpOpen','wa','💬','#25d366','וואטסאפ ו־Muse',c.waPhone?`${esc(c.waPhone)}${c.waGroup?' · '+esc(c.waGroup):''}`:'לא מחובר',c.waPhone?['מחובר','ok']:null,waCard(c))}</div>
+ ${qsec?`<h4 class="meh">השאלון</h4><div class="megrp hgrp">${qsec}</div>`:''}`;
+}
 function profileBody(c){
  const q=c.q,lk=cks(c.id).pop(),wt=lk?lk.w:q.weight,b=q.height&&wt?(wt/((q.height/100)**2)).toFixed(1):'–';
  return `<div class="stats"><div><b>${esc(q.age||'–')}</b>גיל</div><div><b>${esc(q.height||'–')}</b>ס״מ</div><div><b>${esc(wt||'–')}</b>ק״ג${lk?' (עדכני)':''}</div><div><b>${b}</b>BMI</div></div>
@@ -285,10 +291,15 @@ function wlogCard(l,isNew){
  </div>`:''}</div>`;
 }
 function mlogCard(l,isNew){
- return `<div class="card log ${isNew?'new':''}"><div class="row"><b class="grow">ארוחה: ${esc(l.mealName)}${l.picks._m?` <span class="mut">· ${nf(l.picks._m.kcal)} קק״ל · ח ${l.picks._m.p}</span>`:''}</b>${isNew?'<span class="badge">חדש</span>':''}</div><div class="mut">${fmt(l.t)}</div>
- ${CATS.map(([k,lb])=>`<div class="ln"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${lb}</span><span>${(l.picks[k]||[]).map(esc).join(', ')||'—'}</span></div>`).join('')}
- ${l.photos.length?`<div class="mgrid log${l.photos.length===1?' one':''}">${l.photos.map((p,i)=>`<button class="mth" data-a="viewMeal" data-id="${l.id}" data-i="${i}" aria-label="פתיחת תמונה ${i+1} של הארוחה"><img data-pk="${esc(p)}" alt=""></button>`).join('')}</div>`:'<p class="mut">לא צורפה תמונה</p>'}</div>`;
+ V.mlOpen=V.mlOpen||new Set();const o=V.mlOpen.has(l.id)||isNew,d=new Date(l.t),m=l.picks._m,n=CATS.reduce((a,[k])=>a+(l.picks[k]||[]).length,0);
+ return `<div class="card wl mlog${o?' open':''}${isNew?' new':''}"><button class="wlh" data-a="mlOpen" data-id="${l.id}" aria-expanded="${o}">
+  <span class="wld ml"><small>${d.toLocaleDateString('he-IL',{weekday:'short'})}</small><b>${d.getDate()}</b><small>${hm(l.t)}</small></span>
+  <span class="grow"><b class="wlt">${esc(l.mealName)}${isNew?' <span class="badge">חדש</span>':''}</b><span class="wlc">${m?`<span>🔥 ${nf(m.kcal)} קק״ל</span><span>🥩 ${m.p} ג׳</span>`:`<span>${n} פריטים</span>`}${l.photos.length?`<span>📷 ${l.photos.length}</span>`:''}</span></span>
+  ${l.photos.length?`<span class="mlth"><img data-pk="${esc(l.photos[0])}" alt=""></span>`:''}<span class="wlx" aria-hidden="true">${CHEV}</span></button>
+  ${o?`<div class="wlb">${CATS.map(([k,lb])=>`<div class="ln"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${lb}</span><span>${(l.picks[k]||[]).map(esc).join(', ')||'—'}</span></div>`).join('')}
+  ${l.photos.length?`<div class="mgrid log${l.photos.length===1?' one':''}">${l.photos.map((p,i)=>`<button class="mth" data-a="viewMeal" data-id="${l.id}" data-i="${i}" aria-label="פתיחת תמונה ${i+1} של הארוחה"><img data-pk="${esc(p)}" alt=""></button>`).join('')}</div>`:'<p class="mut" style="margin:8px 0 0">לא צורפה תמונה</p>'}</div>`:''}</div>`;
 }
+
 
 /* ---------- automation ---------- */
 const PLACES={gym:'חדר כושר',home:'בית',outdoor:'בחוץ'};
@@ -605,7 +616,9 @@ function tToday(c){
 function tClients(){
  const pend=S.invites.filter(i=>!i.used);
  const pd=S.clients.filter(c=>c.draft);
- return `${pushCard(false)}<div class="hd tch"><h2>המתאמנים שלי</h2><span class="row" style="gap:6px"><button class="btn s g" data-a="waNew">+ מוואטסאפ</button><button class="btn s" data-a="invite">+ הזמנת מתאמן</button></span></div>
+ const actT=S.clients.filter(c=>{const g=glance(c);return g.la&&today(g.la)===today()}).length,liveN=(S.live||[]).filter(r=>!r.ended&&Date.now()-new Date(r.updated_at).getTime()<30*60000).length;
+ return `${pushCard(false)}<div class="thd"><h2>המתאמנים שלי</h2><div class="thb"><button class="tpill g" data-a="waNew">+ וואטסאפ</button><button class="tpill" data-a="invite">+ הזמנה</button></div></div>
+ <div class="hstats tst"><div><b class="num">${S.clients.length}</b><span>מתאמנים</span></div><div><b class="num">${actT}</b><span>פעילים היום</span></div><div class="${liveN?'live':''}"><b class="num">${liveN||pd.length}</b><span>${liveN?'באימון עכשיו':'ממתינים לאישור'}</span></div></div>
  ${extReview().length?`<button class="card row alert" data-a="xReview">${ic('bell',22)}<b class="grow">${extReview().length===1?'דיווח אחד מ־Muse ממתין':extReview().length+' דיווחים מ־Muse ממתינים'} לבדיקה</b><span aria-hidden="true">←</span></button>`:''}
  ${S.clients.some(c=>c.waOnly)&&!(S.keys||[]).some(k=>!k.revoked_at)?`<button class="card row" data-a="museOpen"><span class="xi" aria-hidden="true">🔗</span><span class="grow"><b>חיבור Muse</b><span class="mut" style="display:block">כדי שהדיווחים מוואטסאפ יירשמו לבד</span></span><span aria-hidden="true">←</span></button>`:''}
  ${liveCard()}${chAdmin()}
@@ -613,32 +626,32 @@ function tClients(){
  ${(()=>{const rows=S.clients.map(c=>({c,g:glance(c)})).sort((a,b)=>b.g.score-a.g.score||b.g.la-a.g.la);
   const off=rows.filter(r=>r.g.flags.length&&r.g.active).length;
   return (off?`<p class="mut tiny0" style="margin:0 0 6px">${off===1?'מתאמן אחד צריך':off+' מתאמנים צריכים'} תשומת לב. הם מופיעים ראשונים.</p>`:'')+rows.map(({c,g})=>glanceRow(c,g)).join('');})()||'<p class="empty">אין עדיין מתאמנים. שלחו קישור הזמנה.</p>'}
- ${pend.length?`<h3 style="margin-top:20px">הזמנות שעדיין לא מומשו</h3>${pend.map(i=>`<div class="card row"><span class="grow"><b>${esc(i.name||'מתאמן חדש')}</b><span class="mut" style="display:block">נשלח ${fmt(i.t)}</span></span><button class="btn s g" data-a="showInvite" data-code="${i.code}">לקישור</button></div>`).join('')}`:''}`;
+ ${pend.length?`<div class="megrp hgrp" style="margin-top:14px">${fold('tOpen','inv','✉️','#8a8f9c','הזמנות שעדיין לא מומשו',`${pend.length} קישורים פתוחים`,null,pend.map(i=>`<div class="row invr"><span class="grow"><b>${esc(i.name||'מתאמן חדש')}</b><span class="mut" style="display:block">נשלח ${fmt(i.t)}</span></span><button class="btn s g" data-a="showInvite" data-code="${i.code}">לקישור</button></div>`).join(''))}</div>`:''}`;
 }
 function clientDetail(){
  const c=cl(V.cid),u=unread(c.id);
  const T=[...(c.approved&&!c.draft?[['today','היום']]:[]),['draft','תוכנית אוטומטית'+(c.draft?' <i class="badge">!</i>':'')],['profile','פרופיל'],['progress','התקדמות'],['workout','תוכנית אימון'],['nutrition','תוכנית תזונה'],['log','מעקב'+(u?` <i class="badge">${u}</i>`:'')]];
  const mu=unreadMsgs(c.id);return `<button class="back" data-a="back">→ כל המתאמנים</button>
- <div class="hero">${av(c.id,c.name,'lg')}<div class="grow"><h2>${esc(c.name)}</h2><div class="mut">${esc(c.q.goal||'')} · הצטרפות ${new Date(c.joined).toLocaleDateString('he-IL')}</div></div><button class="btn s g" data-a="openChat" data-id="${c.id}">${ic('chat',18)} צ׳אט${mu?` <i class="badge">${mu}</i>`:''}</button></div>
- <div class="seg">${T.map(([k,l])=>`<button data-a="ctab" data-t="${k}" class="${V.ctab===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="chero">${av(c.id,c.name,'lg')}<div class="grow"><h2>${esc(c.name)}</h2><div class="chm">${c.q.goal?`<span class="megoal">🎯 ${esc(c.q.goal)}</span>`:''}${c.waOnly?'<span class="wab">וואטסאפ</span>':''}<span>מאז ${new Date(c.joined).toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'2-digit'})}</span></div></div><button class="cchat" data-a="openChat" data-id="${c.id}" aria-label="צ׳אט עם ${esc(first(c.name))}">${ic('chat',20)}${mu?`<i class="badge">${mu}</i>`:''}</button></div>
+ <nav class="ctabs" aria-label="אזורי המתאמן">${T.map(([k,l])=>`<button data-a="ctab" data-t="${k}" class="${V.ctab===k?'on':''}" aria-current="${V.ctab===k?'page':'false'}">${l}</button>`).join('')}</nav>
  ${({today:tToday,draft:draftView,profile:profileBlock,progress:x=>progressBody(x,V.fresh||[]),workout:cWorkoutEdit,nutrition:cNutEdit,log:cLog})[V.ctab](c)}`;
 }
 function cWorkoutEdit(c){
  return `<div class="hd"><h3>תוכניות אימון</h3><button class="btn s" data-a="addPlan">+ תוכנית</button></div>
- ${c.plans.map(p=>`<div class="card"><div class="row"><input class="grow" style="font-weight:700" value="${esc(p.name)}" data-ch="planName" data-p="${p.id}" aria-label="שם התוכנית"><button class="icon" data-a="delPlan" data-p="${p.id}" aria-label="מחיקת התוכנית">✕</button></div>
+ ${(()=>{if(V.pOpenEc!==c.id){V.pOpenEc=c.id;V.pOpenE=c.plans[0]&&c.plans[0].id}})()||''}${c.plans.map((p,pi)=>{const o=V.pOpenE===p.id;return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="pOpenE" data-id="${p.id}" aria-expanded="${o}"><span class="nmi">🏋️</span><span class="grow"><b>${esc(p.name)}</b><small>${p.items.length} תרגילים · כ-${p.items.length?estMin(p):0} דק׳ · ${p.items.reduce((a,it)=>a+(+it.sets||1),0)} סטים</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(p.name)}" data-ch="planName" data-p="${p.id}" aria-label="שם התוכנית"><button class="icon" data-a="delPlan" data-p="${p.id}" aria-label="מחיקת התוכנית">✕</button></div>
   ${p.items.map((it,i)=>{const e=ex(it.ex);return `<div class="it"><div class="itn"><b>${esc(e.name)}</b><span class="mut">${esc(e.muscle)}${e.vk||e.link?' · יש סרטון':''}</span></div>
    <label>סטים<input type="number" inputmode="numeric" min="1" max="12" value="${esc(it.sets)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="sets"></label>
    <label>חזרות<input type="number" inputmode="numeric" min="1" value="${esc(it.reps)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="reps"></label>
    <label>ק״ג<input type="number" inputmode="decimal" min="0" step="0.5" value="${+it.kg?esc(it.kg):''}" placeholder="${(()=>{const a=autoKg(c.id,it.ex);return a?a.kg:'–'})()}" data-ch="itemKg" data-p="${p.id}" data-i="${i}"></label>
    <label>מנוחה (ש׳)<input type="number" inputmode="numeric" min="0" step="15" value="${esc(it.rest)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="rest"></label>
    <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button>${(()=>{const a=autoKg(c.id,it.ex);return a?`<p class="itkg">${+it.kg?`יעד ${esc(it.kg)} ק״ג · `:''}באימון האחרון (${new Date(a.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}): עד <b>${a.kg} ק״ג</b>${+it.kg?'':' · מוצג כברירת מחדל'}</p>`:''})()}</div>`}).join('')}
-  <select data-ch="addItem" data-p="${p.id}" aria-label="הוספת תרגיל"><option value="">+ הוספת תרגיל מהמאגר…</option>${exOpts()}</select></div>`).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
+  <select data-ch="addItem" data-p="${p.id}" aria-label="הוספת תרגיל"><option value="">+ הוספת תרגיל מהמאגר…</option>${exOpts()}</select></div>`}</div>`}).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
 }
 function cNutEdit(c){
  return `<div class="hd"><h3>ארוחות ואפשרויות</h3><button class="btn s" data-a="addMeal">+ ארוחה</button></div>
- ${c.nutrition.map(m=>`<div class="card"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMeal" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
+ ${(()=>{if(V.mOpenEc!==c.id){V.mOpenEc=c.id;V.mOpenE=c.nutrition[0]&&c.nutrition[0].id}})()||''}${c.nutrition.map((m,mi)=>{const o=V.mOpenE===m.id,avgK=(()=>{const a=k=>{const v=(m.cats[k]||[]).map(optKcal).filter(x=>x!=null);return v.length?pickN(m,k)*v.reduce((x,y)=>x+y,0)/v.length:0};return Math.round(CATS.reduce((x,[k])=>x+a(k),0))})(),nOpt=CATS.reduce((x,[k])=>x+(m.cats[k]||[]).length,0);return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="mOpenE" data-id="${m.id}" aria-expanded="${o}"><span class="nmi">${['🌅','☀️','🍎','🌙','🥗','🍽️'][mi%6]}</span><span class="grow"><b>${esc(m.name)}</b><small>${nOpt} אפשרויות${avgK?` · כ-${nf(avgK)} קק״ל`:''}</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMeal" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
   ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${(m.cats[k]||[]).length>1?`<label class="pickn">המתאמן בוחר<select data-ch="mealPick" data-m="${m.id}" data-c="${k}" aria-label="כמה ${l} המתאמן בוחר"><option value="0"${pickLim(m,k)?'':' selected'}>ללא הגבלה</option>${Array.from({length:Math.min(6,m.cats[k].length)},(_,j)=>`<option value="${j+1}"${pickLim(m,k)===j+1?' selected':''}>${j+1}</option>`).join('')}</select></label>`:''}</span>${(m.cats[k]||[]).map((o,i)=>{const kc=optKcal(o),mc=optMac(o);return `<span class="chip ${typeof o==='string'?'legacy':''}" title="${mc?`חלבון ${mc.p} · פחמימה ${mc.c} · שומן ${mc.f}`:'לא מקושר למאגר – אין חישוב'}">${esc(optText(o))}${kc!=null?`<small class="kc">${kc} קק״ל</small>`:'<small class="kc">ללא חישוב</small>'}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרה">✕</button></span>`}).join('')}
-   ${addOptForm(m,k,l)}</div>`).join('')}${mealTotal(m)}</div>`).join('')+dayLine(c)||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
+   ${addOptForm(m,k,l)}</div>`).join('')}${mealTotal(m)}</div>`}</div>`}).join('')+dayLine(c)||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
 }
 function addOptForm(m,k,l){
  const fs=S.foods.filter(f=>f.cat===k).sort((a,b)=>a.name.localeCompare(b.name,'he'));
@@ -891,9 +904,12 @@ function poolCfg(){
  <p class="mut">איך זה מחושב: חילוף חומרים במנוחה לפי נוסחת Mifflin-St Jeor (משקל, גובה, גיל ומין), כפול מקדם פעילות לפי השאלון (שגרת יום, סוג עבודה ומספר אימונים). מזה מורידים או מוסיפים לפי המטרה. חלבון לפי משקל הגוף, שומן לפי אחוז, והפחמימה משלימה את השאר.</p></div>`;
 }
 function tFeed(){
- const ns=[...S.notifs].sort((a,b)=>b.t-a.t);
- return `<div class="hd"><h2>עדכונים</h2>${unread()?'<button class="btn s g" data-a="markAll">סימון הכול כנקרא</button>':''}</div>${pushCard(true)}
- ${ns.map(n=>`<button class="card feed" data-a="feedOpen" data-id="${n.id}"><span class="dot ${n.read?'r':''}"></span><span class="grow"><b>${esc(n.text)}</b><span class="mut" style="display:block">${fmt(n.t)}</span></span></button>`).join('')||'<p class="empty">אין עדיין עדכונים.</p>'}`;
+ const ns=[...S.notifs].sort((a,b)=>b.t-a.t),IC={workout:['🏋️','#ff5a1f'],meal:['🍽️','#ffb020'],checkin:['⚖️','#3ddc84'],food:['🍫','#ff8a3d'],draft:['📋','#5aa9ff'],join:['👋','#c39bff'],broadcast:['📣','#8a8f9c']};
+ const dl=t=>{const d=today(t),y=dayStr(Date.now(),-1);return d===today()?'היום':d===y?'אתמול':new Date(t).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})};
+ let last='';const rows=ns.map(n=>{const h=dl(n.t),[icn,col]=IC[n.type]||['🔔','#8a8f9c'],i2=n.text.indexOf(' · '),who=i2>0?n.text.slice(0,i2):'',what=i2>0?n.text.slice(i2+3):n.text;const sep=h!==last?`<h4 class="meh fdh">${h}</h4>`:'';last=h;
+  return sep+`<button class="frw${n.read?'':' un'}" data-a="feedOpen" data-id="${n.id}"><span class="mei" style="--c:${col}">${icn}</span><span class="grow">${who?`<b>${esc(who)}</b>`:''}<span>${esc(what)}</span></span><span class="frt">${hm(n.t)}</span>${n.read?'':'<i class="fdot" aria-label="לא נקרא"></i>'}</button>`}).join('');
+ return `<div class="thd"><h2>עדכונים</h2>${unread()?'<div class="thb"><button class="tpill g" data-a="markAll">סימון הכול כנקרא</button></div>':''}</div>${pushCard(true)}
+ ${rows?`<div class="flist">${rows}</div>`:'<div class="pgempty"><span>🔔</span><b>אין עדיין עדכונים</b><small>דיווחים של מתאמנים יופיעו כאן.</small></div>'}`;
 }
 
 /* client */
@@ -2064,7 +2080,7 @@ const A={
   if(miss.length)ask(`לשלוח בלי תמונה של: ${miss.join(', ')}?`,doit,'כן, לשלוח');else doit();
  },
  tab:d=>{if(V.scr==='t')V.cid=null;V.edit=null;if(REC)recStop(false);if(d.t==='chat'){if(V.scr==='t'&&V.tab==='chat')V.chat=null;V.tab='chat';V.chatN=CHAT_PAGE;V.medit=null;openUnread(V.scr==='c'?V.cid:V.chat);return render()}go({tab:d.t})},
- openClient:d=>{const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':c&&c.approved?'today':'profile'})},
+ openClient:d=>{V.pOpenEc=null;V.mOpenEc=null;V.tpOpen=null;V.pgOpen=undefined;const c=cl(d.id);if(c&&c.draft)readFor(c.id);go({cid:d.id,ctab:c&&c.draft?'draft':c&&c.approved?'today':'profile'})},
  ptab:d=>go({ptab:d.t,edit:null,fedit:null}),
  goNewFood:d=>{V.cid=null;V.tab='pool';V.ptab='food';V.edit=null;A.newFood();if(d.c){S.foods[0].cat=d.c;render()}},
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
@@ -2072,6 +2088,9 @@ const A={
  fold:d=>{V[d.st]=V[d.st]===d.k?null:d.k;render()},
  wpOpen:d=>{V.wpOpen=V.wpOpen===d.id?null:d.id;render()},
  mealOpen:d=>{V.mealOpen=V.mealOpen===d.id?null:d.id;render()},
+ pOpenE:d=>{V.pOpenE=V.pOpenE===d.id?null:d.id;render()},
+ mOpenE:d=>{V.mOpenE=V.mOpenE===d.id?null:d.id;render()},
+ mlOpen:d=>{V.mlOpen=V.mlOpen||new Set();V.mlOpen.has(d.id)?V.mlOpen.delete(d.id):V.mlOpen.add(d.id);render()},
  ckOpen:d=>{V.ckOpen=V.ckOpen||new Set();V.ckOpen.has(d.id)?V.ckOpen.delete(d.id):V.ckOpen.add(d.id);render()},
  ckForm:()=>{V.ckForm=!V.ckForm;render()},
  wlOpen:d=>{V.wlOpen=V.wlOpen||new Set();V.wlOpen.has(d.id)?V.wlOpen.delete(d.id):V.wlOpen.add(d.id);render()},
