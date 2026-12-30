@@ -898,10 +898,23 @@ function tFeed(){
 
 /* client */
 function cWork(c){
- const recent=S.wlogs.filter(l=>l.cid===c.id).sort((a,b)=>b.end-a.end).slice(0,3);
- return `<h2>תוכניות האימון שלי</h2><p class="mut">בחרו אימון ולחצו התחלה. בכל סט רושמים משקל וחזרות.</p>
- ${(()=>{const np=nextPlan(c);return c.plans.map(p=>{const last=S.wlogs.filter(l=>l.cid===c.id&&l.plan===p.id).sort((a,b)=>b.end-a.end)[0];return `<div class="card wplan${np&&np.id===p.id?' next':''}">${np&&np.id===p.id?'<span class="sk-hz"></span><span class="kick">הבא בתור</span>':''}<h3>${esc(p.name)}</h3><p class="mut" style="margin:4px 0 0">${p.items.map(it=>esc(ex(it.ex).name)).join(' · ')}</p><p class="mut" style="margin:4px 0 0">${p.items.length} תרגילים${last?' · בוצע לאחרונה '+fmt(last.end):''}</p>${p.items.length?`<button class="btn wide sk-start" data-a="start" data-p="${p.id}">${ic('play',18)} התחלת אימון</button>`:''}</div>`}).join('')})()||'<p class="empty">ערן עדיין בונה לך תוכנית אימון.</p>'}
- ${recent.length?`<h3 style="margin-top:22px">אימונים אחרונים</h3>${recent.map(l=>wlogCard(l)).join('')}`:''}`;
+ const all=S.wlogs.filter(l=>l.cid===c.id).sort((a,b)=>b.end-a.end),recent=all.slice(0,5),np=nextPlan(c),g=weekGoals(c,weekStart()),st=streak(c);
+ const lastOf=p=>all.find(l=>l.plan===p.id),ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<=0?'היום':d===1?'אתמול':`לפני ${d} ימים`};
+ const exList=p=>`<ol class="wpx">${p.items.map((it,i)=>{const e=ex(it.ex),a=!e.vk&&!e.link&&e.anim;return `<li><span class="wpn">${i+1}</span>${a?`<img src="${esc(a)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<span class="grow"><b>${esc(e.name)}</b><small>${esc(e.muscle||'')}</small></span><span class="wps num"><bdi dir="ltr">${+it.sets||1}×${esc(it.reps||'')}</bdi>${+it.kg?` · ${esc(it.kg)} ק״ג`:''}</span></li>`}).join('')}</ol>`;
+ const plans=c.plans.filter(p=>p.items.length),others=plans.filter(p=>!np||p.id!==np.id);
+ if(V.wpOpen===undefined)V.wpOpen=null;
+ const hero=np?(()=>{const l=lastOf(np),run=S.active[c.id],o=V.wpOpen===np.id;return `<section class="wphero"><span class="sk-hz" aria-hidden="true"></span>
+  <div class="row"><span class="wpk">${run?'אימון פעיל':'הבא בתור'}</span><span class="grow"></span>${l?`<span class="wpl">בוצע ${ago(l.end)}</span>`:''}</div>
+  <h2 class="wpt">${esc(np.name)}</h2>
+  <div class="wpc"><span>💪 ${np.items.length} תרגילים</span><span>⏱ כ-${estMin(np)} דק׳</span><span>🔁 ${np.items.reduce((a,it)=>a+(+it.sets||1),0)} סטים</span></div>
+  <button class="wptog" data-a="wpOpen" data-id="${np.id}" aria-expanded="${o}">${o?'הסתרת התרגילים':'מה באימון?'} <span class="mech${o?' up':''}" aria-hidden="true">${CHEV}</span></button>
+  ${o?exList(np):''}
+  ${run?`<button class="f2go" data-a="openRun"><span class="f2gl"></span>${ic('play',20)} חזרה לאימון</button>`:`<button class="f2go dark" data-a="start" data-p="${np.id}"><span class="f2gl"></span>${ic('play',20)} התחלת אימון</button>`}
+ </section>`})():'';
+ const rows=others.map(p=>{const l=lastOf(p),o=V.wpOpen===p.id;return `<div class="mesec${o?' open':''}"><button class="mer" data-a="wpOpen" data-id="${p.id}" aria-expanded="${o}"><span class="mei" style="--c:#ff5a1f">🏋️</span><span class="grow"><b>${esc(p.name)}</b><small>${p.items.length} תרגילים · כ-${estMin(p)} דק׳${l?` · ${ago(l.end)}`:''}</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${o?`<div class="meb">${exList(p)}${S.active[c.id]?'':`<button class="f2go sm" data-a="start" data-p="${p.id}"><span class="f2gl"></span>${ic('play',18)} התחלת האימון הזה</button>`}</div>`:''}</div>`}).join('');
+ return `<div class="wphd"><h2>האימונים שלי</h2><div class="wpst"><div><b class="num">${g.wo}<small>/${g.woT}</small></b>השבוע</div><div><b class="num">${st}</b>ימי רצף 🔥</div><div><b class="num">${all.length}</b>סה״כ</div></div></div>
+ ${plans.length?hero+(rows?`<h4 class="meh">שאר התוכניות</h4><div class="megrp">${rows}</div>`:''):'<div class="pgempty"><span>🏋️</span><b>ערן בונה לך תוכנית אימון</b><small>תקבלו הודעה ברגע שהיא מוכנה.</small></div>'}
+ ${recent.length?`<h4 class="meh">אימונים אחרונים</h4>${recent.map(l=>wlogCard(l)).join('')}`:''}`;
 }
 const runSecs=r=>Math.max(0,Math.floor((Date.now()-r.start-(r.pausedMs||0)-(r.pausedAt?Date.now()-r.pausedAt:0))/1000));
 const runBar=r=>`<button class="runbar" data-a="openRun"><span class="dot ${r.pausedAt?'r':''}"></span><b>${r.pausedAt?'אימון מושהה':'אימון פעיל'}</b><span class="num" id="elapsed2">${mmss(runSecs(r))}</span><span class="grow"></span><span>חזרה לאימון ←</span></button>`;
@@ -1060,29 +1073,29 @@ function cHome(c){
   chk(w>=wg,'מים',w>=wg?'יעד הושג':`עוד ${lit(wg-w)} ל׳`,'data-a="tab" data-t="meals"'),
   due?chk(false,'שקילה שבועית','לא עודכן',`data-a="tab" data-t="progress"`):''].filter(Boolean);
  const doneN=(items.join('').match(/sk-li done/g)||[]).length;
- return `<div class="sk-hello"><span class="mut">${esc(date)}</span><h1>יאללה ${esc(first(c.name))},<br><em>מתחזקים היום</em></h1></div>${pushCard(false)}
+ const ring=(v,t,sz,sw,col,id)=>{const r=(sz-sw)/2,C=2*Math.PI*r,f=t?Math.min(1,v/t):0;return `<svg class="hring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true">${id?`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient></defs>`:''}<circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="var(--card2)" stroke-width="${sw}"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-f)}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg>`};
+ const mini=(a,icon,l,v,u,t,col)=>`<button class="hmini" ${a}><span class="hmi">${icon}</span><span class="grow"><span class="hml"><b>${l}</b><span class="num">${v}<small>${u}</small></span></span><span class="hmb"><i style="width:${pct(+String(v).replace(/[^0-9.]/g,''),t)}%;background:${col}"></i></span></span></button>`;
+ const nextItem=items.find(x=>!/sk-li done/.test(x)),nextLbl=nextItem?(nextItem.match(/<span class="grow">(.*?)<\/span>/)||[])[1]:'';
+ if(V.hmOpen===undefined)V.hmOpen=null;
+ const fx=(k,icon,col,title,sub,pill,body)=>fold('hmOpen',k,icon,col,title,sub,pill,body);
+ return `<div class="hhello"><div class="grow"><span class="mut">${esc(date)}</span><h1>${greet()}, <em>${esc(first(c.name))}</em></h1></div>${sk?`<span class="hfire">🔥<b class="num">${sk}</b></span>`:''}</div>${pushCard(false)}
  ${c.approved&&!c.seen?`<div class="card row newplan"><span class="okic">${ic('flame',18)}</span><span class="grow"><b>התוכנית שלך מוכנה!</b><span class="mut" style="display:block">ערן אישר את תוכנית האימונים והתפריט שלך.</span></span><button class="btn s" data-a="seen">יאללה</button></div>`:''}
- ${c.nutrition.length||tg?`<section class="sk-cal"><span class="sk-tape">קלוריות היום</span>
-  <div class="sk-calrow"><div><b class="sk-big num">${nf(e.kcal)}</b><span class="mut">${tg?`מתוך ${nf(tg.kcal)} · ${e.kcal>tg.kcal?`<b class="sk-or">${nf(e.kcal-tg.kcal)}</b> מעל`:`נשארו <b class="sk-or">${nf(tg.kcal-e.kcal)}</b>`}`:'קק״ל'}</span></div>
-  <svg class="sk-zap" width="48" height="64" viewBox="0 0 24 32" aria-hidden="true"><path d="M14 0 2 18h8l-3 14L22 11h-9z"/></svg></div>
-  ${tg?`<span class="sk-bar"><i style="width:${pct(e.kcal,tg.kcal)}%"></i></span>`:''}
-  <div class="sk-foot"><span>${bal>=0?'גירעון':'עודף'} היום <b class="num ${bal>=0?'sk-ok':'sk-or'}"><bdi dir="ltr">${bal>=0?'−':'+'}${nf(Math.abs(bal))}</bdi></b></span>${wd?`<span>שבועי <b class="num">${nf(Math.round(wd.tot))}/${nf(wd.wGoal)}</b></span>`:''}<button class="lnk" data-a="foodAdd">${ic('plus',14)} מזון</button></div>
- </section>
- <section class="sk-tiles">
-  <button class="sk-tile p" data-a="tab" data-t="meals"><span>חלבון</span><b class="num">${nf(e.p)}</b><small>${tg&&tg.p?`מתוך ${tg.p} ג׳`:'ג׳ היום'}</small></button>
-  <button class="sk-tile w" data-a="skTo" data-id="sk-water"><span>מים</span><b class="num">${lit(w)}</b><small>מתוך ${lit(wg)} ליטר</small></button>
-  <button class="sk-tile s" data-a="skTo" data-id="sk-act"><span>צעדים</span><b class="num">${nf(st)}</b><small>מתוך ${nf(sg)}</small></button>
+ ${c.nutrition.length||tg?`<section class="htoday">
+  <div class="hcal" role="img" aria-label="${nf(e.kcal)} קלוריות${tg?` מתוך ${nf(tg.kcal)}`:''}">${ring(e.kcal,tg?tg.kcal:0,132,12,'url(#hcg)','hcg')}<div class="hcin"><b class="num">${nf(e.kcal)}</b><small>${tg?`מתוך ${nf(tg.kcal)}`:'קק״ל'}</small><span>${tg?(e.kcal>tg.kcal?`${nf(e.kcal-tg.kcal)} מעל`:`נשארו ${nf(tg.kcal-e.kcal)}`):''}</span></div></div>
+  <div class="hminis">${mini('data-a="tab" data-t="meals"','🥩','חלבון',nf(e.p),tg&&tg.p?` / ${tg.p} ג׳`:' ג׳',tg&&tg.p?tg.p:0,'var(--protein)')}${mini('data-a="fold" data-st="hmOpen" data-k="water"','💧','מים',lit(w),` / ${lit(wg)} ל׳`,wg,'#4fc3f7')}${mini('data-a="fold" data-st="hmOpen" data-k="act"','👟','צעדים',nf(st),` / ${nf(sg/1000)}k`,sg,'#3ddc84')}</div>
+  <div class="hfoot"><span>${bal>=0?'גירעון':'עודף'} <b class="num ${bal>=0?'sk-ok':'sk-or'}"><bdi dir="ltr">${bal>=0?'−':'+'}${nf(Math.abs(bal))}</bdi></b></span>${wd?`<span>שבועי <b class="num">${nf(Math.round(wd.tot))}/${nf(wd.wGoal)}</b></span>`:''}<button class="hadd" data-a="foodAdd">${ic('plus',14)} מזון</button></div>
  </section>`:''}
- ${np?`<div class="sk-work"><span class="sk-hz" aria-hidden="true"></span><span class="kick">${trainedToday?'האימון הבא':'האימון של היום'}</span><h2>${esc(np.name)}</h2>
-  <div class="row"><span class="grow">${np.items.length} תרגילים · כ-${estMin(np)} דק׳</span>${S.active[c.id]?`<button class="sk-go" data-a="openRun">${ic('play',16)} חזרה לאימון</button>`:`<button class="sk-go" data-a="start" data-p="${np.id}">יאללה, מתחילים</button>`}</div></div>`
-  :`<div class="card"><b>ערן בונה לך תוכנית אישית</b><p class="mut" style="margin:4px 0 0">תקבלו הודעה כאן ברגע שהיא מוכנה.</p></div>`}
- ${items.length?`<section class="sk-list"><div class="row"><h2 class="grow">הצ׳קליסט</h2><b class="sk-yt num">${doneN}/${items.length}</b></div>${items.join('')}</section>`:''}
- <section class="sk-duo">
-  <button class="sk-stat y" data-a="tab" data-t="progress"><b class="num">${sk}</b><span>${sk===1?'יום רצף':'ימי רצף'} ${ic('flame',14)}</span></button>
-  <button class="sk-stat" data-a="tab" data-t="progress"><b class="num"><bdi dir="ltr">${wDiff==null?esc(String(lk?lk.w:(c.q.weight||'–'))):(wDiff>0?'+':wDiff<0?'−':'')+Math.abs(wDiff)}</bdi></b><span>${wDiff==null?'ק״ג משקל נוכחי':'ק״ג מההתחלה'}</span></button>
- </section>
- ${goalsCard(c,wk,wc)}
- <div id="sk-water">${waterCard(c)}</div><div id="sk-act">${actCard(c)}</div>${healthCard(c)}${chCard(c)}`;
+ ${np?`<section class="hwork${trainedToday?' done':''}"><span class="sk-hz" aria-hidden="true"></span><div class="grow"><span class="wpk">${S.active[c.id]?'אימון פעיל':trainedToday?'✓ התאמנת היום · הבא':'האימון של היום'}</span><h2>${esc(np.name)}</h2><span class="hws">${np.items.length} תרגילים · כ-${estMin(np)} דק׳</span></div>
+  ${S.active[c.id]?`<button class="hgo" data-a="openRun" aria-label="חזרה לאימון">${ic('play',22)}</button>`:`<button class="hgo" data-a="start" data-p="${np.id}" aria-label="התחלת האימון">${ic('play',22)}</button>`}</section>`
+  :`<div class="pgempty"><span>🏋️</span><b>ערן בונה לך תוכנית אישית</b><small>תקבלו הודעה כאן ברגע שהיא מוכנה.</small></div>`}
+ <div class="hstats"><button data-a="tab" data-t="workout"><b class="num">${wc}<small>/${weekGoals(c,weekStart()).woT}</small></b><span>אימונים השבוע</span></button><button data-a="tab" data-t="progress"><b class="num"><bdi dir="ltr">${wDiff==null?esc(String(lk?lk.w:(c.q.weight||'–'))):(wDiff>0?'+':wDiff<0?'−':'')+Math.abs(wDiff)}</bdi></b><span>${wDiff==null?'ק״ג עכשיו':'ק״ג מההתחלה'}</span></button><button data-a="tab" data-t="progress" class="${due?'due':''}"><b>${due?'⚖️':'✓'}</b><span>${due?'זמן לשקילה':'שקילה בוצעה'}</span></button></div>
+ <div class="megrp hgrp">
+ ${items.length?fx('todo','✅','#3ddc84','המשימות של היום',nextLbl?`הבא: ${nextLbl}`:'הכל בוצע 🎉',[`${doneN}/${items.length}`,doneN===items.length?'ok':''],`<div class="sk-list in">${items.join('')}</div>`):''}
+ ${fx('goals','🎯','#ff5a1f','היעדים של השבוע',`${wc} אימונים · ${wk.length} ימים`,null,goalsCard(c,wk,wc))}
+ <div id="sk-water">${fx('water','💧','#4fc3f7','מים',w>=wg?'עמדת ביעד 🎉':`עוד ${lit(Math.max(0,wg-w))} ל׳ ליעד`,[`${lit(w)}/${lit(wg)}`,w>=wg?'ok':''],waterCard(c))}</div>
+ <div id="sk-act">${fx('act','👟','#3ddc84','פעילות היום',st?`${nf(st)} צעדים`:'צעדים ופעילות נוספת',null,actCard(c))}</div>
+ </div>
+ ${healthCard(c)}${chCard(c)}`;
 }
 /* ---- motivation: goals, streaks, weekly summary, personal records ---- */
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
@@ -2039,6 +2052,7 @@ const A={
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
  meSec:d=>{V.meOpen=V.meOpen===d.k?null:d.k;render()},
  fold:d=>{V[d.st]=V[d.st]===d.k?null:d.k;render()},
+ wpOpen:d=>{V.wpOpen=V.wpOpen===d.id?null:d.id;render()},
  ckOpen:d=>{V.ckOpen=V.ckOpen||new Set();V.ckOpen.has(d.id)?V.ckOpen.delete(d.id):V.ckOpen.add(d.id);render()},
  ckForm:()=>{V.ckForm=!V.ckForm;render()},
  wlOpen:d=>{V.wlOpen=V.wlOpen||new Set();V.wlOpen.has(d.id)?V.wlOpen.delete(d.id):V.wlOpen.add(d.id);render()},
@@ -2159,7 +2173,7 @@ const A={
  prOpen:d=>{V.prOpen=V.prOpen===d.id?null:d.id;render()},
  openChat:d=>{V.cid=null;V.tab='chat';V.chat=d.id;V.chatN=CHAT_PAGE;V.msgDraft='';V.medit=null;openUnread(d.id);render()},
  chatBack:()=>{V.chat=null;V.msgDraft='';V.medit=null;V.unr=null;render();window.scrollTo(0,0)},
- skTo:d=>{const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
+ skTo:d=>{V.hmOpen=d.id==='sk-water'?'water':d.id==='sk-act'?'act':V.hmOpen;render();const el=document.getElementById(d.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
  waterAdd:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,w+(+d.v)));if(n===w)return;buzz(8);const g=waterGoal(c);saveAct(c,{water:n});if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
  waterSet:d=>{const c=curC(),w=waterOn(c),n=Math.max(0,Math.min(15000,+d.v));buzz(8);saveAct(c,{water:n});const g=waterGoal(c);if(w<g&&n>=g)cheer('עמדת ביעד המים 💧')},
  foodAdd:()=>{closeScanner();V.modal={k:'food',step:'find',q:'',bank:false};render();setTimeout(()=>{const i=document.getElementById('fq');if(i)i.focus()},60)},
