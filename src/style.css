@@ -1073,3 +1073,14 @@ main>.ckr,.feed+.ckr{background:var(--card);border:1px solid var(--line);margin-
 .chip.bad{border-color:#ff6b6b!important;background:#ff6b6b18}.kc.bad{color:#ff6b6b!important;font-weight:700}
 .nveg{margin-top:10px;padding:8px 12px;border-radius:12px;background:#3ddc8414;font-size:13.5px}
 .vegt{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}
+/* library picker */
+.pkbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;margin-top:10px;padding:0 14px;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--ac2);font:700 14.5px Heebo,sans-serif;cursor:pointer;text-align:start}
+.pkbtn.on{border-style:solid;border-color:var(--ac);color:var(--ink);background:var(--acs)}
+.aof .pkbtn{margin-top:0;flex:1 1 100%}
+.pkl{max-height:58vh;overflow-y:auto;margin:0 -6px;padding:0 6px;overscroll-behavior:contain}
+.pkg{margin:12px 4px 4px;font-size:12.5px;color:var(--mut);font-weight:800}
+.pkr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:10px 10px;border-radius:12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.pkr:hover,.pkr:focus-visible{background:var(--card2)}.pkr:focus-visible{outline:2px solid var(--ac2)}
+.pkr b{display:block;font-size:15px}.pkr small{display:block;font-size:12px;color:var(--mut);margin-top:1px}
+.pkr.bad{opacity:.5;cursor:not-allowed}.pkr.bad small{color:#ff6b6b}
+.pkr[hidden],.pkg[hidden]{display:none}

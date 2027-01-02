@@ -212,7 +212,7 @@ const IP={
  home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4Z"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
- check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
  play:'<path d="M8 5v14l11-7Z" fill="currentColor"/>',
  flame:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8Z"/>',
  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -690,7 +690,7 @@ function cWorkoutEdit(c){
    <label>ק״ג<input type="number" inputmode="decimal" min="0" step="0.5" value="${+it.kg?esc(it.kg):''}" placeholder="${(()=>{const a=autoKg(c.id,it.ex);return a?a.kg:'–'})()}" data-ch="itemKg" data-p="${p.id}" data-i="${i}"></label>
    <label>מנוחה (ש׳)<input type="number" inputmode="numeric" min="0" step="15" value="${esc(it.rest)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="rest"></label>
    <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button>${(()=>{const a=autoKg(c.id,it.ex);return a?`<p class="itkg">${+it.kg?`יעד ${esc(it.kg)} ק״ג · `:''}באימון האחרון (${new Date(a.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}): עד <b>${a.kg} ק״ג</b>${+it.kg?'':' · מוצג כברירת מחדל'}</p>`:''})()}</div>`}).join('')}
-  <select data-ch="addItem" data-p="${p.id}" aria-label="הוספת תרגיל"><option value="">+ הוספת תרגיל מהמאגר…</option>${exOpts()}</select></div>`}</div>`}).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
+  <button type="button" class="pkbtn" data-a="pickEx" data-p="${p.id}">${ic('search',18)} הוספת תרגיל מהמאגר</button></div>`}</div>`}).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
 }
 function cNutEdit(c){
  const cc=cl(V.cid),EX=cc?exclusions(cc.q):new Set(),isBad=fd=>fd&&(fd.tags.some(t=>EX.has(t))||(EX.bad&&EX.bad(fd)));
@@ -703,7 +703,7 @@ function addOptForm(m,k,l,isBad){
  const fs=S.foods.filter(f=>f.cat===k&&!(isBad&&isBad(f))).sort((a,b)=>a.name.localeCompare(b.name,'he'));
  const sel=V.aof&&V.aof.m===m.id&&V.aof.c===k?V.aof.f:'';const fd=sel&&foodById(sel);
  return `<form class="addf aof" data-f="addOpt" data-m="${m.id}" data-c="${k}">
-  <select name="f" data-ch="aofPick" data-m="${m.id}" data-c="${k}" aria-label="בחירת ${l} מהמאגר"><option value="">+ ${l} מהמאגר…</option>${fs.map(f=>`<option value="${f.id}"${f.id===sel?' selected':''}>${esc(f.name)}</option>`).join('')}</select>
+  <input type="hidden" name="f" value="${esc(sel)}"><button type="button" class="pkbtn${fd?' on':''}" data-a="pickFood" data-m="${m.id}" data-c="${k}">${fd?`✓ ${esc(fd.name)}`:`${ic('search',18)} ${l} מהמאגר`}</button>
   ${fd?`<input name="amt" type="number" inputmode="decimal" min="0" step="${fd.ug?0.5:5}" value="${fd.ug?1:100}" aria-label="${fd.ug?'כמות ב'+esc(fd.unp):'גרם'}" required><span class="mut unitl">${fd.ug?esc(fd.unp):'גרם'}</span><button class="btn s">הוספה</button>`:''}
  </form>${fs.length?'':`<p class="mut">אין עדיין ${l} במאגר.</p>`}<button type="button" class="lnk small" data-a="goNewFood" data-c="${k}">המזון לא ברשימה? הוספה למאגר המזונות</button>`;
 }
@@ -773,6 +773,21 @@ function tPool(){
 const srch=ph=>`<input type="search" id="psrch" class="srch" placeholder="${ph}" autocomplete="off">`;
 function filterPool(q){q=q.trim().toLowerCase();let grp=null,n=0;const fin=()=>{if(grp)grp.hidden=q&&!n};
  document.querySelectorAll('#app [data-grp], #app [data-s]').forEach(el=>{if(el.hasAttribute('data-grp')){fin();grp=el;n=0;return}const m=!q||el.dataset.s.includes(q);el.hidden=!m;if(m)n++});fin()}
+// searchable picker for adding an exercise or a food from the library
+const pkNorm=t=>String(t||'').toLowerCase().replace(/[׳'"״\-]/g,'').replace(/\s+/g,' ').trim();
+function pickSheet(m){
+ let rows='',title='',n=0;
+ if(m.kind==='ex'){const pl=plan(tgt(),m.p),inPlan=new Set((pl?pl.items:[]).map(i=>i.ex));title='הוספת תרגיל';
+  rows=[...MUSCLES,''].map(mu=>{const es=S.pool.filter(e=>e.name&&(mu?muscleKey(e.muscle)===mu:!MUSCLES.includes(muscleKey(e.muscle)))).sort((a,b)=>a.name.localeCompare(b.name,'he'));if(!es.length)return '';n+=es.length;
+   return `<h4 class="pkg">${mu||'אחר'}</h4>`+es.map(e=>`<button class="pkr" data-a="pkEx" data-id="${e.id}" data-n="${esc(pkNorm(e.name+' '+(e.muscle||'')+' '+(e.eq?EQ[e.eq]||'':'')))}"><span class="grow"><b>${esc(e.name)}</b><small>${esc(e.muscle||'')}${e.eq&&EQ[e.eq]?' · '+esc(EQ[e.eq]):''}${hasVid(e)?' · 🎬':''}</small></span>${inPlan.has(e.id)?'<span class="mep">כבר בתוכנית</span>':''}</button>`).join('')}).join('')}
+ else{const cc=cl(V.cid),EX=cc?exclusions(cc.q):new Set(),lab=(CATS.find(x=>x[0]===m.c)||[])[1]||'';title=`הוספת ${lab}`;
+  const fs=S.foods.filter(f=>f.cat===m.c).sort((a,b)=>(b.core-a.core)||a.name.localeCompare(b.name,'he'));n=fs.length;
+  rows=fs.map(f=>{const bad=f.tags.some(t=>EX.has(t))||(EX.bad&&EX.bad(f));return `<button class="pkr${bad?' bad':''}" data-a="pkFood" data-id="${f.id}" data-n="${esc(pkNorm(f.name+' '+(f.brand||'')))}"${bad?' disabled':''}><span class="grow"><b>${esc(f.name)}</b><small>${bad?'⛔ המתאמן לא אוכל את זה':`${nf(f.kcal)} קק״ל · ח ${f.p} · פ ${f.c} · ש ${f.f} ל־100 גרם${f.ug?` · ${esc(f.un)} = ${f.ug} גרם`:''}`}</small></span></button>`}).join('')}
+ return `<h3>${title}</h3><input type="search" id="pksrch" class="srch" placeholder="חיפוש לפי שם${m.kind==='ex'?', שריר או ציוד':''}…" autocomplete="off" aria-label="חיפוש"><p class="mut tiny0" id="pkcount" style="margin:6px 0 4px">${n} ${m.kind==='ex'?'תרגילים':'מזונות'}</p><div class="pkl">${rows}</div><p class="empty" id="pkempty" hidden>לא נמצא. אפשר להוסיף למאגר בלשונית מאגרים.</p>`;
+}
+function filterPick(q){q=pkNorm(q);let n=0,grp=null,gn=0;const fin=()=>{if(grp)grp.hidden=!gn};
+ document.querySelectorAll('.pkl > *').forEach(el=>{if(el.classList.contains('pkg')){fin();grp=el;gn=0;return}const ok=!q||q.split(' ').every(w=>el.dataset.n.includes(w));el.hidden=!ok;if(ok){n++;gn++}});fin();
+ const c=document.getElementById('pkcount');if(c)c.textContent=`${n} תוצאות`;const e=document.getElementById('pkempty');if(e)e.hidden=!!n}
 const exOpts=()=>[...MUSCLES,''].map(m=>{const es=S.pool.filter(e=>e.name&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle)))).sort((a,b)=>a.name.localeCompare(b.name,'he'));return es.length?`<optgroup label="${m||'אחר'}">${es.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`:''}).join('');
 function poolEx(){
  return `<div class="hd"><p class="mut grow" style="margin:0">התוכנית האוטומטית בוחרת מכאן תרגילים לפי מקום, ציוד, רמה ופציעות.</p><button class="btn s" data-a="newEx">+ תרגיל</button></div>
@@ -2040,6 +2055,7 @@ function modal(){
  if(m.k==='exh')return exHistSheet(m);
  if(m.k==='muse')return wrap(museSheet());
  if(m.k==='chal')return wrap(chSheet(m));
+ if(m.k==='pick')return wrap(pickSheet(m));
  if(m.k==='storyImg')return wrap(`<h3>התמונה לסטורי</h3><p class="mut">לחיצה ארוכה על התמונה ← שמירה, ואז מעלים לסטורי.</p><img class="storyimg" src="${m.u}" alt="תמונת סיכום האימון"><a class="btn wide" href="${m.u}" download="מתחזקים-אימון.png">הורדה</a>`);
  if(m.k==='chNew')return wrap(chNewForm());
  if(m.k==='waNew')return wrap(waNewForm());
@@ -2135,6 +2151,10 @@ const A={
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
  meSec:d=>{V.meOpen=V.meOpen===d.k?null:d.k;render()},
  fold:d=>{V[d.st]=V[d.st]===d.k?null:d.k;render()},
+ pickEx:d=>{V.modal={k:'pick',kind:'ex',p:d.p};render();setTimeout(()=>{const i=document.getElementById('pksrch');if(i)i.focus()},60)},
+ pickFood:d=>{V.modal={k:'pick',kind:'food',m:d.m,c:d.c};render();setTimeout(()=>{const i=document.getElementById('pksrch');if(i)i.focus()},60)},
+ pkEx:d=>{const m=V.modal;if(!m)return;const pl=plan(tgt(),m.p);if(!pl)return;pl.items.push({ex:d.id,sets:3,reps:10,rest:90});V.modal=null;save();render();toast(`נוסף: ${ex(d.id).name}`)},
+ pkFood:d=>{const m=V.modal;if(!m)return;V.aof={m:m.m,c:m.c,f:d.id};V.modal=null;render();const i=app.querySelector(`form[data-m="${m.m}"][data-c="${m.c}"] input[name=amt]`);if(i){i.focus();i.select()}},
  wpOpen:d=>{V.wpOpen=V.wpOpen===d.id?null:d.id;render()},
  mealOpen:d=>{V.mealOpen=V.mealOpen===d.id?null:d.id;render()},
  pOpenE:d=>{V.pOpenE=V.pOpenE===d.id?null:d.id;render()},
@@ -2466,7 +2486,7 @@ app.addEventListener('change',e=>{const el=e.target,f=CH[el.dataset.ch];if(f)f(e
 app.addEventListener('input',e=>{const el=e.target;if(el.id==='slr'){V.cmpX=+el.value;const b=document.getElementById('slcmp');if(b)b.style.setProperty('--x',el.value+'%');return}if(el.id==='fq'&&V.modal&&V.modal.k==='food'){V.modal.q=el.value;remoteFind(el.value);const box=document.getElementById('fres'),res=findFood(el.value);if(box)box.innerHTML=el.value.trim()?(res.length?res.map(itemRow).join(''):`<p class="mut">לא מצאנו "${esc(el.value)}". אפשר לסרוק את הברקוד או להוסיף מזון חדש.</p>`):'<p class="mut">חפשו מזון שכבר נשמר, סרקו ברקוד, או הוסיפו מזון חדש עם הערכים מהתווית.</p>';return}
  if(el.id==='fqty'&&V.modal&&V.modal.k==='food'){const m=V.modal,x=itemBy(m.key),q=+el.value||0;m.qty=el.value===''?'':q;if(!x)return;const g=x.sg&&m.unit!=='g'?q*x.sg:q,o=document.getElementById('fsum');if(o)o.innerHTML=`${r1(g)} ג׳ · <b>${macTxt(per(x,g))}</b>`;return}
  if(el.id==='fmeal'&&V.modal){V.modal.meal=el.value;return}
- if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;if(el.value.trim())typedNow();setDraft(chatCid(),el.value);el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';const sm=document.getElementById('sendmic');if(sm)sm.classList.toggle('has',!!el.value.trim()||!!V.pend||!!V.chatRef);pinNow();return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
+ if(el.id==='imptxt'){V.impTxt=el.value;return}if(el.id==='psrch'){filterPool(el.value);return}if(el.id==='pksrch'){filterPick(el.value);return}if(el.id==='msgtxt'){V.msgDraft=el.value;if(el.value.trim())typedNow();setDraft(chatCid(),el.value);el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';const sm=document.getElementById('sendmic');if(sm)sm.classList.toggle('has',!!el.value.trim()||!!V.pend||!!V.chatRef);pinNow();return}if(!el.dataset.in)return;const run=S.active[V.cid];if(!run)return;const s=run.entries[+el.dataset.e].sets[+el.dataset.s];s[el.dataset.in]=el.value===''?'':+el.value;save()});
 app.addEventListener('submit',e=>{const f=F[e.target.dataset.f];if(f){e.preventDefault();f(e.target.dataset,new FormData(e.target),e.target)}});
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join-'))boot()});
 
