@@ -371,13 +371,14 @@ function sizeMeal(mk,mi,T,ex){
  }
  const Ft=T.f-avg(P,'f')-avg(C,'f');
  // options are alternatives: keep each within ±12% of the category's average calories
- const even=arr=>{for(let r=0;r<3;r++){const a=avg(arr,'kcal');if(!a)break;arr.forEach(x=>{const k=x.g*x.f.kcal/100;if(k>a*1.12)x.g*=a*1.12/k;else if(k<a*.88)x.g*=a*.88/k})}return arr};
+ const even=arr=>{for(let r=0;r<3;r++){const a=avg(arr,'kcal');if(!a)break;arr.forEach(x=>{const k=x.g*x.f.kcal/100;if(k>a*(1+EVEN))x.g*=a*(1+EVEN)/k;else if(k<a*(1-EVEN))x.g*=a*(1-EVEN)/k})}return arr};
  return {carb:even(C),protein:even(P),fat:Ft>=3?even(size(pf.slice(0,3),'f',Ft,100)):[]};
 }
+const EVEN=.04,TRIM=.1;
 // after rounding to whole units (a pita, an egg), drop an option that is still >20% off the others' calories
 function trimOpts(opts){
  if(opts.length<3)return opts;const kc=o=>o.g*o.fd.kcal/100,v=opts.map(kc).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
- const ok=opts.filter(o=>Math.abs(kc(o)-med)<=med*.2);return ok.length>=2?ok:opts.slice().sort((a,b)=>Math.abs(kc(a)-med)-Math.abs(kc(b)-med)).slice(0,2);
+ const ok=opts.filter(o=>Math.abs(kc(o)-med)<=med*TRIM);return ok.length>=2?ok:opts.slice().sort((a,b)=>Math.abs(kc(a)-med)-Math.abs(kc(b)-med)).slice(0,2);
 }
 function genDraft(c){
  const q=c.q,warn=[];
@@ -417,16 +418,20 @@ function genDraft(c){
  const k=calcTargets(q),ex=exclusions(q),at=(q.allergies||'').trim();
  if(ex.size)warn.push(`הוצאו מהתפריט: ${[...ex].map(t=>TAGL[t]).join(', ')}`);
  if(at&&!/^(אין|לא|-|אין אלרגיות)$/.test(at))warn.push(`אלרגיות לפי השאלון: ${at}${ex.size?'':' – לא זוהה אוטומטית, יש לבדוק ידנית'}`);
- const tot={kcal:0,p:0,c:0,f:0};
- const nutrition=(MEALSETS[q.meals]||MEALSETS['4 עד 5']).map(([mk,mname,sh],mi)=>{
-  const M=sizeMeal(mk,mi,{p:k.p*sh,c:k.c*sh,f:k.fat*sh},ex),cats={};
-  CATS.forEach(([cat])=>{
-   const opts=trimOpts(M[cat].map(x=>({fd:x.f,...portion(x.f,x.g)})));
-   cats[cat]=opts.map(o=>({f:o.fd.id,g:o.g,t:o.t}));
-   if(opts.length)for(const key of ['kcal','p','c','f'])tot[key]+=opts.reduce((a,o)=>a+o.g*o.fd[key]/100,0)/opts.length;
-  });
-  return {id:uid(),name:mname,cats};
- });
+ const build=sc=>{const tot={kcal:0,p:0,c:0,f:0};
+  const nutrition=(MEALSETS[q.meals]||MEALSETS['4 עד 5']).map(([mk,mname,sh],mi)=>{
+   const M=sizeMeal(mk,mi,{p:k.p*sh*sc,c:k.c*sh*sc,f:k.fat*sh*sc},ex),cats={};
+   CATS.forEach(([cat])=>{
+    const opts=trimOpts(M[cat].map(x=>({fd:x.f,...portion(x.f,x.g)})));
+    cats[cat]=opts.map(o=>({f:o.fd.id,g:o.g,t:o.t}));
+    if(opts.length)for(const key of ['kcal','p','c','f'])tot[key]+=opts.reduce((a,o)=>a+o.g*o.fd[key]/100,0)/opts.length;
+   });
+   return {id:uid(),name:mname,cats};
+  });return {nutrition,tot}};
+ // calibrate: rescale the whole day so the average lands on the calorie target
+ let sc=1,best=build(1);
+ for(let i=0;i<4&&best.tot.kcal;i++){const r=build(sc*k.kcal/best.tot.kcal);if(Math.abs(r.tot.kcal-k.kcal)<Math.abs(best.tot.kcal-k.kcal)){sc=sc*k.kcal/best.tot.kcal;best=r}else break}
+ const {nutrition,tot}=best;
  k.est=Math.round(tot.kcal/10)*10;k.estP=Math.round(tot.p);k.estC=Math.round(tot.c);k.estF=Math.round(tot.f);
  const off=Math.round(100*(tot.kcal-k.kcal)/k.kcal);
  if(Math.abs(off)>10)warn.push(`התפריט יוצא בממוצע ${Math.abs(off)}% ${off>0?'מעל':'מתחת ל'}יעד הקלוריות – כדאי לבדוק את הכמויות או להוסיף מזונות למאגר`);
