@@ -1067,3 +1067,9 @@ main>.ckr,.feed+.ckr{background:var(--card);border:1px solid var(--line);margin-
 .mlth{font-size:0;color:transparent}
 .chip.hi{border-color:#ffb020!important;background:#ffb02014}.chip.hi .kc{color:#ffb020}
 .pickc.one{background:var(--card2);color:var(--mut);font-weight:600}
+.calcl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 10px;font-size:13.5px}.calcl dt{color:var(--mut)}.calcl dd{margin:0}
+.kcf{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}.kcf label{flex:0 0 140px}.kcf .lnk{min-height:36px}
+.rng{font-size:13.5px;margin:4px 0}.rng.over{color:#ff6b6b;font-weight:700}
+.chip.bad{border-color:#ff6b6b!important;background:#ff6b6b18}.kc.bad{color:#ff6b6b!important;font-weight:700}
+.nveg{margin-top:10px;padding:8px 12px;border-radius:12px;background:#3ddc8414;font-size:13.5px}
+.vegt{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}
