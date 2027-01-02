@@ -31,7 +31,14 @@ let V={scr:'loading'};
 const LK=()=>'etp-local-'+(ME?ME.id:'anon');
 function loadLocal(){try{const l=JSON.parse(localStorage.getItem(LK())||'{}');S.drafts=l.drafts||{};S.active=l.active||{};S.out=l.out||[];S.mdr=l.mdr||{}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LK(),JSON.stringify({drafts:S.drafts,active:S.active,out:S.out,mdr:S.mdr||{}}))}catch(e){}}
-const save=()=>{saveLocal();if(ME&&ME.role==='trainer')scheduleSync()};
+const PK=()=>'etp-pend-'+(ME&&ME.id);
+function savePend(){try{if(!SNAP)return;const now=keyed(),ids=Object.keys(now.cl).filter(id=>now.cl[id]!==(SNAP.cl||{})[id]);if(ids.length)localStorage.setItem(PK(),JSON.stringify({t:Date.now(),cl:Object.fromEntries(ids.map(id=>[id,now.cl[id]]))}));else localStorage.removeItem(PK())}catch(e){}}
+// after a reload: put back client edits that never reached the server (less than a week old)
+function restorePend(){try{const j=JSON.parse(localStorage.getItem(PK())||'null');if(!j||Date.now()-j.t>7*864e5)return 0;let n=0;
+ for(const [id,row] of Object.entries(j.cl||{})){const c=S.clients.find(x=>x.id===id);if(!c)continue;const r=JSON.parse(row);if(JSON.stringify(clientRow(c))===row)continue;
+  c.plans=r.plans||[];c.nutrition=r.nutrition||[];c.targets=r.targets||null;c.draft=r.draft||null;n++}
+ if(n){scheduleSync();setTimeout(()=>toast('שינויים שלא נשמרו שוחזרו ונשמרים עכשיו'),400)}return n}catch(e){return 0}}
+const save=()=>{saveLocal();if(ME&&ME.role==='trainer'){savePend();scheduleSync()}};
 
 /* ---------- database mapping ---------- */
 const ts=v=>v?Date.parse(v):null;
@@ -102,7 +109,7 @@ async function sync(){
   const rd=ch('nt').filter(id=>now.nt[id]==='true');if(rd.length)ops.push(SB.from('notifications').update({read:true}).in('id',rd));
   const inv=ch('inv');if(inv.length)ops.push(SB.from('invites').upsert(inv.map(code=>({code,name:now.inv[code]}))));
   const res=await Promise.all(ops);const bad=res.find(r=>r.error);if(bad)throw bad.error;
-  SNAP=now;
+  SNAP=now;savePend();
  }catch(e){
   console.error(e);
   toast(e&&e.code==='23505'?'כבר קיים פריט עם השם הזה במאגר':'לא הצלחנו לשמור. ננסה שוב בעוד רגע');
@@ -609,7 +616,7 @@ function draftView(c){
  const d=c.draft;
  if(!d)return `<div class="card"><h3>יצירת תוכנית אוטומטית</h3><p class="mut">המערכת בונה טיוטת אימונים ותפריט מתוך השאלון, מאגר התרגילים ומאגר המזונות. שום דבר לא נשלח למתאמן לפני שתאשרו.</p>${c.plans.length||c.nutrition.length?'<p class="mut">שימו לב: אישור טיוטה חדשה יחליף את התוכנית הנוכחית.</p>':''}<button class="btn wide" data-a="gen">יצירת טיוטה מהשאלון</button></div>`;
  const k=d.calc;if(V.dvOpen===undefined||V.dvFor!==c.id){V.dvFor=c.id;V.dvOpen=d.warn.length?'warn':null}
- return `<div class="card"><div class="row"><span class="pend">ממתין לאישור</span><span class="mut grow">נוצר ${fmt(d.t)}</span></div><p style="margin:10px 0 0">בדקו ותקנו את הטיוטה. רק אחרי האישור היא תישלח ל${esc(first(c.name))}.</p></div>
+ return `<div class="card"><div class="row"><span class="pend">${d.edit?'טיוטת עדכון':'ממתין לאישור'}</span><span class="mut grow">${d.edit?'התחלת':'נוצר'} ${fmt(d.t)} · נשמר אוטומטית</span></div><p style="margin:10px 0 0">${d.edit?`אפשר לערוך כמה פעמים שרוצים, גם בלשוניות האימון והתזונה. ${esc(first(c.name))} רואה את התוכנית הקודמת עד שתשלח.`:`בדקו ותקנו את הטיוטה. רק אחרי האישור היא תישלח ל${esc(first(c.name))}.`}</p></div>
  <div class="megrp hgrp dvg">
  ${d.warn.length?fold('dvOpen','warn','⚠️','#ffb020','לתשומת לבך',`${d.warn.length} הערות לבדיקה`,[String(d.warn.length),'warn'],`<ul class="dvw">${d.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`):''}
  ${fold('dvOpen','kcal','🎯','#ff5a1f','יעד יומי',`${nf(k.kcal)} קק״ל${k.manual?' (ידני)':''} · חלבון ${k.p} · פחמימה ${k.c} · שומן ${k.fat}`,null,`<div class="dvk"><div class="stats"><div><b>${k.kcal.toLocaleString('he-IL')}</b>קק״ל${k.manual?' ✎':''}</div><div><b>${k.p}</b>חלבון (ג׳)</div><div><b>${k.c}</b>פחמימה (ג׳)</div><div><b>${k.fat}</b>שומן (ג׳)</div></div>
@@ -622,7 +629,7 @@ function draftView(c){
  ${fold('dvOpen','work','🏋️','#ff5a1f','תוכנית אימון',`${d.plans.length} אימונים · ${d.plans.reduce((a,p)=>a+p.items.length,0)} תרגילים`,null,cWorkoutEdit(d))}
  ${fold('dvOpen','nut','🍽️','#ffb020','תפריט',(()=>{const r=dayRange(d);return `${d.nutrition.length} ארוחות · טווח ${nf(r.lo)}–${nf(r.hi)} קק״ל`})(),(()=>{const r=dayRange(d);return r.hi-k.kcal>100?['מעל היעד','warn']:null})(),cNutEdit(d))}
  </div>
- <div class="appr"><button class="btn grow" data-a="approve">${ic('check',18)} אישור ושליחה ל${esc(first(c.name))}</button><button class="btn g" data-a="regen">יצירה מחדש</button></div>`;
+ <div class="appr"><button class="btn grow" data-a="approve">${ic('check',18)} ${d.edit?'שליחת העדכון':'אישור ושליחה'} ל${esc(first(c.name))}</button>${d.edit?'<button class="btn g" data-a="dropEdit">ביטול השינויים</button>':'<button class="btn g" data-a="regen">יצירה מחדש</button>'}</div>`;
 }
 function glance(c){
  const la=lastAct(c.id)||0,u=unread(c.id),active=!!(c.approved&&c.plans.some(p=>p.items.length));
@@ -642,7 +649,7 @@ function glance(c){
  return g;
 }
 function glanceRow(c,g){
- const head=`${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b>${c.waOnly?'<span class="wab">וואטסאפ</span>':''}${c.draft?'<span class="pend">ממתין לאישור</span>':''}`;
+ const head=`${av(c.id,c.name)}<span class="grow"><b>${esc(c.name)}</b>${c.waOnly?'<span class="wab">וואטסאפ</span>':''}${c.draft?`<span class="pend">${c.draft.edit?'טיוטה לא נשלחה':'ממתין לאישור'}</span>`:''}`;
  if(!g.active)return `<button class="card row" data-a="openClient" data-id="${c.id}">${head}<span class="mut" style="display:block">${esc(c.q.goal||'')} · ${c.draft?'תוכנית אוטומטית מחכה לאישור שלך':'עדיין אין תוכנית מאושרת'}</span></span>${g.u?`<i class="badge">${g.u}</i>`:''}</button>`;
  const wd=g.wd,pct=wd.wGoal>0?Math.max(0,Math.min(100,100*wd.tot/wd.wGoal)):0;
  const chip=(t,cls='')=>`<span class="gc ${cls}">${t}</span>`;
@@ -675,31 +682,35 @@ function tClients(){
   return (off?`<p class="mut tiny0" style="margin:0 0 6px">${off===1?'מתאמן אחד צריך':off+' מתאמנים צריכים'} תשומת לב. הם מופיעים ראשונים.</p>`:'')+rows.map(({c,g})=>glanceRow(c,g)).join('');})()||'<p class="empty">אין עדיין מתאמנים. שלחו קישור הזמנה.</p>'}
  ${pend.length?`<div class="megrp hgrp" style="margin-top:14px">${fold('tOpen','inv','✉️','#8a8f9c','הזמנות שעדיין לא מומשו',`${pend.length} קישורים פתוחים`,null,pend.map(i=>`<div class="row invr"><span class="grow"><b>${esc(i.name||'מתאמן חדש')}</b><span class="mut" style="display:block">נשלח ${fmt(i.t)}</span></span><button class="btn s g" data-a="showInvite" data-code="${i.code}">לקישור</button></div>`).join(''))}</div>`:''}`;
 }
+function editBar(c){const d=c.draft;if(!c.approved)return '';
+ if(!d)return `<p class="mut tiny0 edhint">✏️ שינויים נשמרים כטיוטה, ו${esc(first(c.name))} יראה אותם רק אחרי שתלחץ "שליחה".</p>`;
+ return `<div class="edb"><div class="row"><span class="edi" aria-hidden="true">✏️</span><span class="grow"><b>${d.edit?'יש שינויים שעוד לא נשלחו':'מוצגת התוכנית האוטומטית החדשה (טיוטה)'}</b><small>נשמר אוטומטית${d.t?` · התחלת ${fmt(d.t)}`:''} · ${esc(first(c.name))} עדיין רואה את התוכנית הקודמת</small></span></div>
+ <div class="row edbb"><button class="btn grow" data-a="approve">${ic('check',18)} שליחה ל${esc(first(c.name))}</button><button class="btn g" data-a="dropEdit">${d.edit?'ביטול השינויים':'מחיקת הטיוטה'}</button></div></div>`}
 function clientDetail(){
  const c=cl(V.cid),u=unread(c.id);
- const T=[...(c.approved&&!c.draft?[['today','היום']]:[]),['draft','תוכנית אוטומטית'+(c.draft?' <i class="badge">!</i>':'')],['profile','פרופיל'],['progress','התקדמות'],['workout','תוכנית אימון'],['nutrition','תוכנית תזונה'],['log','מעקב'+(u?` <i class="badge">${u}</i>`:'')]];
+ const T=[...(c.approved&&!c.draft?[['today','היום']]:[]),['draft',(c.draft&&c.draft.edit?'טיוטה לשליחה':'תוכנית אוטומטית')+(c.draft?' <i class="badge">!</i>':'')],['profile','פרופיל'],['progress','התקדמות'],['workout','תוכנית אימון'],['nutrition','תוכנית תזונה'],['log','מעקב'+(u?` <i class="badge">${u}</i>`:'')]];
  const mu=unreadMsgs(c.id);return `<button class="back" data-a="back">→ כל המתאמנים</button>
  <div class="chero">${av(c.id,c.name,'lg')}<div class="grow"><h2>${esc(c.name)}</h2><div class="chm">${c.q.goal?`<span class="megoal">🎯 ${esc(c.q.goal)}</span>`:''}${c.waOnly?'<span class="wab">וואטסאפ</span>':''}<span>מאז ${new Date(c.joined).toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'2-digit'})}</span></div></div><button class="cchat" data-a="openChat" data-id="${c.id}" aria-label="צ׳אט עם ${esc(first(c.name))}">${ic('chat',20)}${mu?`<i class="badge">${mu}</i>`:''}</button></div>
  <nav class="ctabs" aria-label="אזורי המתאמן">${T.map(([k,l])=>`<button data-a="ctab" data-t="${k}" class="${V.ctab===k?'on':''}" aria-current="${V.ctab===k?'page':'false'}">${l}</button>`).join('')}</nav>
- ${({today:tToday,draft:draftView,profile:profileBlock,progress:x=>progressBody(x,V.fresh||[]),workout:cWorkoutEdit,nutrition:cNutEdit,log:cLog})[V.ctab](c)}`;
+ ${({today:tToday,draft:draftView,profile:profileBlock,progress:x=>progressBody(x,V.fresh||[]),workout:x=>editBar(x)+cWorkoutEdit(x.draft&&(x.draft.edit||x.approved)?x.draft:x),nutrition:x=>editBar(x)+cNutEdit(x.draft&&(x.draft.edit||x.approved)?x.draft:x),log:cLog})[V.ctab](c)}`;
 }
 function cWorkoutEdit(c){
  return `<div class="hd"><h3>תוכניות אימון</h3><button class="btn s" data-a="addPlan">+ תוכנית</button></div>
- ${(()=>{if(V.pOpenEc!==c.id){V.pOpenEc=c.id;V.pOpenE=c.plans[0]&&c.plans[0].id}})()||''}${c.plans.map((p,pi)=>{const o=V.pOpenE===p.id;return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="pOpenE" data-id="${p.id}" aria-expanded="${o}"><span class="nmi">🏋️</span><span class="grow"><b>${esc(p.name)}</b><small>${p.items.length} תרגילים · כ-${p.items.length?estMin(p):0} דק׳ · ${p.items.reduce((a,it)=>a+(+it.sets||1),0)} סטים</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(p.name)}" data-ch="planName" data-p="${p.id}" aria-label="שם התוכנית"><button class="icon" data-a="delPlan" data-p="${p.id}" aria-label="מחיקת התוכנית">✕</button></div>
-  ${p.items.map((it,i)=>{const e=ex(it.ex),ik=p.id+':'+i,io=V.itOpen===ik,ak=autoKg(c.id,it.ex),kg=+it.kg?it.kg:ak?ak.kg:null;
+ ${(()=>{if(V.pOpenEc!==(c.id||V.cid)){V.pOpenEc=c.id||V.cid;V.pOpenE=c.plans[0]&&c.plans[0].id}})()||''}${c.plans.map((p,pi)=>{const o=V.pOpenE===p.id;return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="pOpenE" data-id="${p.id}" aria-expanded="${o}"><span class="nmi">🏋️</span><span class="grow"><b>${esc(p.name)}</b><small>${p.items.length} תרגילים · כ-${p.items.length?estMin(p):0} דק׳ · ${p.items.reduce((a,it)=>a+(+it.sets||1),0)} סטים</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(p.name)}" data-ch="planName" data-p="${p.id}" aria-label="שם התוכנית"><button class="icon" data-a="delPlan" data-p="${p.id}" aria-label="מחיקת התוכנית">✕</button></div>
+  ${p.items.map((it,i)=>{const e=ex(it.ex),ik=p.id+':'+i,io=V.itOpen===ik,ak=autoKg(c.id||V.cid,it.ex),kg=+it.kg?it.kg:ak?ak.kg:null;
    if(!io)return `<button class="itr" data-a="itOpen" data-k="${ik}" aria-expanded="false"><span class="wpn">${i+1}</span><span class="grow"><b>${esc(e.name)}</b><small>${esc(e.muscle||'')}${e.vk||e.link?' · 🎬':''}</small></span><span class="its num"><bdi dir="ltr">${esc(it.sets)}×${esc(it.reps)}</bdi>${kg?` · ${esc(kg)} ק״ג${+it.kg?'':'*'}`:''}${+it.rest?` · ${esc(it.rest)} ש׳`:''}</span><span class="pen" aria-hidden="true">✎</span></button>`;
    return `<div class="it open"><button class="itn" data-a="itOpen" data-k="${ik}" aria-expanded="true"><b>${i+1}. ${esc(e.name)}</b><span class="mut">${esc(e.muscle)}${e.vk||e.link?' · יש סרטון':''} · סגירה ▴</span></button>
    <label>סטים<input type="number" inputmode="numeric" min="1" max="12" value="${esc(it.sets)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="sets"></label>
    <label>חזרות<input type="number" inputmode="numeric" min="1" value="${esc(it.reps)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="reps"></label>
-   <label>ק״ג<input type="number" inputmode="decimal" min="0" step="0.5" value="${+it.kg?esc(it.kg):''}" placeholder="${(()=>{const a=autoKg(c.id,it.ex);return a?a.kg:'–'})()}" data-ch="itemKg" data-p="${p.id}" data-i="${i}"></label>
+   <label>ק״ג<input type="number" inputmode="decimal" min="0" step="0.5" value="${+it.kg?esc(it.kg):''}" placeholder="${(()=>{const a=autoKg(c.id||V.cid,it.ex);return a?a.kg:'–'})()}" data-ch="itemKg" data-p="${p.id}" data-i="${i}"></label>
    <label>מנוחה (ש׳)<input type="number" inputmode="numeric" min="0" step="15" value="${esc(it.rest)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="rest"></label>
-   <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button>${(()=>{const a=autoKg(c.id,it.ex);return a?`<p class="itkg">${+it.kg?`יעד ${esc(it.kg)} ק״ג · `:''}באימון האחרון (${new Date(a.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}): עד <b>${a.kg} ק״ג</b>${+it.kg?'':' · מוצג כברירת מחדל'}</p>`:''})()}</div>`}).join('')}
+   <button class="icon" data-a="delItem" data-p="${p.id}" data-i="${i}" aria-label="הסרת התרגיל">✕</button>${(()=>{const a=autoKg(c.id||V.cid,it.ex);return a?`<p class="itkg">${+it.kg?`יעד ${esc(it.kg)} ק״ג · `:''}באימון האחרון (${new Date(a.t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}): עד <b>${a.kg} ק״ג</b>${+it.kg?'':' · מוצג כברירת מחדל'}</p>`:''})()}</div>`}).join('')}
   <button type="button" class="pkbtn" data-a="pickEx" data-p="${p.id}">${ic('search',18)} הוספת תרגיל מהמאגר</button></div>`}</div>`}).join('')||'<p class="empty">עדיין אין תוכנית. לחצו על ״+ תוכנית״.</p>'}`;
 }
 function cNutEdit(c){
  const cc=cl(V.cid),EX=cc?exclusions(cc.q):new Set(),isBad=fd=>fd&&(fd.tags.some(t=>EX.has(t))||(EX.bad&&EX.bad(fd)));
  return `<div class="hd"><h3>ארוחות ואפשרויות</h3><button class="btn s" data-a="addMeal">+ ארוחה</button></div>
- ${(()=>{if(V.mOpenEc!==c.id){V.mOpenEc=c.id;V.mOpenE=c.nutrition[0]&&c.nutrition[0].id}})()||''}${c.nutrition.map((m,mi)=>{const o=V.mOpenE===m.id,avgK=(()=>{const a=k=>{const v=(m.cats[k]||[]).map(optKcal).filter(x=>x!=null);return v.length?pickN(m,k)*v.reduce((x,y)=>x+y,0)/v.length:0};return Math.round(CATS.reduce((x,[k])=>x+a(k),0))})(),nOpt=CATS.reduce((x,[k])=>x+(m.cats[k]||[]).length,0);return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="mOpenE" data-id="${m.id}" aria-expanded="${o}"><span class="nmi">${['🌅','☀️','🍎','🌙','🥗','🍽️'][mi%6]}</span><span class="grow"><b>${esc(m.name)}</b><small>${nOpt} אפשרויות${avgK?` · כ-${nf(avgK)} קק״ל`:''}</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMeal" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
+ ${(()=>{if(V.mOpenEc!==(c.id||V.cid)){V.mOpenEc=c.id||V.cid;V.mOpenE=c.nutrition[0]&&c.nutrition[0].id}})()||''}${c.nutrition.map((m,mi)=>{const o=V.mOpenE===m.id,avgK=(()=>{const a=k=>{const v=(m.cats[k]||[]).map(optKcal).filter(x=>x!=null);return v.length?pickN(m,k)*v.reduce((x,y)=>x+y,0)/v.length:0};return Math.round(CATS.reduce((x,[k])=>x+a(k),0))})(),nOpt=CATS.reduce((x,[k])=>x+(m.cats[k]||[]).length,0);return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="mOpenE" data-id="${m.id}" aria-expanded="${o}"><span class="nmi">${['🌅','☀️','🍎','🌙','🥗','🍽️'][mi%6]}</span><span class="grow"><b>${esc(m.name)}</b><small>${nOpt} אפשרויות${avgK?` · כ-${nf(avgK)} קק״ל`:''}</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(m.name)}" data-ch="mealName" data-m="${m.id}" aria-label="שם הארוחה"><button class="icon" data-a="delMealE" data-m="${m.id}" aria-label="מחיקת הארוחה">✕</button></div>
   ${CATS.map(([k,l])=>`<div class="cat"><span class="cl"><i class="cdot" style="background:var(--${k})"></i>${l}${(m.cats[k]||[]).length>1?`<label class="pickn">המתאמן בוחר<select data-ch="mealPick" data-m="${m.id}" data-c="${k}" aria-label="כמה ${l} המתאמן בוחר"><option value="0"${pickLim(m,k)?'':' selected'}>ללא הגבלה</option>${Array.from({length:Math.min(6,m.cats[k].length)},(_,j)=>`<option value="${j+1}"${pickLim(m,k)===j+1?' selected':''}>${j+1}</option>`).join('')}</select></label>`:''}</span>${(m.cats[k]||[]).map((o,i,all)=>{const kc=optKcal(o),mc=optMac(o),ks=all.map(optKcal).filter(x=>x!=null),ak=ks.length>1?ks.reduce((x,y)=>x+y,0)/ks.length:0,dv=kc!=null&&ak?Math.round(100*(kc-ak)/ak):0;const bad=typeof o!=='string'&&isBad(foodById(o.f));return `<span class="chip ${typeof o==='string'?'legacy':''}${dv>=25?' hi':''}${bad?' bad':''}" title="${mc?`חלבון ${mc.p} · פחמימה ${mc.c} · שומן ${mc.f}`:'לא מקושר למאגר – אין חישוב'}">${esc(optText(o))}${bad?'<small class="kc bad">⛔ המתאמן לא אוכל את זה</small>':''}${kc!=null?`<small class="kc">${kc} קק״ל${dv>=25?` · ⚠️ ${dv}% מעל האפשרויות האחרות`:''}</small>`:'<small class="kc">ללא חישוב</small>'}<button class="icon" data-a="delOpt" data-m="${m.id}" data-c="${k}" data-i="${i}" aria-label="הסרה">✕</button></span>`}).join('')}
    ${addOptForm(m,k,l,isBad)}</div>`).join('')}<label class="vegt"><input type="checkbox" data-ch="mealVeg" data-m="${m.id}"${m.veg?' checked':''}> 🥗 ירקות חופשי בארוחה הזו</label>${mealTotal(m)}</div>`}</div>`}).join('')+dayLine(c)||'<p class="empty">עדיין אין תוכנית תזונה. לחצו על ״+ ארוחה״.</p>'}`;
 }
@@ -2112,7 +2123,10 @@ if(VV){VV.addEventListener('resize',()=>pinNow())}
 /* ---------- actions ---------- */
 const go=(o)=>{Object.assign(V,o);render();window.scrollTo(0,0)};
 const curC=()=>cl(V.cid);
-const tgt=()=>{const c=curC();return V.scr==='t'&&V.ctab==='draft'&&c.draft?c.draft:c};
+const tgt=()=>{const c=curC();return V.scr==='t'&&c.draft&&(V.ctab==='draft'||c.draft.edit||(c.approved&&(V.ctab==='workout'||V.ctab==='nutrition')))?c.draft:c};
+const clone=o=>JSON.parse(JSON.stringify(o));
+// for writes: the first change to an approved client's plan opens an edit draft; the client keeps the current plan until Eran sends
+const tgtW=()=>{const c=curC();if(V.scr==='t'&&c.approved&&!c.draft&&(V.ctab==='workout'||V.ctab==='nutrition')){c.draft={t:Date.now(),edit:true,plans:clone(c.plans),nutrition:clone(c.nutrition),calc:clone(c.targets||calcTargets(c.q)),warn:[],warnW:[]};setTimeout(()=>{if(!document.querySelector('#app input:focus'))render();else document.addEventListener('focusout',()=>setTimeout(render,0),{once:true})},0);toast('נפתחה טיוטה. השינויים יישלחו רק כשתלחץ "שליחה"')}return tgt()};
 /* ---------- celebration after sending something to Eran ---------- */
 const burst=(n,r1,r2)=>Array.from({length:n*2},(_,i)=>{const a=Math.PI*i/n-Math.PI/2,r=i%2?r2:r1;return `${(100+r*Math.cos(a)).toFixed(1)},${(100+r*Math.sin(a)).toFixed(1)}`}).join(' ');
 const SMILE=`<svg class="ch-smile" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#ffd53d" stroke="#000" stroke-width="6"/><ellipse cx="42" cy="46" rx="7" ry="10" fill="#000"/><ellipse cx="78" cy="46" rx="7" ry="10" fill="#000"/><circle cx="28" cy="70" r="8" fill="#ff8a3d" opacity=".7"/><circle cx="92" cy="70" r="8" fill="#ff8a3d" opacity=".7"/><path d="M30 68 Q60 108 90 68 Z" fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"/><path d="M44 86 Q60 100 76 86 Q60 92 44 86Z" fill="#ff5a3d"/></svg>`;
@@ -2163,7 +2177,7 @@ const A={
  pgrp:d=>{const g=V.pgrp=V.pgrp||new Set();g.has(d.g)?g.delete(d.g):g.add(d.g);render()},
  pickEx:d=>{V.modal={k:'pick',kind:'ex',p:d.p};render();setTimeout(()=>{const i=document.getElementById('pksrch');if(i)i.focus()},60)},
  pickFood:d=>{V.modal={k:'pick',kind:'food',m:d.m,c:d.c};render();setTimeout(()=>{const i=document.getElementById('pksrch');if(i)i.focus()},60)},
- pkEx:d=>{const m=V.modal;if(!m)return;const pl=plan(tgt(),m.p);if(!pl)return;pl.items.push({ex:d.id,sets:3,reps:10,rest:90});V.modal=null;save();render();toast(`נוסף: ${ex(d.id).name}`)},
+ pkEx:d=>{const m=V.modal;if(!m)return;const pl=plan(tgtW(),m.p);if(!pl)return;pl.items.push({ex:d.id,sets:3,reps:10,rest:90});V.modal=null;save();render();toast(`נוסף: ${ex(d.id).name}`)},
  pkFood:d=>{const m=V.modal;if(!m)return;V.aof={m:m.m,c:m.c,f:d.id};V.modal=null;render();const i=app.querySelector(`form[data-m="${m.m}"][data-c="${m.c}"] input[name=amt]`);if(i){i.focus();i.select()}},
  wpOpen:d=>{V.wpOpen=V.wpOpen===d.id?null:d.id;render()},
  mealOpen:d=>{V.mealOpen=V.mealOpen===d.id?null:d.id;render()},
@@ -2189,7 +2203,8 @@ const A={
  gen:()=>{const c=curC();c.draft=genDraft(c);save();render();toast('הטיוטה נוצרה')},
  regen:()=>ask('ליצור את הטיוטה מחדש? שינויים שעשיתם בה יימחקו.',()=>{const c=curC(),o=c.draft&&c.draft.calc&&c.draft.calc.manual?c.draft.calc.kcal:null;c.draft=genDraft(c);if(o)rebuildNut(c,o)},'כן, ליצור מחדש'),
  draftKcalAuto:()=>{const c=curC();rebuildNut(c,null);save();render();toast('חזרה ליעד המחושב. התפריט נבנה מחדש')},
- approve:()=>{const c=curC();ask(`לאשר ולשלוח את התוכנית ל${c.name}?`,()=>{const d=c.draft;c.plans=d.plans;c.nutrition=d.nutrition;c.targets=d.calc;c.draft=null;c.approved=Date.now();c.seen=false;V.ctab=c.waOnly?'profile':'workout';setTimeout(()=>toast(c.waOnly?'התוכנית אושרה. אפשר לשלוח אותה בוואטסאפ מכאן':`התוכנית נשלחה ל${c.name}`),50)},'כן, לשלוח')},
+ approve:()=>{const c=curC(),ed=c.draft&&c.draft.edit;ask(ed?`לשלוח ל${c.name} את התוכנית המעודכנת?`:`לאשר ולשלוח את התוכנית ל${c.name}?`,()=>{const d=c.draft;c.plans=d.plans;c.nutrition=d.nutrition;c.targets=d.calc;c.draft=null;c.approved=Date.now();c.seen=false;if(!ed||V.ctab==='draft')V.ctab=c.waOnly?'profile':'workout';setTimeout(()=>toast(c.waOnly?'התוכנית אושרה. אפשר לשלוח אותה בוואטסאפ מכאן':ed?`התוכנית המעודכנת נשלחה ל${c.name}`:`התוכנית נשלחה ל${c.name}`),50)},'כן, לשלוח')},
+ dropEdit:()=>{const c=curC();ask('לבטל את כל השינויים שלא נשלחו? התוכנית תחזור למה שהמתאמן רואה עכשיו.',()=>{c.draft=null;toast('השינויים בוטלו')},'כן, לבטל')},
  seen:()=>{curC().seen=true;render();SB.rpc('mark_seen').then(()=>{})},
  newFood:()=>{const f={id:newId(),name:'',cat:'carb',kcal:0,p:0,c:0,f:0,meals:'bld',tags:[],un:'',unp:'',ug:0};S.foods.unshift(f);V.fnew=f.id;V.fedit=f.id;render();window.scrollTo(0,0)},
  editFood:d=>{V.fedit=d.id;V.fnew=null;render()},
@@ -2204,12 +2219,12 @@ const A={
  closeModal:()=>{V.modal=null;render();if(NEWVER)setTimeout(applyUpdate,300)},
  yes:()=>{const f=V.modal&&V.modal.fn;V.modal=null;f&&f();save();render()},
  copyLink:d=>{try{navigator.clipboard.writeText(linkFor(d.code)).then(()=>toast('הקישור הועתק'),()=>toast('סמנו את הקישור והעתיקו ידנית'))}catch(e){toast('סמנו את הקישור והעתיקו ידנית')}},
- addPlan:()=>{tgt().plans.push({id:uid(),name:'תוכנית חדשה',items:[]});save();render()},
- delPlan:d=>ask('למחוק את התוכנית?',()=>{const c=tgt();c.plans=c.plans.filter(p=>p.id!==d.p)}),
- delItem:d=>{plan(tgt(),d.p).items.splice(+d.i,1);save();render()},
- addMeal:()=>{tgt().nutrition.push({id:uid(),name:'ארוחה חדשה',cats:{carb:[],protein:[],fat:[]}});save();render()},
- delMeal:d=>ask('למחוק את הארוחה?',()=>{const c=tgt();c.nutrition=c.nutrition.filter(m=>m.id!==d.m)}),
- delOpt:d=>{tgt().nutrition.find(m=>m.id===d.m).cats[d.c].splice(+d.i,1);save();render()},
+ addPlan:()=>{tgtW().plans.push({id:uid(),name:'תוכנית חדשה',items:[]});save();render()},
+ delPlan:d=>ask('למחוק את התוכנית?',()=>{const c=tgtW();c.plans=c.plans.filter(p=>p.id!==d.p)}),
+ delItem:d=>{plan(tgtW(),d.p).items.splice(+d.i,1);save();render()},
+ addMeal:()=>{tgtW().nutrition.push({id:uid(),name:'ארוחה חדשה',cats:{carb:[],protein:[],fat:[]}});save();render()},
+ delMealE:d=>ask('למחוק את הארוחה?',()=>{const c=tgtW();c.nutrition=c.nutrition.filter(m=>m.id!==d.m)}),
+ delOpt:d=>{tgtW().nutrition.find(m=>m.id===d.m).cats[d.c].splice(+d.i,1);save();render()},
  newEx:()=>{const e={id:newId(),name:'',muscle:'',cue:'',link:'',place:['gym'],eq:'none',pat:'push',lvl:1,stress:[],sec:false};S.pool.unshift(e);V.isNew=e.id;V.edit=e.id;render();window.scrollTo(0,0)},
  editEx:d=>{V.edit=d.id;V.isNew=null;render()},
  cancelEx:()=>{if(V.isNew)S.pool=S.pool.filter(e=>e.id!==V.isNew);V.edit=V.isNew=null;render()},
@@ -2375,13 +2390,13 @@ function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL
 const CH={
  chatFile:(d,el)=>{const f=el.files&&el.files[0];el.value='';pickChatFile(f)},
  avatar:(d,el)=>{const f=el.files&&el.files[0];el.value='';if(f)setAvatar(f)},
- planName:(d,el)=>{plan(tgt(),d.p).name=el.value.trim()||'תוכנית ללא שם';save()},
- item:(d,el)=>{plan(tgt(),d.p).items[+d.i][d.k]=Math.max(0,+el.value||0);save()},
- itemKg:(d,el)=>{const v=Math.round(Math.max(0,Math.min(500,+el.value||0))*4)/4;const it=plan(tgt(),d.p).items[+d.i];if(v)it.kg=v;else delete it.kg;save();render()},
+ planName:(d,el)=>{plan(tgtW(),d.p).name=el.value.trim()||'תוכנית ללא שם';save()},
+ item:(d,el)=>{const it=plan(tgtW(),d.p).items[+d.i],v=String(el.value).trim();if(v===''||isNaN(+v)){el.value=it[d.k];return}it[d.k]=d.k==='rest'?Math.max(0,Math.round(+v)):Math.max(1,Math.round(+v));if(String(el.value)!==String(it[d.k]))el.value=it[d.k];save()},
+ itemKg:(d,el)=>{const v=Math.round(Math.max(0,Math.min(500,+el.value||0))*4)/4;const it=plan(tgtW(),d.p).items[+d.i];if(v)it.kg=v;else delete it.kg;save();render()},
  addItem:(d,el)=>{if(!el.value)return;plan(tgt(),d.p).items.push({ex:el.value,sets:3,reps:10,rest:90});save();render()},
- mealPick:(d,el)=>{const m=tgt().nutrition.find(m=>m.id===d.m);m.pick=Object.assign({},m.pick,{[d.c]:+el.value||0});save();render()},
- mealVeg:(d,el)=>{const m=tgt().nutrition.find(m=>m.id===d.m);if(el.checked)m.veg=true;else delete m.veg;save();render()},
- mealName:(d,el)=>{tgt().nutrition.find(m=>m.id===d.m).name=el.value.trim()||'ארוחה';save()},
+ mealPick:(d,el)=>{const m=tgtW().nutrition.find(m=>m.id===d.m);m.pick=Object.assign({},m.pick,{[d.c]:+el.value||0});save();render()},
+ mealVeg:(d,el)=>{const m=tgtW().nutrition.find(m=>m.id===d.m);if(el.checked)m.veg=true;else delete m.veg;save();render()},
+ mealName:(d,el)=>{tgtW().nutrition.find(m=>m.id===d.m).name=el.value.trim()||'ארוחה';save()},
  ck:(d,el)=>{if(V.ck)V.ck[d.k]=el.value},
  impFile:async(d,el)=>{
   const f=el.files&&el.files[0];if(!f)return;
@@ -2434,7 +2449,7 @@ const F={
  steps:(d,fd)=>{const c=curC(),n=Math.round(+fd.get('steps')||0);if(n<0||n>100000)return toast('מספר צעדים לא תקין');saveAct(c,{steps:n});toast('הצעדים עודכנו')},
  addAct:(d,fd)=>{const c=curC(),k=String(fd.get('k')),min=Math.round(+fd.get('min')||0);if(!ACTS[k]||min<1||min>600)return toast('בחרו פעילות ומספר דקות');const a=actDay(c.id)||{items:[]};saveAct(c,{items:[...a.items,{k,min}]});cheer('הפעילות נוספה')},
  inviteCreate:(d,fd)=>{const code=Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');S.invites.push({code,name:String(fd.get('name')||'').trim(),t:Date.now(),used:false});save();V.modal={k:'invite',code};render()},
- addOpt:(d,fd)=>{const food=foodById(String(fd.get('f')||''));const a=+fd.get('amt');if(!food)return toast('בחרו מזון מהמאגר');if(!(a>0))return toast('הזינו כמות');const g=food.ug?a*food.ug:a;tgt().nutrition.find(m=>m.id===d.m).cats[d.c].push({f:food.id,g,t:amountText(food,g)});V.aof=null;save();render()},
+ addOpt:(d,fd)=>{const food=foodById(String(fd.get('f')||''));const a=+fd.get('amt');if(!food)return toast('בחרו מזון מהמאגר');if(!(a>0))return toast('הזינו כמות');const g=food.ug?a*food.ug:a;tgtW().nutrition.find(m=>m.id===d.m).cats[d.c].push({f:food.id,g,t:amountText(food,g)});V.aof=null;save();render()},
  join:async(d,fd)=>{
   if(V.busy)return;
   const st=[...app.querySelectorAll('.step')];
@@ -2586,7 +2601,7 @@ async function boot(){
   ME={id:p.id,role:p.role,name:p.name,email:session.user.email,avatar:p.avatar||''};
   if(!fromCache)loadLocal();
   await loadBanks();await loadActivity();loadQr();
-  if(ME.role==='trainer'){if(!fromCache||!dirty())snapshot();autoDrafts();subscribe()}
+  if(ME.role==='trainer'){if(!fromCache||!dirty())snapshot();restorePend();autoDrafts();subscribe()}
   else if(cl(ME.id)){flush();subscribe()}
   if(code){if(ME.role!=='trainer'&&!cl(ME.id)){V={scr:'join',code,hasSession:true};return loadInvite(code)}history.replaceState(null,'',location.pathname)}
   if(!fromCache||V.scr==='noclient'||(V.scr==='c'&&!cl(ME.id)))startView(code);
@@ -2595,7 +2610,9 @@ async function boot(){
  if(!typing())render();
 }
 SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){V={scr:'newpw'};render()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(tySent||REC){tySent=0;sendSt('idle')}clearTimeout(syncT);sync()}else{if(NEWVER)applyUpdate();else checkVersion(true);refresh();pushCheck()}});
+function commitField(){const el=document.activeElement;if(el&&el.matches&&el.matches('#app input[data-ch], #app textarea[data-ch], #app select[data-ch]'))el.dispatchEvent(new Event('change',{bubbles:true}))}
+window.addEventListener('pagehide',()=>{commitField();if(ME&&ME.role==='trainer'){savePend();sync()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){commitField();if(ME&&ME.role==='trainer')savePend();if(tySent||REC){tySent=0;sendSt('idle')}clearTimeout(syncT);sync()}else{if(NEWVER)applyUpdate();else checkVersion(true);refresh();pushCheck()}});
 // while open: check for a new version and fresh data every few minutes
 setInterval(()=>{if(document.hidden)return;if(NEWVER)applyUpdate();else checkVersion();if(ME&&!typing()&&!V.modal)refresh()},120000);
 setTimeout(()=>checkVersion(true),15000);

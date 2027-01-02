@@ -1111,3 +1111,7 @@ main>.ckr,.feed+.ckr{background:var(--card);border:1px solid var(--line);margin-
 .dvw{margin:0;padding-inline-start:18px}.dvw li{margin:4px 0;font-size:14px}
 .dvk .stats{margin-top:0}
 .appr{position:sticky;bottom:calc(var(--navh,64px) + 8px);z-index:5;background:var(--bg);padding:8px 0;border-radius:16px}
+.edb{border:1.5px solid #ffb020;background:linear-gradient(135deg,#ffb02018,transparent 60%),var(--card);border-radius:20px;padding:12px 14px;margin-bottom:12px}
+.edb b{display:block}.edb small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+.edi{font-size:22px}.edbb{margin-top:10px;gap:8px}
+.edhint{margin:0 4px 10px}
