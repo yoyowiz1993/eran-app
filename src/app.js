@@ -608,18 +608,20 @@ const views={
 function draftView(c){
  const d=c.draft;
  if(!d)return `<div class="card"><h3>יצירת תוכנית אוטומטית</h3><p class="mut">המערכת בונה טיוטת אימונים ותפריט מתוך השאלון, מאגר התרגילים ומאגר המזונות. שום דבר לא נשלח למתאמן לפני שתאשרו.</p>${c.plans.length||c.nutrition.length?'<p class="mut">שימו לב: אישור טיוטה חדשה יחליף את התוכנית הנוכחית.</p>':''}<button class="btn wide" data-a="gen">יצירת טיוטה מהשאלון</button></div>`;
- const k=d.calc;
+ const k=d.calc;if(V.dvOpen===undefined||V.dvFor!==c.id){V.dvFor=c.id;V.dvOpen=d.warn.length?'warn':null}
  return `<div class="card"><div class="row"><span class="pend">ממתין לאישור</span><span class="mut grow">נוצר ${fmt(d.t)}</span></div><p style="margin:10px 0 0">בדקו ותקנו את הטיוטה. רק אחרי האישור היא תישלח ל${esc(first(c.name))}.</p></div>
- ${d.warn.length?`<div class="card warn"><h3>לתשומת לבך</h3><ul>${d.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:''}
- <div class="card"><h3>יעד יומי</h3><div class="stats"><div><b>${k.kcal.toLocaleString('he-IL')}</b>קק״ל${k.manual?' ✎':''}</div><div><b>${k.p}</b>חלבון (ג׳)</div><div><b>${k.c}</b>פחמימה (ג׳)</div><div><b>${k.fat}</b>שומן (ג׳)</div></div>
+ <div class="megrp hgrp dvg">
+ ${d.warn.length?fold('dvOpen','warn','⚠️','#ffb020','לתשומת לבך',`${d.warn.length} הערות לבדיקה`,[String(d.warn.length),'warn'],`<ul class="dvw">${d.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`):''}
+ ${fold('dvOpen','kcal','🎯','#ff5a1f','יעד יומי',`${nf(k.kcal)} קק״ל${k.manual?' (ידני)':''} · חלבון ${k.p} · פחמימה ${k.c} · שומן ${k.fat}`,null,`<div class="dvk"><div class="stats"><div><b>${k.kcal.toLocaleString('he-IL')}</b>קק״ל${k.manual?' ✎':''}</div><div><b>${k.p}</b>חלבון (ג׳)</div><div><b>${k.c}</b>פחמימה (ג׳)</div><div><b>${k.fat}</b>שומן (ג׳)</div></div>
  <dl class="calcl"><dt>חילוף חומרים במנוחה</dt><dd>${nf(k.bmr)} קק״ל</dd>
  <dt>רמת פעילות</dt><dd>${k.actMarked?`סומן: ${esc(k.actMarked)}`:'לא סומן'}${k.actUsed&&k.actUsed!==k.actMarked?` · חושב לפי: <b>${esc(k.actUsed)}</b> (בחיטוב מחשבים רמה אחת נמוכה יותר)`:''} · מקדם ${k.f}</dd>
  <dt>הוצאה יומית משוערת</dt><dd>${nf(k.bmr)} × ${k.f} = <b>${nf(k.tdee)} קק״ל</b></dd>
  <dt>${k.adj<0?'גירעון':k.adj>0?'עודף':'התאמה'}</dt><dd>${k.adj?`${k.adj>0?'+':'−'}${Math.abs(k.adj)}% = ${nf(Math.abs(Math.round(k.tdee*k.adj/100)))} קק״ל ביום`:'שמירה'}${k.manual?` · יעד ידני (במקום ${nf(k.auto)})`:''}${k.adj<0?` · ${nf(k.tdee-k.kcal)} קק״ל מתחת להוצאה`:''}</dd></dl>
  <form class="kcf" data-f="draftKcal"><label>יעד קלוריות<input name="kcal" type="number" inputmode="numeric" min="800" max="6000" step="10" value="${k.kcal}"></label><button class="btn s">עדכון ובניית התפריט מחדש</button>${k.manual?`<button type="button" class="lnk" data-a="draftKcalAuto">חזרה ליעד המחושב (${nf(k.auto)})</button>`:''}</form>
- <p class="mut tiny0" style="margin:8px 0 0">${k.pw?`חלבון לפי משקל מותאם של ${k.pw} ק״ג (BMI מעל 30). `:''}עדכון היעד בונה מחדש רק את התפריט. תוכנית האימון נשארת כמו שהיא.</p></div>
- <h2 style="margin-top:26px">תוכנית אימון</h2>${cWorkoutEdit(d)}
- <h2 style="margin-top:26px">תפריט</h2>${cNutEdit(d)}
+ <p class="mut tiny0" style="margin:8px 0 0">${k.pw?`חלבון לפי משקל מותאם של ${k.pw} ק״ג (BMI מעל 30). `:''}עדכון היעד בונה מחדש רק את התפריט. תוכנית האימון נשארת כמו שהיא.</p></div>`)}
+ ${fold('dvOpen','work','🏋️','#ff5a1f','תוכנית אימון',`${d.plans.length} אימונים · ${d.plans.reduce((a,p)=>a+p.items.length,0)} תרגילים`,null,cWorkoutEdit(d))}
+ ${fold('dvOpen','nut','🍽️','#ffb020','תפריט',(()=>{const r=dayRange(d);return `${d.nutrition.length} ארוחות · טווח ${nf(r.lo)}–${nf(r.hi)} קק״ל`})(),(()=>{const r=dayRange(d);return r.hi-k.kcal>100?['מעל היעד','warn']:null})(),cNutEdit(d))}
+ </div>
  <div class="appr"><button class="btn grow" data-a="approve">${ic('check',18)} אישור ושליחה ל${esc(first(c.name))}</button><button class="btn g" data-a="regen">יצירה מחדש</button></div>`;
 }
 function glance(c){
@@ -684,7 +686,9 @@ function clientDetail(){
 function cWorkoutEdit(c){
  return `<div class="hd"><h3>תוכניות אימון</h3><button class="btn s" data-a="addPlan">+ תוכנית</button></div>
  ${(()=>{if(V.pOpenEc!==c.id){V.pOpenEc=c.id;V.pOpenE=c.plans[0]&&c.plans[0].id}})()||''}${c.plans.map((p,pi)=>{const o=V.pOpenE===p.id;return `<div class="nmeal ped${o?' open':''}"><button class="nmh" data-a="pOpenE" data-id="${p.id}" aria-expanded="${o}"><span class="nmi">🏋️</span><span class="grow"><b>${esc(p.name)}</b><small>${p.items.length} תרגילים · כ-${p.items.length?estMin(p):0} דק׳ · ${p.items.reduce((a,it)=>a+(+it.sets||1),0)} סטים</small></span><span class="mech" aria-hidden="true">${CHEV}</span></button>${!o?'':`<div class="nmb"><div class="row"><input class="grow" style="font-weight:700" value="${esc(p.name)}" data-ch="planName" data-p="${p.id}" aria-label="שם התוכנית"><button class="icon" data-a="delPlan" data-p="${p.id}" aria-label="מחיקת התוכנית">✕</button></div>
-  ${p.items.map((it,i)=>{const e=ex(it.ex);return `<div class="it"><div class="itn"><b>${esc(e.name)}</b><span class="mut">${esc(e.muscle)}${e.vk||e.link?' · יש סרטון':''}</span></div>
+  ${p.items.map((it,i)=>{const e=ex(it.ex),ik=p.id+':'+i,io=V.itOpen===ik,ak=autoKg(c.id,it.ex),kg=+it.kg?it.kg:ak?ak.kg:null;
+   if(!io)return `<button class="itr" data-a="itOpen" data-k="${ik}" aria-expanded="false"><span class="wpn">${i+1}</span><span class="grow"><b>${esc(e.name)}</b><small>${esc(e.muscle||'')}${e.vk||e.link?' · 🎬':''}</small></span><span class="its num"><bdi dir="ltr">${esc(it.sets)}×${esc(it.reps)}</bdi>${kg?` · ${esc(kg)} ק״ג${+it.kg?'':'*'}`:''}${+it.rest?` · ${esc(it.rest)} ש׳`:''}</span><span class="pen" aria-hidden="true">✎</span></button>`;
+   return `<div class="it open"><button class="itn" data-a="itOpen" data-k="${ik}" aria-expanded="true"><b>${i+1}. ${esc(e.name)}</b><span class="mut">${esc(e.muscle)}${e.vk||e.link?' · יש סרטון':''} · סגירה ▴</span></button>
    <label>סטים<input type="number" inputmode="numeric" min="1" max="12" value="${esc(it.sets)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="sets"></label>
    <label>חזרות<input type="number" inputmode="numeric" min="1" value="${esc(it.reps)}" data-ch="item" data-p="${p.id}" data-i="${i}" data-k="reps"></label>
    <label>ק״ג<input type="number" inputmode="decimal" min="0" step="0.5" value="${+it.kg?esc(it.kg):''}" placeholder="${(()=>{const a=autoKg(c.id,it.ex);return a?a.kg:'–'})()}" data-ch="itemKg" data-p="${p.id}" data-i="${i}"></label>
@@ -768,11 +772,14 @@ function cLog(c){
 function tPool(){
  const t=V.ptab||'ex';
  const red=coverage().red;
- return `<h2>מאגרים</h2><div class="seg">${[['ex','תרגילים'],['vid','סרטונים'],['food','מזונות'],['cov','בדיקת כיסוי'+(red?` <i class="badge">${red}</i>`:'')],['imp','ייבוא וייצוא'],['cfg','הגדרות חישוב']].map(([k,l])=>`<button data-a="ptab" data-t="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>${({ex:poolEx,vid:poolVid,food:poolFood,cov:poolCov,imp:poolImp,cfg:poolCfg})[t]()}`;
+ return `<h2>מאגרים</h2><nav class="ctabs" aria-label="מאגרים">${[['ex','🏋️ תרגילים'],['vid','🎬 סרטונים'],['food','🍽️ מזונות'],['cov','🩺 בדיקת כיסוי'+(red?` <i class="badge">${red}</i>`:'')],['imp','⇅ ייבוא וייצוא'],['cfg','⚙️ הגדרות חישוב']].map(([k,l])=>`<button data-a="ptab" data-t="${k}" class="${t===k?'on':''}" aria-current="${t===k?'page':'false'}">${l}</button>`).join('')}</nav>${({ex:poolEx,vid:poolVid,food:poolFood,cov:poolCov,imp:poolImp,cfg:poolCfg})[t]()}`;
 }
 const srch=ph=>`<input type="search" id="psrch" class="srch" placeholder="${ph}" autocomplete="off">`;
-function filterPool(q){q=q.trim().toLowerCase();let grp=null,n=0;const fin=()=>{if(grp)grp.hidden=q&&!n};
- document.querySelectorAll('#app [data-grp], #app [data-s]').forEach(el=>{if(el.hasAttribute('data-grp')){fin();grp=el;n=0;return}const m=!q||el.dataset.s.includes(q);el.hidden=!m;if(m)n++});fin()}
+// a folding group in a library list; rows stay in the page so search can find them
+const pgOpen=g=>(V.pgrp=V.pgrp||new Set()).has(g);
+const pgrp=(g,title,count,body,extra='')=>`<div class="pgrp${pgOpen(g)?' open':''}" data-grp><button class="pgh" data-a="pgrp" data-g="${esc(g)}" aria-expanded="${pgOpen(g)}"><span class="grow">${title}</span>${extra}<span class="mep">${count}</span><span class="mech" aria-hidden="true">${CHEV}</span></button><div class="pgb">${body}</div></div>`;
+function filterPool(q){q=q.trim().toLowerCase();const app2=document.getElementById('app');app2.classList.toggle('searching',!!q);
+ app2.querySelectorAll('[data-grp]').forEach(g=>{let n=0;g.querySelectorAll('[data-s]').forEach(el=>{const m=!q||q.split(/\s+/).every(w=>el.dataset.s.includes(w));el.hidden=!m;if(m)n++});g.hidden=!!q&&!n})}
 // searchable picker for adding an exercise or a food from the library
 const pkNorm=t=>String(t||'').toLowerCase().replace(/[׳'"״\-]/g,'').replace(/\s+/g,' ').trim();
 function pickSheet(m){
@@ -793,7 +800,7 @@ function poolEx(){
  return `<div class="hd"><p class="mut grow" style="margin:0">התוכנית האוטומטית בוחרת מכאן תרגילים לפי מקום, ציוד, רמה ופציעות.</p><button class="btn s" data-a="newEx">+ תרגיל</button></div>
  ${srch('חיפוש תרגיל, שריר או מכשיר…')}
  ${S.pool.filter(e=>V.edit===e.id&&V.isNew===e.id).map(exForm).join('')}
- ${[...MUSCLES,''].map(m=>{const es=S.pool.filter(e=>V.isNew!==e.id&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle))));return es.length?`<h3 class="cl" data-grp style="margin-top:20px">${m||'אחר'} <span class="mut">(${es.length})</span></h3>`+es.map(e=>V.edit===e.id?exForm(e):`<div class="card row" data-s="${esc((e.name+' '+e.muscle+' '+(EQ[e.eq]||'')).toLowerCase())}"><span class="grow"><b>${esc(e.name)}</b><span class="mut" style="display:block">${esc(PAT[e.pat]||e.muscle)} · ${(e.place||[]).map(x=>PLACES[x]).join(', ')} · ${esc(EQ[e.eq]||'')}${e.vk||e.link?' · יש סרטון':''}${e.core===false?' · בחירה ידנית בלבד':''}</span></span><button class="btn s g" data-a="editEx" data-id="${e.id}">עריכה</button></div>`).join(''):''}).join('')}`;
+ <div class="megrp plist">${[...MUSCLES,''].map(m=>{const es=S.pool.filter(e=>V.isNew!==e.id&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle))));if(V.edit&&es.some(e=>e.id===V.edit))(V.pgrp=V.pgrp||new Set()).add('ex:'+(m||'אחר'));return es.length?pgrp('ex:'+(m||'אחר'),`<b>${m||'אחר'}</b>`,es.length,es.map(e=>V.edit===e.id?exForm(e):`<button class="plr" data-a="editEx" data-id="${e.id}" data-s="${esc((e.name+' '+e.muscle+' '+(EQ[e.eq]||'')).toLowerCase())}"><span class="grow"><b>${esc(e.name)}</b><small>${esc(PAT[e.pat]||e.muscle)} · ${(e.place||[]).map(x=>PLACES[x]).join(', ')} · ${esc(EQ[e.eq]||'')}${e.core===false?' · ידני בלבד':''}</small></span>${e.vk||e.link?'<span title="יש סרטון">🎬</span>':''}<span class="pen" aria-hidden="true">✎</span></button>`).join('')):''}).join('')}</div>`;
 }
 const checks=(name,map,sel)=>`<div class="chk">${Object.entries(map).map(([k,l])=>`<label class="opt"><input type="checkbox" name="${name}" value="${k}"${(sel||[]).includes(k)?' checked':''}>${l}</label>`).join('')}</div>`;
 const selectOf=(name,map,cur)=>`<select name="${name}">${Object.entries(map).map(([k,l])=>`<option value="${k}"${String(cur)===String(k)?' selected':''}>${l}</option>`).join('')}</select>`;
@@ -823,7 +830,7 @@ function exForm(e){
 function poolFood(){
  return `<div class="hd"><p class="mut grow" style="margin:0">ערכים ל-100 גרם. מכאן נבנה התפריט האוטומטי, והכמויות מחושבות לכל מתאמן.</p><button class="btn s g" data-a="bankScan">${ic('scan',16)} ברקוד</button><button class="btn s" data-a="newFood">+ מזון</button></div>
  ${srch('חיפוש מזון…')}
- ${CATS.map(([k,l])=>`<h3 class="cl" data-grp style="margin-top:20px"><i class="cdot" style="background:var(--${k})"></i>${l} <span class="mut">(${S.foods.filter(f=>f.cat===k).length})</span></h3>${S.foods.filter(f=>f.cat===k).map(f=>V.fedit===f.id?foodForm(f):`<div class="card row" data-s="${esc(f.name.toLowerCase())}"><span class="grow"><b>${esc(f.name)}</b><span class="mut" style="display:block">${f.kcal} קק״ל · חלבון ${f.p} · פחמימה ${f.c} · שומן ${f.f} · ${[...f.meals].map(m=>MEALK[m]).join('/')}${f.tags.length?' · '+f.tags.map(t=>TAGL[t]).join(', '):''}${f.core===false?' · בחירה ידנית בלבד':''}</span></span><button class="btn s g" data-a="editFood" data-id="${f.id}">עריכה</button></div>`).join('')}`).join('')}`;
+ <div class="megrp plist">${CATS.map(([k,l])=>{const fs=S.foods.filter(f=>f.cat===k);if(V.fedit&&fs.some(f=>f.id===V.fedit))(V.pgrp=V.pgrp||new Set()).add('food:'+k);return pgrp('food:'+k,`<i class="cdot" style="background:var(--${k})"></i> <b>${l}</b>`,fs.length,fs.map(f=>V.fedit===f.id?foodForm(f):`<button class="plr" data-a="editFood" data-id="${f.id}" data-s="${esc(f.name.toLowerCase())}"><span class="grow"><b>${esc(f.name)}</b><small>${f.kcal} קק״ל · ח ${f.p} · פ ${f.c} · ש ${f.f} · ${[...f.meals].map(m=>MEALK[m]).join('/')}${f.tags.length?' · '+f.tags.map(t=>TAGL[t]).join(', '):''}${f.core===false?' · ידני בלבד':''}</small></span><span class="pen" aria-hidden="true">✎</span></button>`).join(''))}).join('')}</div>`;
 }
 function foodForm(f){
  return `<form class="card" data-f="saveFood" data-id="${f.id}"><label>שם<input name="name" value="${esc(f.name)}" required></label>
@@ -860,7 +867,7 @@ function poolVid(){
  const rows=m=>all.filter(e=>(f==='all'||st(e)===f)&&(m?muscleKey(e.muscle)===m:!MUSCLES.includes(muscleKey(e.muscle)))).sort((a,b)=>a.name.localeCompare(b.name,'he'));
  return `<p class="mut" style="margin:4px 0 10px">לוחצים על תרגיל כדי לראות מה המתאמנים רואים. סרטון שתעלה (בעריכת התרגיל) מחליף את ההדגמה הזמנית.</p>
  <div class="chips vf">${Object.keys(L).map(k=>`<button class="chip${f===k?' on':''}" data-a="vf" data-t="${k}">${L[k]} <b class="num">${n[k]}</b></button>`).join('')}</div>${srch('חיפוש תרגיל…')}
- ${[...MUSCLES,''].map(m=>{const es=rows(m);return es.length?`<h3 class="cl" data-grp style="margin-top:18px">${m||'אחר'}</h3>${es.map(e=>{const s2=st(e),o=V.vopen===e.id;return `<div class="card vrow${o?' open':''}" data-s="${esc((e.name+' '+e.muscle).toLowerCase())}"><button class="vhd" data-a="vopen" data-id="${e.id}"><span class="grow">${esc(e.name)}</span><span class="vst ${P[s2][0]}">${P[s2][1]}</span></button>${o?`<div class="vbody">${s2==='none'?'<p class="mut">עדיין אין הדגמה לתרגיל הזה. המתאמנים לא רואים כפתור "איך מבצעים?".</p>':vidEl(e)}<button class="btn s g" style="margin-top:10px" data-a="vEdit" data-id="${e.id}">${s2==='own'?'עריכת התרגיל':'העלאת סרטון'}</button></div>`:''}</div>`}).join('')}`:''}).join('')}`;
+ <div class="megrp plist">${[...MUSCLES,''].map(m=>{const es=rows(m);if(V.vopen&&es.some(e=>e.id===V.vopen))(V.pgrp=V.pgrp||new Set()).add('vid:'+(m||'אחר'));const nn=es.filter(e=>st(e)!=='own').length;return es.length?pgrp('vid:'+(m||'אחר'),`<b>${m||'אחר'}</b>`,es.length,es.map(e=>{const s2=st(e),o=V.vopen===e.id;return `<div class="card vrow${o?' open':''}" data-s="${esc((e.name+' '+e.muscle).toLowerCase())}"><button class="vhd" data-a="vopen" data-id="${e.id}"><span class="grow">${esc(e.name)}</span><span class="vst ${P[s2][0]}">${P[s2][1]}</span></button>${o?`<div class="vbody">${s2==='none'?'<p class="mut">עדיין אין הדגמה לתרגיל הזה. המתאמנים לא רואים כפתור "איך מבצעים?".</p>':vidEl(e)}<button class="btn s g" style="margin-top:10px" data-a="vEdit" data-id="${e.id}">${s2==='own'?'עריכת התרגיל':'העלאת סרטון'}</button></div>`:''}</div>`}).join(''),nn?`<span class="mep warn">${nn} בלי סרטון</span>`:'<span class="mep ok">✓</span>'):''}).join('')}</div>`;
 }
 function poolCov(){
  const C=coverage(),nv=S.pool.filter(e=>e.name&&!e.vk&&!e.link),noVid=nv.length,bare=nv.filter(e=>!e.anim),tmp=nv.filter(e=>e.anim);
@@ -869,10 +876,11 @@ function poolCov(){
  return `<div class="stats three"><div><b style="color:#ff6b6b">${C.red}</b>חסרים</div><div><b style="color:var(--carb)">${C.amber}</b>דלים</div><div><b>${noVid}</b>בלי סרטון שלך</div></div>
  <p class="mut">אדום: התוכנית האוטומטית לא תוכל לשבץ תרגיל או מזון מהסוג הזה. כתום: יש מעט מדי, ולכן פחות גיוון. כדאי להשלים קודם את האדומים.</p>
  ${noVid?`<div class="card row"><span class="grow"><b>סרטונים לצילום</b><span class="mut" style="display:block">${tmp.length} עם הדגמה מונפשת זמנית · ${bare.length} בלי שום הדגמה</span></span><button class="btn s g" data-a="ptab" data-t="vid">לרשימה</button></div>`:''}
- <div class="card"><h3>תרגילים</h3>${gl(list('ex',2),'r')}${gl(list('ex',1),'a')}${!list('ex',2).length&&!list('ex',1).length?'<p class="okt">אין פערים</p>':''}</div>
- ${CTX.map(([cn,pl,eqs])=>`<div class="card"><h3>${cn}</h3><table class="cov"><thead><tr><th></th>${[1,2,3].map(L=>`<th>${LVL[L]}</th>`).join('')}</tr></thead><tbody>${Object.entries(PAT).map(([pat,pn])=>`<tr><th>${pn}</th>${[1,2,3].map(L=>cc(exN(pl,eqs,pat,L),NEED[pat])).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}
- <div class="card"><h3>מזונות</h3>${gl(list('food',2),'r')}${gl(list('food',1),'a')}${!list('food',2).length&&!list('food',1).length?'<p class="okt">אין פערים</p>':''}</div>
- ${Object.entries(MEALK).map(([mk,ml])=>`<div class="card"><h3>ארוחת ${ml}</h3><div class="scroll"><table class="cov"><thead><tr><th></th>${DIETS.map(([dn])=>`<th>${dn}</th>`).join('')}</tr></thead><tbody>${CATS.map(([cat,cl])=>`<tr><th><span class="cl"><i class="cdot" style="background:var(--${cat})"></i>${cl}</span></th>${DIETS.map(([,ex])=>cc(fdN(mk,cat,ex),2)).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}`;
+ <div class="megrp hgrp">${fold('covOpen','exg','🏋️','#ff5a1f','פערים בתרגילים',`${list('ex',2).length} חסרים · ${list('ex',1).length} דלים`,list('ex',2).length?[`${list('ex',2).length}`,'warn']:['✓','ok'],`${gl(list('ex',2),'r')}${gl(list('ex',1),'a')}${!list('ex',2).length&&!list('ex',1).length?'<p class="okt">אין פערים</p>':''}`)}
+ ${fold('covOpen','fdg','🍽️','#ffb020','פערים במזונות',`${list('food',2).length} חסרים · ${list('food',1).length} דלים`,list('food',2).length?[`${list('food',2).length}`,'warn']:['✓','ok'],`${gl(list('food',2),'r')}${gl(list('food',1),'a')}${!list('food',2).length&&!list('food',1).length?'<p class="okt">אין פערים</p>':''}`)}</div>
+ <h4 class="meh">טבלאות מפורטות</h4><div class="megrp hgrp">
+ ${CTX.map(([cn,pl,eqs],ci)=>fold('covOpen','ctx'+ci,'📊','#5aa9ff',cn,'תרגילים לפי סוג תנועה ורמה',null,`<table class="cov"><thead><tr><th></th>${[1,2,3].map(L=>`<th>${LVL[L]}</th>`).join('')}</tr></thead><tbody>${Object.entries(PAT).map(([pat,pn])=>`<tr><th>${pn}</th>${[1,2,3].map(L=>cc(exN(pl,eqs,pat,L),NEED[pat])).join('')}</tr>`).join('')}</tbody></table>`)).join('')}
+ ${Object.entries(MEALK).map(([mk,ml])=>fold('covOpen','meal'+mk,'🍽️','#ffb020',`ארוחת ${ml}`,'מזונות לפי קטגוריה ותזונה',null,`<div class="scroll"><table class="cov"><thead><tr><th></th>${DIETS.map(([dn])=>`<th>${dn}</th>`).join('')}</tr></thead><tbody>${CATS.map(([cat,cl])=>`<tr><th><span class="cl"><i class="cdot" style="background:var(--${cat})"></i>${cl}</span></th>${DIETS.map(([,ex])=>cc(fdN(mk,cat,ex),2)).join('')}</tr>`).join('')}</tbody></table></div>`)).join('')}</div>`;
 }
 
 /* ---- import / export ---- */
@@ -2151,6 +2159,8 @@ const A={
  vf:d=>{V.vf=d.t;V.vopen=null;render()},
  meSec:d=>{V.meOpen=V.meOpen===d.k?null:d.k;render()},
  fold:d=>{V[d.st]=V[d.st]===d.k?null:d.k;render()},
+ itOpen:d=>{V.itOpen=V.itOpen===d.k?null:d.k;render()},
+ pgrp:d=>{const g=V.pgrp=V.pgrp||new Set();g.has(d.g)?g.delete(d.g):g.add(d.g);render()},
  pickEx:d=>{V.modal={k:'pick',kind:'ex',p:d.p};render();setTimeout(()=>{const i=document.getElementById('pksrch');if(i)i.focus()},60)},
  pickFood:d=>{V.modal={k:'pick',kind:'food',m:d.m,c:d.c};render();setTimeout(()=>{const i=document.getElementById('pksrch');if(i)i.focus()},60)},
  pkEx:d=>{const m=V.modal;if(!m)return;const pl=plan(tgt(),m.p);if(!pl)return;pl.items.push({ex:d.id,sets:3,reps:10,rest:90});V.modal=null;save();render();toast(`נוסף: ${ex(d.id).name}`)},

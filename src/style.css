@@ -1084,3 +1084,30 @@ main>.ckr,.feed+.ckr{background:var(--card);border:1px solid var(--line);margin-
 .pkr b{display:block;font-size:15px}.pkr small{display:block;font-size:12px;color:var(--mut);margin-top:1px}
 .pkr.bad{opacity:.5;cursor:not-allowed}.pkr.bad small{color:#ff6b6b}
 .pkr[hidden],.pkg[hidden]{display:none}
+/* ===== trainer v3: folding libraries, compact editor rows, folded draft ===== */
+.pgrp[hidden]{display:none}
+.pgrp+.pgrp{border-top:1px solid var(--line)}
+.pgh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:14px;cursor:pointer;min-height:54px}
+.pgh:focus-visible{outline:2px solid var(--ac2);outline-offset:-3px;border-radius:16px}
+.pgh b{font-size:15.5px}.pgh .cdot{display:inline-block;vertical-align:middle}
+.pgb{display:none;padding:0 10px 10px}
+.pgrp.open .pgb,#app.searching .pgb{display:block}
+.pgrp .mech{flex:none;color:var(--mut);transition:transform .2s;display:grid}.pgrp.open>.pgh .mech,#app.searching .pgh .mech{transform:rotate(180deg)}
+.plr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:10px 8px;border-radius:12px;cursor:pointer}
+.plr+.plr{border-top:1px solid var(--line)}
+.plr:hover,.plr:focus-visible{background:var(--card2)}.plr:focus-visible{outline:2px solid var(--ac2)}
+.plr b{display:block;font-size:14.5px}.plr small{display:block;font-size:12px;color:var(--mut);margin-top:1px;line-height:1.35}
+.plr[hidden]{display:none}
+.pen{flex:none;color:var(--mut);font-size:15px}
+.plist .card{margin:6px 0}
+.plist .vrow{margin:6px 0}
+.itr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}
+.itr:focus-visible{outline:2px solid var(--ac2);border-radius:10px}
+.itr b{display:block;font-size:14.5px}.itr small{display:block;font-size:12px;color:var(--mut)}
+.its{flex:none;font-size:13px;font-weight:700;white-space:nowrap;color:var(--ink)}
+.it.open{background:var(--card2);border-radius:14px;padding:10px;margin:6px 0;border-top:0}
+.it.open .itn{all:unset;display:grid;cursor:pointer;grid-column:1/-1}
+.dvg .meb .card{margin:8px 0}
+.dvw{margin:0;padding-inline-start:18px}.dvw li{margin:4px 0;font-size:14px}
+.dvk .stats{margin-top:0}
+.appr{position:sticky;bottom:calc(var(--navh,64px) + 8px);z-index:5;background:var(--bg);padding:8px 0;border-radius:16px}
