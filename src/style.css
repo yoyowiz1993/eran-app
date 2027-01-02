@@ -1065,3 +1065,5 @@ main>.ckr,.feed+.ckr{background:var(--card);border:1px solid var(--line);margin-
 .wld.ml{background:linear-gradient(160deg,#ffb020,#e07b00)}.wld.ml small:last-child{font-size:10.5px}
 .mlth{flex:none;width:46px;height:46px;border-radius:12px;overflow:hidden;background:var(--card2)}.mlth img{width:100%;height:100%;object-fit:cover}
 .mlth{font-size:0;color:transparent}
+.chip.hi{border-color:#ffb020!important;background:#ffb02014}.chip.hi .kc{color:#ffb020}
+.pickc.one{background:var(--card2);color:var(--mut);font-weight:600}
